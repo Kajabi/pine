@@ -115,16 +115,16 @@ Displays an additional descriptive message under the switch label.
 
 ### Invalid
 
-Displays an error message with additional instructions, separate from the helper message.
+Displays an error message with additional instructions, separate from the helper message. Setting `invalid` doesn't stop people from changing the switch.
 
 <DocCanvas
   mdxSource={{
-    react: `<PdsSwitch componentId="pds-switch-invalid-example" errorMessage="Verify your email address to turn on email notifications." invalid label="Email notifications" name="pds-switch-invalid" />`,
-    webComponent: `<pds-switch component-id="pds-switch-invalid-example" error-message="Verify your email address to turn on email notifications." invalid label="Email notifications" name="pds-switch-invalid"></pds-switch>`
+    react: `<PdsSwitch componentId="pds-switch-invalid-example" errorMessage="Email notifications couldn't be turned on. Verify your email address, then try again." invalid label="Email notifications" name="pds-switch-invalid" />`,
+    webComponent: `<pds-switch component-id="pds-switch-invalid-example" error-message="Email notifications couldn't be turned on. Verify your email address, then try again." invalid label="Email notifications" name="pds-switch-invalid"></pds-switch>`
 }}>
   <pds-switch
     component-id="pds-switch-invalid-example"
-    error-message="Verify your email address to turn on email notifications."
+    error-message="Email notifications couldn't be turned on. Verify your email address, then try again."
     invalid
     label="Email notifications"
     name="pds-switch-invalid"
