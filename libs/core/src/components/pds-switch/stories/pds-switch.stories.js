@@ -79,11 +79,11 @@ Invalid.args = {
   checked: false,
   disabled: false,
   componentId: 'pds-switch-invalid-example',
-  errorMessage: 'Terms and conditions must be accepted to continue',
+  errorMessage: 'Verify your email address to turn on email notifications.',
   invalid: true,
-  label: 'I agree to the terms and conditions',
+  label: 'Email notifications',
   name: 'pds-switch-invalid',
-  required: true,
+  required: false,
   type: 'checkbox',
 };
 
