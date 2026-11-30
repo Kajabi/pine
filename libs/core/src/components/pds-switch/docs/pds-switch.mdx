@@ -16,12 +16,12 @@ Switches toggle a single setting between on and off, rendered as a sliding thumb
 ## Guidelines
 
 ### When to use
-- Use the `Switch` when you need a binary choice in a compact form, like enabling or disabling a feature.
+- For an on/off setting that takes effect at once, like enabling or disabling a feature.
 - Ideal for toggling options in settings or preferences.
 
 ### When not to use
-- Avoid using for actions that require multiple options or a more complex selection (e.g., radio buttons).
-- Do not use for situations where the user's choice needs to be explicitly confirmed.
+- When people must pick exactly one of several options; use a [Radio Group](/docs/components-radio-group--docs) instead.
+- For a choice that is submitted with a form, such as accepting terms and conditions; use a [Checkbox](/docs/components-checkbox--docs) instead.
 
 ### Accessibility
 
@@ -115,20 +115,19 @@ Displays an additional descriptive message under the switch label.
 
 ### Invalid
 
-Displays an error message with additional instructions, separate from the helper message.
+Displays an error message with additional instructions, separate from the helper message. Setting `invalid` doesn't stop people from changing the switch.
 
 <DocCanvas
   mdxSource={{
-    react: `<PdsSwitch componentId="pds-switch-invalid-example" errorMessage="Terms and conditions must be accepted to continue" invalid label="I agree to the terms and conditions" name="pds-switch-invalid" required/>`,
-    webComponent: `<pds-switch component-id="pds-switch-invalid-example" error-message="Terms and conditions must be accepted to continue" invalid label="I agree to the terms and conditions" name="pds-switch-invalid" required></pds-switch>`
+    react: `<PdsSwitch componentId="pds-switch-invalid-example" errorMessage="Email notifications couldn't be turned on. Verify your email address, then try again." invalid label="Email notifications" name="pds-switch-invalid" />`,
+    webComponent: `<pds-switch component-id="pds-switch-invalid-example" error-message="Email notifications couldn't be turned on. Verify your email address, then try again." invalid label="Email notifications" name="pds-switch-invalid"></pds-switch>`
 }}>
   <pds-switch
     component-id="pds-switch-invalid-example"
-    error-message="Terms and conditions must be accepted to continue"
+    error-message="Email notifications couldn't be turned on. Verify your email address, then try again."
     invalid
-    label="I agree to the terms and conditions"
+    label="Email notifications"
     name="pds-switch-invalid"
-    required
   ></pds-switch>
 </DocCanvas>
 
