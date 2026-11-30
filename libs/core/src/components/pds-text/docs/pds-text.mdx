@@ -25,9 +25,9 @@ Text renders content using configurable semantic HTML tags for headings or body 
 
 ### When not to use
 
-- Form field labels: use the `label` prop on the form component, such as `pds-input` or `pds-select`.
-- Navigation to another page or location: use `pds-link`.
-- Actions such as saving or opening a dialog: use `pds-button`.
+- Form field labels: use the `label` prop on the form component, such as [Input](/docs/components-input--docs) or [Select](/docs/components-select--docs).
+- Navigation to another page or location: use a [Link](/docs/components-link--docs).
+- Actions such as saving or opening a dialog: use a [Button](/docs/components-button--docs).
 - Lists: `pds-text` has no list tags, so use a native `ul` or `ol` with `li` items.
 - Styling text through `style`: prefer the `color`, `size`, `weight` and `align` props. A color set in `style` doesn't reach the text, and neither does a font size or weight except with `tag="span"`, because the element inside sets its own. Keep `style` for what no prop sets, such as a background or the width that `truncate` needs.
 
