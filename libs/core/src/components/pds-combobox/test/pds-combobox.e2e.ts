@@ -1,4 +1,4 @@
-import { E2EPage, newE2EPage } from '@stencil/core/testing';
+import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-combobox', () => {
@@ -3556,5 +3556,112 @@ describe('pds-combobox when its trigger scrolls out of view', () => {
     await page.waitForChanges();
 
     expect(await (await input()).evaluate((el: HTMLInputElement) => el.value)).toBe('Ban');
+  });
+});
+
+describe('pds-combobox with async-url and the input trigger', () => {
+  const people = [
+    { id: 'ada', text: 'Ada Lovelace' },
+    { id: 'grace', text: 'Grace Hopper' },
+    { id: 'katherine', text: 'Katherine Johnson' },
+  ];
+
+  const setUp = async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-combobox component-id="people" label="Person" async-url="/api/people"></pds-combobox>`);
+    await page.waitForChanges();
+
+    // Stencil's own handler continues every request, and two handlers can't both settle one, so it
+    // gives way to one that answers the endpoint and passes everything else through.
+    const searches: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/people') {
+        void request.continue();
+        return;
+      }
+      searches.push(url.search);
+      void request.respond({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ results: people, totalCount: people.length }),
+      });
+    });
+
+    return { page, searches, input: await page.find('pds-combobox >>> input') };
+  };
+
+  type Key = Parameters<E2EPage['keyboard']['press']>[0];
+
+  const pressOn = async (page: E2EPage, input: E2EElement, key: Key, modifier?: Key) => {
+    await input.focus();
+    if (modifier) await page.keyboard.down(modifier);
+    await page.keyboard.press(key);
+    if (modifier) await page.keyboard.up(modifier);
+  };
+
+  const opens: [string, (page: E2EPage, input: E2EElement) => Promise<void>][] = [
+    ['a click', (_page, input) => input.click()],
+    ['ArrowDown', (page, input) => pressOn(page, input, 'ArrowDown')],
+    ['ArrowUp', (page, input) => pressOn(page, input, 'ArrowUp')],
+    ['Alt+ArrowDown', (page, input) => pressOn(page, input, 'ArrowDown', 'Alt')],
+  ];
+
+  const waitForOptions = async (page: E2EPage) => {
+    await page.waitForFunction(
+      count => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === count,
+      {},
+      people.length,
+    );
+    await page.waitForChanges();
+  };
+
+  /** The input's active descendant, and whether an element with that id is rendered. */
+  const activeDescendant = (page: E2EPage) =>
+    page.evaluate(() => {
+      const root = document.querySelector('pds-combobox')!.shadowRoot!;
+      const id = root.querySelector('input')!.getAttribute('aria-activedescendant');
+      const el = id === null ? null : root.getElementById(id);
+      return { id, rendered: el !== null, text: el?.textContent?.trim() ?? null };
+    });
+
+  it.each(opens)('fetches the first page once and lists it when %s opens the empty list', async (_how, open) => {
+    const { page, searches, input } = await setUp();
+
+    await open(page, input);
+    await waitForOptions(page);
+
+    expect(searches).toEqual(['?search=&page=1']);
+    expect(await activeDescendant(page)).toEqual({ id: null, rendered: false, text: null });
+
+    await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+
+    expect(await activeDescendant(page)).toEqual({ id: 'people-option-0', rendered: true, text: 'Ada Lovelace' });
+  });
+
+  it('reopens a loaded list from the keyboard without fetching again', async () => {
+    const { page, searches, input } = await setUp();
+    await input.click();
+    await waitForOptions(page);
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    await page.keyboard.press('ArrowDown');
+    await waitForOptions(page);
+
+    expect(searches).toEqual(['?search=&page=1']);
+    expect(await activeDescendant(page)).toEqual({ id: 'people-option-0', rendered: true, text: 'Ada Lovelace' });
+  });
+
+  it('has no axe violations once the list opened from the keyboard has loaded', async () => {
+    const { page, input } = await setUp();
+
+    await pressOn(page, input, 'ArrowDown');
+    await waitForOptions(page);
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
   });
 });
