@@ -795,6 +795,107 @@ describe('pds-multiselect', () => {
       // Should have selection
       expect(page.rootInstance.value.length).toBe(1);
     });
+
+    describe('validation message', () => {
+      const DEFAULT_MESSAGE = 'Please select at least one option.';
+
+      // updateFormValue() no-ops while isSpecTest() is true, so form association has to be re-enabled
+      // for a test to observe what reaches ElementInternals.setValidity().
+      const withFormAssociationEnabled = async (run: () => void | Promise<void>) => {
+        const previous = process.env.__STENCIL_SPEC_TESTS__;
+        process.env.__STENCIL_SPEC_TESTS__ = 'false';
+        try {
+          await run();
+        } finally {
+          if (previous === undefined) {
+            delete process.env.__STENCIL_SPEC_TESTS__;
+          } else {
+            process.env.__STENCIL_SPEC_TESTS__ = previous;
+          }
+        }
+      };
+
+      const setUp = async (attributes = '') => {
+        const page = await newSpecPage({
+          components: [PdsMultiselect],
+          html: `<pds-multiselect component-id="test" name="tags" required ${attributes}></pds-multiselect>`,
+        });
+        const setValidity = jest.fn();
+        (page.rootInstance as any).internals = { setFormValue: jest.fn(), setValidity };
+        const trigger = page.root.shadowRoot.querySelector('.pds-multiselect__trigger');
+        return { page, setValidity, trigger };
+      };
+
+      const updateFormValue = (page: { rootInstance: unknown }) =>
+        withFormAssociationEnabled(() => {
+          (page.rootInstance as { updateFormValue: () => void }).updateFormValue();
+        });
+
+      const lastCall = (mock: jest.Mock) => mock.mock.calls[mock.mock.calls.length - 1];
+
+      it('reports valueMissing with the default message, anchored to the trigger', async () => {
+        const { page, setValidity, trigger } = await setUp();
+
+        await updateFormValue(page);
+
+        expect(setValidity).toHaveBeenCalledWith({ valueMissing: true }, DEFAULT_MESSAGE, trigger);
+      });
+
+      it('reports the required-message text', async () => {
+        const { page, setValidity, trigger } = await setUp('required-message="Sélectionnez au moins une option."');
+
+        await updateFormValue(page);
+
+        expect(setValidity).toHaveBeenCalledWith({ valueMissing: true }, 'Sélectionnez au moins une option.', trigger);
+      });
+
+      it('falls back to the default for an empty required-message attribute', async () => {
+        const { page, setValidity, trigger } = await setUp('required-message=""');
+
+        await updateFormValue(page);
+
+        expect(setValidity).toHaveBeenCalledWith({ valueMissing: true }, DEFAULT_MESSAGE, trigger);
+      });
+
+      it.each([
+        ['an empty string', ''],
+        ['a whitespace-only string', '   '],
+        ['null', null],
+        ['undefined', undefined],
+      ])('falls back to the default for %s', async (_, value) => {
+        const { page, setValidity, trigger } = await setUp('required-message="Choose one."');
+
+        await withFormAssociationEnabled(async () => {
+          (page.root as any).requiredMessage = value;
+          await page.waitForChanges();
+        });
+
+        expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+      });
+
+      it('reports the new message when required-message changes', async () => {
+        const { page, setValidity, trigger } = await setUp();
+
+        await withFormAssociationEnabled(async () => {
+          page.root.setAttribute('required-message', 'Choisissez une option.');
+          await page.waitForChanges();
+        });
+
+        expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, 'Choisissez une option.', trigger]);
+      });
+
+      it('clears validity once an option is selected', async () => {
+        const { page, setValidity } = await setUp('required-message="Choose one."');
+
+        await withFormAssociationEnabled(async () => {
+          page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+          page.rootInstance.value = ['1'];
+          await page.waitForChanges();
+        });
+
+        expect(lastCall(setValidity)).toEqual([{}]);
+      });
+    });
   });
 
   describe('trigger states', () => {
