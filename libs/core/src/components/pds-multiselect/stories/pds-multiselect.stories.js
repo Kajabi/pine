@@ -250,30 +250,16 @@ export const Required = {
     value: ['1'],
   },
   render: (args, { updateArgs } = {}) => html`
-    <pds-box direction="column" gap="md">
-      <pds-multiselect
-        component-id="${args.componentId}"
-        label="${args.label}"
-        helper-message="${args.helperMessage}"
-        ?required=${args.required}
-        .value=${args.value}
-        @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
-      >
-        ${unsafeHTML(defaultOptions)}
-      </pds-multiselect>
-      <pds-multiselect
-        component-id="${args.componentId}-pills"
-        label="${args.label}"
-        selected-display="pill"
-        pill-position="inline"
-        helper-message="${args.helperMessage}"
-        ?required=${args.required}
-        .value=${args.value}
-        @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
-      >
-        ${unsafeHTML(defaultOptions)}
-      </pds-multiselect>
-    </pds-box>
+    <pds-multiselect
+      component-id="${args.componentId}"
+      label="${args.label}"
+      helper-message="${args.helperMessage}"
+      ?required=${args.required}
+      .value=${args.value}
+      @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
+    >
+      ${unsafeHTML(defaultOptions)}
+    </pds-multiselect>
   `,
 };
 
