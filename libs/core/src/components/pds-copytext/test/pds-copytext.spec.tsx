@@ -289,14 +289,17 @@ describe('pds-copytext', () => {
     // mock-doc has no MutationObserver, so this one reports host attribute changes the way a browser would.
     class HostAttributeObserver {
       static instances: HostAttributeObserver[] = [];
-      private attributeFilter: string[] = [];
+      attributeFilter: string[] = [];
+      disconnected = false;
       constructor(private callback: MutationCallback) {
         HostAttributeObserver.instances.push(this);
       }
       observe(_target: Node, options: MutationObserverInit) {
         this.attributeFilter = options.attributeFilter ?? [];
       }
-      disconnect() {}
+      disconnect() {
+        this.disconnected = true;
+      }
       notify(attributeName: string) {
         if (this.attributeFilter.includes(attributeName)) this.callback([], this as unknown as MutationObserver);
       }
@@ -388,6 +391,30 @@ describe('pds-copytext', () => {
       await setHostAriaLabel(page, 'Copy order number ABC-123');
 
       expect(render).not.toHaveBeenCalled();
+    });
+
+    it('stops observing when removed, and picks up a label changed while detached once re-attached', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<div id="parent"><pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext></div>`,
+      });
+      const parent = page.body.querySelector('#parent') as HTMLElement;
+      const copytext = parent.querySelector('pds-copytext') as HTMLElement;
+      const ariaLabelObservers = () =>
+        HostAttributeObserver.instances.filter((observer) => observer.attributeFilter.includes('aria-label'));
+      const [firstObserver] = ariaLabelObservers();
+
+      copytext.remove();
+      await page.waitForChanges();
+      expect(firstObserver.disconnected).toBe(true);
+
+      copytext.setAttribute('aria-label', 'Copy tracking number ABC-123');
+      parent.appendChild(copytext);
+      await page.waitForChanges();
+
+      expect(ariaLabelObservers()).toHaveLength(2);
+      expect(ariaLabelObservers()[1].disconnected).toBe(false);
+      expect(copytext.shadowRoot?.querySelector('pds-button')?.getAttribute('aria-label')).toBe('Copy tracking number ABC-123');
     });
   });
 });
