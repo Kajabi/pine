@@ -241,6 +241,39 @@ export const Invalid = {
   `,
 };
 
+export const Required = {
+  args: {
+    componentId: 'multiselect-required',
+    label: 'Departments',
+    required: true,
+    value: ['1'],
+  },
+  render: (args, { updateArgs } = {}) => html`
+    <pds-box direction="column" gap="md">
+      <pds-multiselect
+        component-id="${args.componentId}"
+        label="${args.label}"
+        ?required=${args.required}
+        .value=${args.value}
+        @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
+      >
+        ${unsafeHTML(defaultOptions)}
+      </pds-multiselect>
+      <pds-multiselect
+        component-id="${args.componentId}-pills"
+        label="${args.label}"
+        selected-display="pill"
+        pill-position="inline"
+        ?required=${args.required}
+        .value=${args.value}
+        @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
+      >
+        ${unsafeHTML(defaultOptions)}
+      </pds-multiselect>
+    </pds-box>
+  `,
+};
+
 export const Disabled = {
   args: {
     componentId: 'multiselect-disabled',
