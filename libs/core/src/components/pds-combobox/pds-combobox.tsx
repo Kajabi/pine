@@ -510,6 +510,12 @@ export class PdsCombobox implements BasePdsProps {
     this.disabled = disabled;
   }
 
+  // Emits no pdsComboboxChange, as a native control fires no change event on a form reset.
+  formResetCallback() {
+    this.closeKeepingFocus();
+    this.clearSelection();
+  }
+
   componentWillLoad() {
     this.originalSearchEmitter = this.pdsComboboxSearch;
     this.updateOptions();
@@ -769,7 +775,11 @@ export class PdsCombobox implements BasePdsProps {
 
   @Watch('disabled')
   protected disabledChanged(disabled: boolean) {
-    if (!disabled || !this.isOpen) return;
+    if (disabled) this.closeKeepingFocus();
+  }
+
+  private closeKeepingFocus() {
+    if (!this.isOpen) return;
     const shadowActive = this.el.shadowRoot?.activeElement ?? null;
     const focusInDropdown =
       !!this.portalEl?.shadowRoot?.activeElement || (!!shadowActive && !!this.listboxEl?.contains(shadowActive));
@@ -2284,15 +2294,19 @@ export class PdsCombobox implements BasePdsProps {
   async clear() {
     const hadValue = this.value !== '' || this.displayText !== '';
 
+    this.clearSelection();
+
+    if (hadValue) {
+      this.pdsComboboxChange.emit({ value: '' });
+    }
+  }
+
+  private clearSelection() {
     this.displayText = '';
     this.setSelectedOption(null);
     this.value = '';
     this.filterOptions();
     this.updateFormValue('');
-
-    if (hadValue) {
-      this.pdsComboboxChange.emit({ value: '' });
-    }
   }
 
   // Event handler for option click
