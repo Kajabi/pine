@@ -1490,25 +1490,6 @@ describe('pds-multiselect form reset', () => {
       };
     });
 
-  const choose = async (page: Page, text: string) => {
-    await openBuiltInTrigger(page);
-    const index = await page.$eval(
-      'pds-multiselect',
-      (el, label) =>
-        Array.from(el.shadowRoot!.querySelectorAll('.pds-multiselect__option pds-checkbox')).findIndex(
-          checkbox => (checkbox as HTMLPdsCheckboxElement).label === label,
-        ),
-      text,
-    );
-    await (await page.findAll('pds-multiselect >>> .pds-multiselect__option'))[index].click();
-    await page.waitForChanges();
-  };
-
-  const closePanel = async (page: Page) => {
-    await page.keyboard.press('Escape');
-    await page.waitForChanges();
-  };
-
   const reset = async (page: Page) => {
     await page.$eval('form', (form: HTMLFormElement) => form.reset());
     await page.waitForChanges();
@@ -1518,8 +1499,10 @@ describe('pds-multiselect form reset', () => {
     const { page, changes } = await setUp();
     expect(await state(page)).toEqual(EMPTY);
 
-    await choose(page, 'Webinar');
-    await closePanel(page);
+    await openBuiltInTrigger(page);
+    await (await page.findAll('pds-multiselect >>> .pds-multiselect__option'))[1].click();
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
     expect(await state(page)).toEqual({ value: ['2'], shown: 'Webinar', submitted: ['2'], valid: true });
     expect(changes).toHaveReceivedEventTimes(1);
 
@@ -1539,14 +1522,16 @@ describe('pds-multiselect form reset', () => {
 
   it("fires the form's reset event while it still holds the old selection", async () => {
     const { page } = await setUp(`value='["1"]'`);
-    await page.$eval('form', (form: HTMLFormElement) =>
-      form.addEventListener('reset', () => {
-        form.dataset.valueAtReset = JSON.stringify(form.querySelector('pds-multiselect')!.value);
-      }),
-    );
 
-    await reset(page);
-    expect(await page.$eval('form', (form: HTMLFormElement) => form.dataset.valueAtReset)).toBe('["1"]');
+    const valueAtReset = await page.$eval('form', (form: HTMLFormElement) => {
+      let seen: string[] = [];
+      form.addEventListener('reset', () => (seen = [...form.querySelector('pds-multiselect')!.value]), { once: true });
+      form.reset();
+      return seen;
+    });
+    await page.waitForChanges();
+
+    expect(valueAtReset).toEqual(['1']);
     expect((await state(page)).value).toEqual([]);
   });
 

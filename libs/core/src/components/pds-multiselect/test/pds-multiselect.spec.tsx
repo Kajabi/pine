@@ -3567,8 +3567,11 @@ describe('pds-multiselect form reset', () => {
     return { page, component: page.rootInstance, changes };
   };
 
-  it('empties a selection it started with and the search, without emitting pdsMultiselectChange', async () => {
-    const { page, component, changes } = await setUp(`value='["1","2"]'`);
+  it.each([
+    { extra: '', state: 'enabled' },
+    { extra: ' disabled', state: 'disabled, as a native control does' },
+  ])('empties a selection it started with and the search, without emitting pdsMultiselectChange, while $state', async ({ extra }) => {
+    const { page, component, changes } = await setUp(`value='["1","2"]'${extra}`);
     expect(component.selectedItems.map(item => item.id)).toEqual(['1', '2']);
     component.searchQuery = 'web';
 
@@ -3580,16 +3583,6 @@ describe('pds-multiselect form reset', () => {
     expect(component.searchQuery).toBe('');
     expect(page.root.shadowRoot.querySelector('.pds-multiselect__trigger-text').textContent).toBe('Select...');
     expect(changes).not.toHaveBeenCalled();
-  });
-
-  it('empties while disabled, as a native control does', async () => {
-    const { page, component } = await setUp(`value='["1"]' disabled`);
-
-    component.formResetCallback();
-    await page.waitForChanges();
-
-    expect(component.value).toEqual([]);
-    expect(component.selectedItems).toEqual([]);
   });
 
   it('closes an open panel', async () => {
