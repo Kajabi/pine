@@ -5490,6 +5490,16 @@ describe('pds-combobox form reset', () => {
     expect(page.root.shadowRoot.querySelector('input').value).toBe('');
   });
 
+  it('empties while disabled, as a native control does', async () => {
+    const { page, component } = await setUp('value="dog" disabled');
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toBe('');
+    expect(component.displayText).toBe('');
+  });
+
   it('closes an open dropdown', async () => {
     const { page, component } = await setUp('value="cat"');
     component.isOpen = true;

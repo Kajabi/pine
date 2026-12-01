@@ -3736,6 +3736,19 @@ describe('pds-combobox form reset', () => {
     expect(changes).toHaveReceivedEventTimes(0);
   });
 
+  it("fires the form's reset event while it still holds the old value", async () => {
+    const { page } = await setUp('value="cat"');
+    await page.$eval('form', (form: HTMLFormElement) =>
+      form.addEventListener('reset', () => {
+        form.dataset.valueAtReset = form.querySelector('pds-combobox')!.value;
+      }),
+    );
+
+    await reset(page);
+    expect(await page.$eval('form', (form: HTMLFormElement) => form.dataset.valueAtReset)).toBe('cat');
+    expect((await state(page)).value).toBe('');
+  });
+
   it('empties text typed without a pick', async () => {
     const { page } = await setUp();
     await (await page.find('pds-combobox >>> input')).type('do');
