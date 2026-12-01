@@ -23,6 +23,8 @@ const PINE_ICON_NAME = /^[a-z0-9-]+$/i;
 const TABBABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const DEFAULT_REQUIRED_MESSAGE = 'Please select at least one option.';
+
 /**
  * @slot (default) - Static option elements for the multiselect
  * @slot empty - Custom empty state message when no options match
@@ -285,6 +287,12 @@ export class PdsMultiselect {
    * If true, the multiselect is required.
    */
   @Prop() required: boolean = false;
+
+  /**
+   * The validation message the form reports when the multiselect is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+   * @defaultValue 'Please select at least one option.'
+   */
+  @Prop() requiredMessage = 'Please select at least one option.';
 
   /**
    * Whether the component is currently loading async options.
@@ -589,6 +597,11 @@ export class PdsMultiselect {
     if (focusInside) this.activeTriggerEl?.focus();
   }
 
+  @Watch('requiredMessage')
+  protected requiredMessageChanged() {
+    this.updateFormValue();
+  }
+
   /**
    * Sets focus on the trigger button.
    */
@@ -887,13 +900,19 @@ export class PdsMultiselect {
       if (this.required && valueArray.length === 0) {
         this.internals.setValidity(
           { valueMissing: true },
-          'Please select at least one option.',
+          this.resolvedRequiredMessage(),
           this.activeTriggerEl
         );
       } else {
         this.internals.setValidity({});
       }
     }
+  }
+
+  // setValidity() throws when a flag is set and the message is empty, and turns null into "null".
+  private resolvedRequiredMessage(): string {
+    const message = this.requiredMessage;
+    return typeof message === 'string' && message.trim() !== '' ? message : DEFAULT_REQUIRED_MESSAGE;
   }
 
   private getCsrfToken(): string | null {
