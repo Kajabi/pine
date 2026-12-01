@@ -1118,6 +1118,22 @@ describe('pds-multiselect', () => {
       expect(errors).toEqual([]);
     });
 
+    it('updates when required is turned off and back on', async () => {
+      const { page } = await setUp();
+
+      await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+        el.required = false;
+      });
+      await page.waitForChanges();
+      expect(await validity(page)).toEqual({ valueMissing: false, message: '' });
+
+      await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+        el.required = true;
+      });
+      await page.waitForChanges();
+      expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
+    });
+
     it('clears once an option is selected', async () => {
       const { page } = await setUp('required-message="Choose one."');
 

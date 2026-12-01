@@ -884,6 +884,22 @@ describe('pds-multiselect', () => {
         expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, 'Choisissez une option.', trigger]);
       });
 
+      it('updates validity when required is turned off and back on', async () => {
+        const { page, setValidity, trigger } = await setUp();
+
+        await withFormAssociationEnabled(async () => {
+          page.root.required = false;
+          await page.waitForChanges();
+        });
+        expect(lastCall(setValidity)).toEqual([{}]);
+
+        await withFormAssociationEnabled(async () => {
+          page.root.required = true;
+          await page.waitForChanges();
+        });
+        expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+      });
+
       it('clears validity once an option is selected', async () => {
         const { page, setValidity } = await setUp('required-message="Choose one."');
 
