@@ -160,7 +160,7 @@ Activating a `pds-dropdown-menu-item` emits `pdsClick`: a click, Enter on a butt
 
 Raw `<a>` and `<button>` elements don't emit `pdsClick`, so listen for their `click` instead. A `pds-button` trigger emits its own `pdsClick`, which also bubbles to the menu, so a listener on the menu should check that `event.target` is a `pds-dropdown-menu-item`.
 
-The menu stays open after an item is activated. It closes on Escape, a click outside it, another click on the trigger, Tab or Shift+Tab past the last or first enabled item, or its trigger scrolling out of view. It has no method for closing it from your own code.
+The menu stays open after an item is activated. It closes on Escape, a click outside it, another click on the trigger, Tab or Shift+Tab past the last or first enabled item, or its trigger scrolling out of view. It has no method for closing it from your own code. It works the same with the menu and its items inside another component's open shadow root, but not inside a closed one, where the click that opens it also closes it.
 
 <DocCanvas
   mdxSource={{

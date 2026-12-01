@@ -1219,3 +1219,187 @@ describe('pds-dropdown-menu taller than the room beside its trigger', () => {
     expect(scrollTop).toBe(200);
   });
 });
+
+describe('pds-dropdown-menu inside a shadow root', () => {
+  type Page = Awaited<ReturnType<typeof newE2EPage>>;
+
+  const setUp = async () => {
+    const page = await newE2EPage();
+    await page.setContent('<button type="button" id="page-outside">Page outside</button><div id="host-here"></div>');
+    await page.evaluate(() => {
+      customElements.define(
+        'menu-shadow-host',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <input id="before" aria-label="Before" />
+              <pds-dropdown-menu>
+                <pds-button slot="trigger" id="trigger">Actions</pds-button>
+                <pds-dropdown-menu-item id="edit">Edit</pds-dropdown-menu-item>
+                <pds-dropdown-menu-item id="share">Share</pds-dropdown-menu-item>
+                <pds-dropdown-menu-item id="delete">Delete</pds-dropdown-menu-item>
+              </pds-dropdown-menu>
+              <input id="after" aria-label="After" style="display: block; margin-top: 300px;" />
+            `;
+          }
+        },
+      );
+      document.getElementById('host-here')!.appendChild(document.createElement('menu-shadow-host'));
+    });
+    await page.waitForChanges();
+    return page;
+  };
+
+  const click = async (page: Page, id: string) => {
+    await (await page.find(`menu-shadow-host >>> #${id}`)).click();
+    await page.waitForChanges();
+  };
+
+  const press = async (page: Page, keys: string[]) => {
+    const visited: string[] = [];
+    for (const key of keys) {
+      const [modifier, main] = key.includes('+') ? key.split('+') : [null, key];
+      if (modifier) await page.keyboard.down(modifier as 'Shift');
+      await page.keyboard.press(main as 'Tab');
+      if (modifier) await page.keyboard.up(modifier as 'Shift');
+      await page.waitForChanges();
+      visited.push(await focused(page));
+    }
+    return visited;
+  };
+
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const root = document.querySelector('menu-shadow-host')!.shadowRoot!;
+      return (root.activeElement ?? document.activeElement)?.id;
+    });
+
+  const expanded = (page: Page) =>
+    page.evaluate(() =>
+      document.querySelector('menu-shadow-host')!.shadowRoot!.getElementById('trigger')!.getAttribute('aria-expanded'),
+    );
+
+  const openFromKeyboard = async (page: Page) => {
+    await page.evaluate(() => (document.querySelector('menu-shadow-host')!.shadowRoot!.getElementById('before') as HTMLElement).focus());
+    expect(await press(page, ['Tab', 'Enter'])).toEqual(['trigger', 'trigger']);
+    expect(await expanded(page)).toBe('true');
+  };
+
+  it('stays open after the trigger is clicked, and closes on a second click', async () => {
+    const page = await setUp();
+
+    await click(page, 'trigger');
+    expect(await expanded(page)).toBe('true');
+
+    await click(page, 'trigger');
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it.each([
+    ['in the same shadow root', 'after'],
+    ['on the page', 'page-outside'],
+  ])('closes on a click %s, leaving focus where it lands', async (_, outside) => {
+    const page = await setUp();
+    await click(page, 'trigger');
+    expect(await expanded(page)).toBe('true');
+
+    if (outside === 'page-outside') {
+      await page.click('#page-outside');
+      await page.waitForChanges();
+    } else {
+      await click(page, outside);
+    }
+
+    expect(await expanded(page)).toBe('false');
+    expect(await focused(page)).toBe(outside);
+  });
+
+  it('emits pdsClick from a clicked item and stays open', async () => {
+    const page = await setUp();
+    await click(page, 'trigger');
+    const clickSpy = await page.spyOnEvent('pdsClick');
+
+    await click(page, 'share');
+
+    expect(clickSpy).toHaveReceivedEventTimes(1);
+    expect(clickSpy.lastEvent.detail).toMatchObject({ itemIndex: 1, content: 'Share' });
+    expect(await expanded(page)).toBe('true');
+  });
+
+  it.each(['Enter', 'Space'])('opens from the trigger on %s', async (key) => {
+    const page = await setUp();
+    await page.evaluate(() => (document.querySelector('menu-shadow-host')!.shadowRoot!.getElementById('before') as HTMLElement).focus());
+
+    expect(await press(page, ['Tab', key])).toEqual(['trigger', 'trigger']);
+    expect(await expanded(page)).toBe('true');
+  });
+
+  it('moves between the items with the arrow keys, Home and End', async () => {
+    const page = await setUp();
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['ArrowDown', 'ArrowDown', 'ArrowUp', 'End', 'ArrowDown', 'Home', 'ArrowUp'])).toEqual([
+      'edit',
+      'share',
+      'edit',
+      'delete',
+      'edit',
+      'edit',
+      'delete',
+    ]);
+    expect(await expanded(page)).toBe('true');
+  });
+
+  it('moves through the items on Tab, then closes and moves past the trigger after the last', async () => {
+    const page = await setUp();
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['Tab', 'Tab', 'Tab'])).toEqual(['edit', 'share', 'delete']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Tab'])).toEqual(['after']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('moves back through the items on Shift+Tab, then closes and returns to the trigger before the first', async () => {
+    const page = await setUp();
+    await openFromKeyboard(page);
+    await press(page, ['End']);
+
+    expect(await press(page, ['Shift+Tab', 'Shift+Tab'])).toEqual(['share', 'edit']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Shift+Tab'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('closes on Shift+Tab from the trigger, moving focus before it', async () => {
+    const page = await setUp();
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['Shift+Tab'])).toEqual(['before']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('closes on Escape from an item and returns focus to the trigger', async () => {
+    const page = await setUp();
+    await openFromKeyboard(page);
+    await press(page, ['ArrowDown']);
+
+    expect(await press(page, ['Escape'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('has no axe violations while open', async () => {
+    const page = await setUp();
+    await click(page, 'trigger');
+    expect(await expanded(page)).toBe('true');
+
+    // Same exception as the light-DOM check above: slotted items render `role="none"` hosts.
+    const violations = await runAxe(page, {
+      rules: { 'aria-required-children': { enabled: false } },
+    });
+    expect(formatViolations(violations)).toBe('');
+  });
+});
