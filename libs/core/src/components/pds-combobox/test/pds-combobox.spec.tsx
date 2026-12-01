@@ -2201,6 +2201,60 @@ describe('pds-combobox', () => {
     });
   });
 
+  describe('async-url with the input trigger', () => {
+    const setUp = async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="remote-input" label="Person" async-url="/api/people"></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      const fetch = jest.spyOn(component, 'debouncedFetchAsyncOptions').mockImplementation(() => undefined);
+      const input = page.root!.shadowRoot!.querySelector('input') as HTMLInputElement;
+      return { page, component, fetch, input };
+    };
+
+    const opens: [string, (input: HTMLInputElement) => void][] = [
+      ['a click', input => input.click()],
+      ['ArrowDown', input => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))],
+      ['ArrowUp', input => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))],
+      ['Alt+ArrowDown', input => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, cancelable: true }))],
+    ];
+
+    it.each(opens)('fetches the first page when %s opens it with nothing loaded', async (_how, open) => {
+      const { page, component, fetch, input } = await setUp();
+
+      open(input);
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith('', 1);
+    });
+
+    it.each(opens)("doesn't fetch again when %s opens it with options loaded", async (_how, open) => {
+      const { page, component, fetch, input } = await setUp();
+      component.internalOptions = [{ id: 'ada', text: 'Ada Lovelace' }];
+      component.updateOptionsFromAsync();
+
+      open(input);
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it.each(opens)('emits no search when %s opens it', async (_how, open) => {
+      const { page, input } = await setUp();
+      const searched = jest.fn();
+      page.root!.addEventListener('pdsComboboxSearch', searched);
+
+      open(input);
+      await page.waitForChanges();
+
+      expect(searched).not.toHaveBeenCalled();
+    });
+  });
+
   describe('trigger accessible name', () => {
     const triggerFor = (page: { root?: HTMLElement }, part: string) =>
       page.root!.shadowRoot!.querySelector(`[part="${part}"]`) as HTMLElement;
