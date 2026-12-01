@@ -1095,9 +1095,7 @@ describe('pds-multiselect', () => {
 
       expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
       expect(errors).toEqual([]);
-      // `required` puts aria-required on the trigger button, which axe reports as aria-allowed-attr.
-      // That predates the required message, so the rule is off here.
-      expect(formatViolations(await runAxe(page, { rules: { 'aria-allowed-attr': { enabled: false } } }))).toBe('');
+      expect(formatViolations(await runAxe(page))).toBe('');
     });
 
     it('reports required-message, and its new text when it changes', async () => {
@@ -1144,6 +1142,81 @@ describe('pds-multiselect', () => {
 
       expect(await validity(page)).toEqual({ valueMissing: false, message: '' });
     });
+  });
+
+  describe('required trigger', () => {
+    const triggers = [
+      ['built-in trigger', '', '.pds-multiselect__trigger'],
+      ['inline-pill toggle', 'selected-display="pill" pill-position="inline"', '.pds-multiselect__pill-toggle'],
+    ] as const;
+
+    const render = async (attributes: string) => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-multiselect component-id="tags" label="Tags" ${attributes}>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+        </pds-multiselect>
+      `);
+      await page.waitForChanges();
+      return page;
+    };
+
+    const triggerHandle = (page: Page, selector: string) =>
+      page.evaluateHandle(
+        s => document.querySelector('pds-multiselect')?.shadowRoot?.querySelector<HTMLElement>(s),
+        selector,
+      );
+
+    const isTriggerFocused = (page: Page, selector: string) =>
+      page.evaluate(
+        s => {
+          const root = document.querySelector('pds-multiselect')?.shadowRoot;
+          return !!root?.activeElement && root.activeElement === root.querySelector(s);
+        },
+        selector,
+      );
+
+    for (const [name, attributes, selector] of triggers) {
+      describe(`with the ${name}`, () => {
+        for (const required of [false, true]) {
+          it(`finds no violations with every axe rule on${required ? ' when required' : ''}`, async () => {
+            const page = await render(`${attributes} ${required ? 'required' : ''}`);
+            expect(formatViolations(await runAxe(page))).toBe('');
+          });
+        }
+
+        it('exposes the same trigger to assistive technology whether or not it is required', async () => {
+          const exposed = async (page: Page) => {
+            const root = (await triggerHandle(page, selector)).asElement();
+            const { role, name, expanded, haspopup, required } =
+              (await page.accessibility.snapshot({ root, interestingOnly: false })) ?? {};
+            return { role, name, expanded, haspopup, required };
+          };
+
+          const optional = await exposed(await render(attributes));
+          expect(optional).toEqual({ role: 'button', name: 'Tags', expanded: false, haspopup: 'listbox' });
+          expect(await exposed(await render(`${attributes} required`))).toEqual(optional);
+        });
+
+        it('opens, selects and closes from the keyboard when required', async () => {
+          const page = await render(`${attributes} required`);
+          await (await triggerHandle(page, selector)).evaluate(trigger => trigger?.focus());
+
+          await page.keyboard.press('ArrowDown');
+          await waitForSearchFocus(page);
+          await page.keyboard.press('ArrowDown');
+          await page.keyboard.press('Enter');
+          await page.waitForChanges();
+          expect(await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => el.value)).toEqual(['1']);
+
+          await page.keyboard.press('Escape');
+          await page.waitForChanges();
+          expect(await isPanelOpen(page)).toBe(false);
+          expect(await isTriggerFocused(page, selector)).toBe(true);
+        });
+      });
+    }
   });
 
   describe('axe', () => {
