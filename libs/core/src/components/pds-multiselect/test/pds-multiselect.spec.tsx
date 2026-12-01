@@ -3550,3 +3550,47 @@ describe('pds-multiselect truncation', () => {
     expect(page.root.shadowRoot.querySelector('.pds-multiselect__selected-item')).toBeNull();
   });
 });
+
+describe('pds-multiselect form reset', () => {
+  const setUp = async (attributes = '') => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="tags" name="tags" label="Tags" ${attributes}></pds-multiselect>`,
+    });
+    page.root.options = [
+      { id: '1', text: 'Bestsellers' },
+      { id: '2', text: 'Webinar' },
+    ];
+    await page.waitForChanges();
+    const changes = jest.fn();
+    page.root.addEventListener('pdsMultiselectChange', changes);
+    return { page, component: page.rootInstance, changes };
+  };
+
+  it('empties a selection it started with and the search, without emitting pdsMultiselectChange', async () => {
+    const { page, component, changes } = await setUp(`value='["1","2"]'`);
+    expect(component.selectedItems.map(item => item.id)).toEqual(['1', '2']);
+    component.searchQuery = 'web';
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toEqual([]);
+    expect(component.selectedItems).toEqual([]);
+    expect(component.searchQuery).toBe('');
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__trigger-text').textContent).toBe('Select...');
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it('closes an open panel', async () => {
+    const { page, component } = await setUp(`value='["1"]'`);
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.isOpen).toBe(false);
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__panel')).toBeNull();
+  });
+});

@@ -1460,3 +1460,131 @@ describe('pds-multiselect truncation', () => {
     });
   });
 });
+
+describe('pds-multiselect form reset', () => {
+  const EMPTY = { value: [], shown: 'Select...', submitted: [], valid: true };
+
+  const setUp = async (attributes = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-multiselect component-id="tags" label="Tags" name="tags" ${attributes}>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+        </pds-multiselect>
+      </form>
+    `);
+    await page.waitForChanges();
+    const changes = await page.spyOnEvent('pdsMultiselectChange');
+    return { page, changes };
+  };
+
+  const state = (page: Page) =>
+    page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+      const form = el.closest('form')!;
+      return {
+        value: el.value,
+        shown: el.shadowRoot!.querySelector('.pds-multiselect__trigger-text')!.textContent!.trim(),
+        submitted: new FormData(form).getAll('tags'),
+        valid: form.checkValidity(),
+      };
+    });
+
+  const choose = async (page: Page, text: string) => {
+    await openBuiltInTrigger(page);
+    const index = await page.$eval(
+      'pds-multiselect',
+      (el, label) =>
+        Array.from(el.shadowRoot!.querySelectorAll('.pds-multiselect__option pds-checkbox')).findIndex(
+          checkbox => (checkbox as HTMLPdsCheckboxElement).label === label,
+        ),
+      text,
+    );
+    await (await page.findAll('pds-multiselect >>> .pds-multiselect__option'))[index].click();
+    await page.waitForChanges();
+  };
+
+  const closePanel = async (page: Page) => {
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+  };
+
+  const reset = async (page: Page) => {
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+  };
+
+  it('empties the selection after a pick, without emitting pdsMultiselectChange', async () => {
+    const { page, changes } = await setUp();
+    expect(await state(page)).toEqual(EMPTY);
+
+    await choose(page, 'Webinar');
+    await closePanel(page);
+    expect(await state(page)).toEqual({ value: ['2'], shown: 'Webinar', submitted: ['2'], valid: true });
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('empties a selection it started with, rather than restoring it', async () => {
+    const { page, changes } = await setUp(`value='["1","2"]'`);
+    expect(await state(page)).toEqual({ value: ['1', '2'], shown: '2 items', submitted: ['1', '2'], valid: true });
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('stays empty when reset after clear()', async () => {
+    const { page, changes } = await setUp(`value='["1"]'`);
+    await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => el.clear());
+    await page.waitForChanges();
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('leaves a field that was never picked from as it was', async () => {
+    const { page, changes } = await setUp();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('is invalid after a reset when required, even if it started with a selection', async () => {
+    const { page } = await setUp(`required value='["1"]'`);
+    expect((await state(page)).valid).toBe(true);
+
+    await reset(page);
+    expect(await state(page)).toEqual({ ...EMPTY, valid: false });
+  });
+
+  it('closes an open panel, clears its search and gives focus back to the trigger', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    const closes = await page.spyOnEvent('pdsMultiselectClose');
+    await openBuiltInTrigger(page);
+    await page.keyboard.type('web');
+    await page.waitForChanges();
+
+    await reset(page);
+
+    expect(await isPanelOpen(page)).toBe(false);
+    expect(closes).toHaveReceivedEventTimes(1);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(
+      await page.$eval('pds-multiselect', el => el.shadowRoot!.activeElement?.classList.contains('pds-multiselect__trigger')),
+    ).toBe(true);
+  });
+
+  it('has no axe violations after a reset', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    await reset(page);
+
+    expect(await axeViolations(page)).toBe('');
+  });
+});
