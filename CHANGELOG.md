@@ -1,3 +1,20 @@
+## 5.2.1 (2026-12-01)
+
+### Bug Fixes 🐛
+
+- **pds-datepicker, pds-sortable-item:** use --pine-border-radius-xs for 4px corners ([#1026](https://github.com/Kajabi/pine/pull/1026))
+
+### Documentation 📄
+
+- **core:** name the alternative in when not to use ([#1024](https://github.com/Kajabi/pine/pull/1024))
+- **core:** soften the switch and checkbox rule ([#1025](https://github.com/Kajabi/pine/pull/1025))
+- **core:** link the alternatives in when not to use ([#1027](https://github.com/Kajabi/pine/pull/1027))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.2.0 (2026-11-25)
 
 ### Features 🚀
