@@ -1,4 +1,4 @@
-import { Component, Element, Event, EventEmitter, Host, h, Prop, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, h, Prop, State, Watch } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 
 import { copy as copyIcon } from '@pine-ds/icons/icons';
@@ -13,9 +13,17 @@ import { setupTruncationTooltip } from '../../utils/truncation-tooltip';
 export class PdsCopytext {
   @Element() el: HTMLPdsCopytextElement;
   private hostKeeper = new HostStylingKeeper();
+  private hostAriaObserver?: MutationObserver;
+
+  @State() hostAriaLabel: string | null = null;
 
   connectedCallback() {
     this.hostKeeper.connect(this.el);
+    this.syncHostAriaLabel();
+    if (typeof MutationObserver !== 'undefined') {
+      this.hostAriaObserver = new MutationObserver(this.syncHostAriaLabel);
+      this.hostAriaObserver.observe(this.el, { attributeFilter: ['aria-label'] });
+    }
     // componentDidLoad runs once, so a moved element re-binds here what disconnectedCallback tore
     // down. Before the first render there's no valueSpanEl yet, and componentDidLoad binds it.
     if (this.truncate && this.valueSpanEl) {
@@ -84,8 +92,15 @@ export class PdsCopytext {
 
   disconnectedCallback() {
     this.hostKeeper.disconnect();
+    this.hostAriaObserver?.disconnect();
+    this.hostAriaObserver = undefined;
     this.destroyTruncationTooltip();
   }
+
+  // Copied rather than moved, as pds-button does: a DOM morph puts host attributes back on every update.
+  private syncHostAriaLabel = () => {
+    this.hostAriaLabel = this.el.getAttribute('aria-label');
+  };
 
   private initTruncationTooltip() {
     this.destroyTruncationTooltip();
@@ -156,7 +171,7 @@ export class PdsCopytext {
 
     return (
       <Host class={hostClass}>
-        <pds-button type="button" variant="unstyled" onClick={this.handleClick}>
+        <pds-button type="button" variant="unstyled" aria-label={this.hostAriaLabel ?? undefined} onClick={this.handleClick}>
           <span ref={(el) => this.valueSpanEl = el}>{this.value}</span>
           <pds-icon aria-hidden="true" icon={copyIcon} size="16px"></pds-icon>
         </pds-button>
