@@ -597,8 +597,9 @@ export class PdsMultiselect {
     if (focusInside) this.activeTriggerEl?.focus();
   }
 
+  @Watch('required')
   @Watch('requiredMessage')
-  protected requiredMessageChanged() {
+  protected requiredChanged() {
     this.updateFormValue();
   }
 
