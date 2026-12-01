@@ -865,4 +865,30 @@ describe('pds-dropdown-menu', () => {
     // Verify closeDropdown was called
     expect(closeSpy).toHaveBeenCalled();
   });
+
+  it('stays open on a click retargeted to an outer shadow host when its path runs through the menu', async () => {
+    const page = await newSpecPage({
+      components: [PdsDropdownMenu, PdsBox],
+      html: `
+        <div id="outer-host"></div>
+        <pds-dropdown-menu>
+          <button slot="trigger">Toggle Menu</button>
+        </pds-dropdown-menu>
+      `,
+    });
+
+    const component = page.rootInstance;
+    component.isOpen = true;
+    const closeSpy = jest.spyOn(component, 'closeDropdown');
+    const outerHost = page.body.querySelector('#outer-host');
+    const trigger = page.body.querySelector('button');
+    const clickEvent = {
+      target: outerHost,
+      composedPath: () => [trigger, page.root, outerHost, page.body],
+    } as unknown as MouseEvent;
+
+    component.handleWindowClick(clickEvent);
+
+    expect(closeSpy).not.toHaveBeenCalled();
+  });
 });
