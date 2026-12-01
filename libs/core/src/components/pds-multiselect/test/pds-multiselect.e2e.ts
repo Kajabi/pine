@@ -1575,8 +1575,35 @@ describe('pds-multiselect form reset', () => {
     expect(closes).toHaveReceivedEventTimes(1);
     expect(await state(page)).toEqual(EMPTY);
     expect(
-      await page.$eval('pds-multiselect', el => el.shadowRoot!.activeElement?.classList.contains('pds-multiselect__trigger')),
-    ).toBe(true);
+      await page.$eval('pds-multiselect', el => {
+        const trigger = el.shadowRoot!.querySelector('.pds-multiselect__trigger')!;
+        return { focused: el.shadowRoot!.activeElement === trigger, expanded: trigger.getAttribute('aria-expanded') };
+      }),
+    ).toEqual({ focused: true, expanded: 'false' });
+    expect(await axeViolations(page)).toBe('');
+
+    await openBuiltInTrigger(page);
+    expect(
+      await page.$eval('pds-multiselect', el => ({
+        search: el.shadowRoot!.querySelector<HTMLInputElement>('.pds-multiselect__search-input')!.value,
+        options: el.shadowRoot!.querySelectorAll('.pds-multiselect__option').length,
+      })),
+    ).toEqual({ search: '', options: 2 });
+  });
+
+  it('leaves focus where it is when it was outside the open panel', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
+    await openBuiltInTrigger(page);
+
+    await page.evaluate(() => {
+      document.getElementById('outside')!.focus();
+      document.querySelector('form')!.reset();
+    });
+    await page.waitForChanges();
+    await settle();
+
+    expect(await activeId(page)).toBe('outside');
   });
 
   it('has no axe violations after a reset', async () => {
