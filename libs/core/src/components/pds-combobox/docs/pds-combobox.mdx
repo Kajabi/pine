@@ -37,7 +37,7 @@ A combobox is a text input with a dropdown list of options, allowing users to fi
 
 With the dropdown closed, on the trigger:
 
-- `↓`, `↑` or `Alt`+`↓` opens the dropdown, with the selected option or the first one highlighted. On the `button` and `chip` triggers, `Enter` and `Space` open it too.
+- `↓`, `↑` or `Alt`+`↓` opens the dropdown, with the selected option or the first one highlighted. On the `button` and `chip` triggers, `Enter` and `Space` open it too. With `async-url`, a list that opens before anything has loaded highlights nothing; see [Built-in Async Fetching](#built-in-async-fetching).
 - Typing in the `input` trigger opens the dropdown and filters it.
 
 With the dropdown open, in a list of options or `inline` groups:
@@ -1895,7 +1895,7 @@ Use the `asyncUrl` prop to enable automatic async data fetching. The combobox wi
 
 How it talks to the endpoint:
 
-- It fetches the first page when the dropdown opens with nothing loaded yet, and again when the search text changes, once `debounce` milliseconds (300 by default) have passed since the last change, starting over at page 1. Opening the `input` trigger with `↓` or `↑` doesn't fetch, so its list stays empty until you type.
+- It fetches the first page when the dropdown opens with nothing loaded yet, whether a click or a key opens it, and again when the search text changes, once `debounce` milliseconds (300 by default) have passed since the last change, starting over at page 1. A list that opened empty highlights nothing when its results arrive, so `↓` then starts at the first option and `↑` at the last.
 - With `async-method="GET"`, the default, the search text and the page, counted from 1, are added to the URL's query string as `search` and `page`, as in `/api/users?search=ada&page=1`. With `POST`, they go in a JSON body, `{ "search": "ada", "page": 1 }`.
 - Every request sends `Content-Type: application/json` and `Accept: application/json`. Unlike `pds-multiselect`, it sends no CSRF token.
 - The response is JSON, `{ "results": [{ "id": "ada", "text": "Ada Lovelace" }], "totalCount": 42 }`. Each result takes the same fields as an `options` entry, such as `group` and `icon` (see [Option reference](#option-reference)), and `formatResult` can turn items of another shape into options. While fewer options than `totalCount` have loaded, scrolling near the end of the list fetches the next page.
