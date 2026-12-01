@@ -789,7 +789,7 @@ export class PdsCombobox implements BasePdsProps {
     this.clearExpandFilterList();
     this.updateAriaActiveDescendant();
     // Closing removes the search field or option that held focus. A button or chip trigger can still
-    // take it (aria-disabled), so focus doesn't fall to the page; a disabled input can't, as natively.
+    // take it (aria-disabled), so focus doesn't fall to the page; an input trigger never hands it to the list.
     if (focusInDropdown && this.trigger !== 'input') this.restoreFocusToTrigger();
   }
 
