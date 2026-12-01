@@ -27,9 +27,9 @@ Box is our primitive layout component. It is intended to be used as a building b
 
 ### When not to use
 
-- Capping content at a readable width. Use `pds-container`.
-- A rule between unrelated blocks of content. Use `pds-divider`; the border props are for edges that belong to the box.
-- Spacing below a heading or paragraph. Use the `pds-text` `gutter` prop.
+- Capping content at a readable width. Use a [Container](/docs/components-layout-container--docs).
+- A rule between unrelated blocks of content. Use a [Divider](/docs/components-divider--docs); the border props are for edges that belong to the box.
+- Spacing below a heading or paragraph. Use the `gutter` prop on [Text](/docs/components-text--docs).
 - Spacing siblings apart with `margin-*` props. Use `gap` on the parent box.
 - Styling a `pds-row` column. Put border, padding, background and shadow on a `pds-box` inside the column, so they don't replace or enclose the row's gutter.
 - Sizing `pds-row` columns with `flex`. A column starts at `width: 100%`, so `flex="grow"`, `flex="none"` or `flex="shrink"` gives an unsized column a full line. Use `size` props.
