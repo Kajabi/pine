@@ -856,7 +856,8 @@ describe('pds-dropdown-menu', () => {
     const closeSpy = jest.spyOn(component, 'closeDropdown');
 
     // Create mock event with outside target
-    const clickEvent = { target: page.body.querySelector('#outside') } as unknown as MouseEvent;
+    const outside = page.body.querySelector('#outside');
+    const clickEvent = { target: outside, composedPath: () => [outside, page.body] } as unknown as MouseEvent;
 
     // Trigger the window click handler
     component.handleWindowClick(clickEvent);

@@ -293,16 +293,21 @@ export class PdsDropdownMenu implements BasePdsProps {
     }
   }
 
+  // Inside another component's shadow root, document.activeElement is that component's host, not the focused item.
+  private focusedElement(): Element | null {
+    return (this.host.getRootNode() as Document | ShadowRoot).activeElement;
+  }
+
   // Outside clicks and scripted closes leave focus where it is; only focus in the menu or on its trigger returns.
   private isFocusInMenu(): boolean {
-    const focused = (this.host.getRootNode() as Document | ShadowRoot).activeElement;
+    const focused = this.focusedElement();
     return focused != null && this.host.contains(focused);
   }
 
   // A trigger whose host can't take focus itself, such as pds-chip, passes it to the control inside.
   private focusTrigger(preventScroll = false) {
     this.triggerEl.focus({ preventScroll });
-    if ((this.host.getRootNode() as Document | ShadowRoot).activeElement === this.triggerEl) return;
+    if (this.focusedElement() === this.triggerEl) return;
     this.triggerEl.shadowRoot?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')?.focus({ preventScroll });
   }
 
@@ -327,7 +332,7 @@ export class PdsDropdownMenu implements BasePdsProps {
 
   // Get the index of the currently focused menu item
   private getFocusedItemIndex(): number {
-    const activeElement = document.activeElement as MenuItemElement | null;
+    const activeElement = this.focusedElement() as MenuItemElement | null;
     if (!activeElement) return -1;
 
     // For raw elements, check direct match
@@ -449,7 +454,7 @@ export class PdsDropdownMenu implements BasePdsProps {
     if (currentIndex === -1) {
       // The menu sits after the trigger, so Shift+Tab from the trigger leaves it behind. So does Shift+Tab
       // from outside the menu, where focus stays after a mouse open in Safari.
-      if (event.shiftKey && (document.activeElement === this.triggerEl || !this.isFocusInMenu())) this.closeDropdown();
+      if (event.shiftKey && (this.focusedElement() === this.triggerEl || !this.isFocusInMenu())) this.closeDropdown();
       return;
     }
 
@@ -523,9 +528,10 @@ export class PdsDropdownMenu implements BasePdsProps {
   }
 
   // Handle clicks outside the dropdown to close it
+  // The path, not the target: a click inside another component's shadow root reaches window retargeted to its host.
   @Listen('click', { target: 'window' })
   handleWindowClick(event: MouseEvent) {
-    if (this.isOpen && !this.host.contains(event.target as Node) && event.target !== this.triggerEl) {
+    if (this.isOpen && !event.composedPath().includes(this.host)) {
       this.closeDropdown();
     }
   }
