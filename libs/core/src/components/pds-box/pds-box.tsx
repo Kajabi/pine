@@ -165,7 +165,8 @@ export class PdsBox {
   @Prop() borderInlineStart?: boolean;
 
   /**
-   * Defines how rounded the box corners are.
+   * Defines how rounded the box corners are: `xs` is 4px, `sm` 8px, `md` 10px and `lg` 16px,
+   * matching the `--pine-border-radius-*` tokens. `circle` rounds the box fully.
    * @defaultValue none
    */
   @Prop() borderRadius?: `none` | `xs`| `sm` | `md` | `lg` | `circle`;
