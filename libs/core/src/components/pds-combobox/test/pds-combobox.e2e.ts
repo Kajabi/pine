@@ -3794,6 +3794,23 @@ describe('pds-combobox form reset', () => {
       };
     });
     expect(after).toEqual({ value: '', submitted: [''], listbox: false, expanded: 'false', placeholder: true });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('leaves focus where it is when it was outside the open panel', async () => {
+    const { page } = await setUp('trigger="button" panel-search value="cat"');
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+
+    await page.evaluate(() => {
+      document.getElementById('outside')!.focus();
+      document.querySelector('form')!.reset();
+    });
+    await page.waitForChanges();
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('outside');
   });
 
   it('closes a body-mounted panel and gives focus back to the trigger', async () => {
