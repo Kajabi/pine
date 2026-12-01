@@ -457,6 +457,12 @@ export class PdsMultiselect {
     this.disabled = disabled;
   }
 
+  // Emits no pdsMultiselectChange, as a native control fires no change event on a form reset.
+  formResetCallback() {
+    this.closeKeepingFocus();
+    this.clearSelection();
+  }
+
   componentWillLoad() {
     this.originalSearchEmitter = this.pdsMultiselectSearch;
     this.syncSelectedItems();
@@ -586,7 +592,11 @@ export class PdsMultiselect {
   protected disabledChanged(disabled: boolean) {
     this.syncSlottedTrigger();
     // A disabled control can't stay open, or its options could still be toggled.
-    if (!disabled || !this.isOpen) return;
+    if (disabled) this.closeKeepingFocus();
+  }
+
+  private closeKeepingFocus() {
+    if (!this.isOpen) return;
 
     const activeElement = document.activeElement;
     const focusInside = !!(this.el.shadowRoot?.contains(activeElement) || this.el.contains(activeElement));
@@ -619,13 +629,17 @@ export class PdsMultiselect {
   async clear() {
     const hadValues = this.value.length > 0 || this.searchQuery !== '';
     const removed = this.ensureValueArray();
+    this.clearSelection();
+    if (hadValues) {
+      this.emitChange({ removed });
+    }
+  }
+
+  private clearSelection() {
     this.value = [];
     this.searchQuery = '';
     this.syncSelectedItems();
     this.updateFormValue();
-    if (hadValues) {
-      this.emitChange({ removed });
-    }
   }
 
   /**
