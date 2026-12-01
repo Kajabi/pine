@@ -1591,6 +1591,51 @@ describe('pds-multiselect form reset', () => {
     ).toEqual({ search: '', options: 2 });
   });
 
+  it('gives focus back to the trigger when it sits in another shadow root', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<main></main>');
+    await page.evaluate(() => {
+      customElements.define(
+        'reset-host',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <form>
+                <pds-multiselect component-id="tags" label="Tags" name="tags" value='["1"]'>
+                  <option value="1">Bestsellers</option>
+                  <option value="2">Webinar</option>
+                </pds-multiselect>
+              </form>`;
+          }
+        },
+      );
+      document.querySelector('main')!.appendChild(document.createElement('reset-host'));
+    });
+    const multiselect = await page.waitForFunction(() => {
+      const el = document.querySelector('reset-host')?.shadowRoot?.querySelector('pds-multiselect');
+      return el?.shadowRoot?.querySelector('.pds-multiselect__trigger') ? el : null;
+    });
+    const trigger = await multiselect.evaluateHandle(el => el!.shadowRoot!.querySelector('.pds-multiselect__trigger'));
+    await trigger.asElement()!.click();
+    await page.waitForFunction(
+      el => el!.shadowRoot!.activeElement?.classList.contains('pds-multiselect__search-input'),
+      {},
+      multiselect,
+    );
+
+    await multiselect.evaluate(el => el!.closest('form')!.reset());
+    await page.waitForChanges();
+
+    expect(
+      await multiselect.evaluate(el => ({
+        open: !!el!.shadowRoot!.querySelector('.pds-multiselect__panel'),
+        trigger: !!el!.shadowRoot!.activeElement?.classList.contains('pds-multiselect__trigger'),
+        value: (el as HTMLPdsMultiselectElement).value,
+      })),
+    ).toEqual({ open: false, trigger: true, value: [] });
+  });
+
   it('leaves focus where it is when it was outside the open panel', async () => {
     const { page } = await setUp(`value='["1"]'`);
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
