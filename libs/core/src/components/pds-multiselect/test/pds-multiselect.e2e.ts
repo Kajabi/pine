@@ -1537,6 +1537,19 @@ describe('pds-multiselect form reset', () => {
     expect(changes).toHaveReceivedEventTimes(0);
   });
 
+  it("fires the form's reset event while it still holds the old selection", async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    await page.$eval('form', (form: HTMLFormElement) =>
+      form.addEventListener('reset', () => {
+        form.dataset.valueAtReset = JSON.stringify(form.querySelector('pds-multiselect')!.value);
+      }),
+    );
+
+    await reset(page);
+    expect(await page.$eval('form', (form: HTMLFormElement) => form.dataset.valueAtReset)).toBe('["1"]');
+    expect((await state(page)).value).toEqual([]);
+  });
+
   it('stays empty when reset after clear()', async () => {
     const { page, changes } = await setUp(`value='["1"]'`);
     await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => el.clear());

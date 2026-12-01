@@ -3582,6 +3582,16 @@ describe('pds-multiselect form reset', () => {
     expect(changes).not.toHaveBeenCalled();
   });
 
+  it('empties while disabled, as a native control does', async () => {
+    const { page, component } = await setUp(`value='["1"]' disabled`);
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toEqual([]);
+    expect(component.selectedItems).toEqual([]);
+  });
+
   it('closes an open panel', async () => {
     const { page, component } = await setUp(`value='["1"]'`);
     component.isOpen = true;
