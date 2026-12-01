@@ -1080,6 +1080,7 @@ How it creates the option:
 - The Add row, labeled by `create-option-label` and named for screen readers by `create-option-aria-label`, shows when the search text matches no option.
 - Choosing it sends a `POST` to `create-url` with the trimmed search text as a JSON body, `{ "text": "New tag" }`, and the same headers as a fetch, CSRF token included.
 - The response is the new option as JSON, `{ "id": "4", "text": "New tag" }`. It's added to the list and selected, the search text clears, and `pdsMultiselectCreate` and then `pdsMultiselectChange` are emitted.
+- If the form resets or `clear()` runs before the response arrives, the new option is added to the list but not selected, and only `pdsMultiselectCreate` is emitted.
 - A failed request emits nothing and leaves the search text in place; it's logged to the console.
 
 ### CSRF tokens
