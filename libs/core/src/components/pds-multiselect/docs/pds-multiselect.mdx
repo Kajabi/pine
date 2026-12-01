@@ -1240,7 +1240,7 @@ Links or buttons in the `footer` slot sit below the options, such as a link to t
 
 ## Localization
 
-The multiselect's own text defaults to English. Pass translated strings to `placeholder`, `search-placeholder`, `search-options-label`, `selected-items-label`, `options-label`, `no-options-found-label`, `create-option-label`, `create-option-aria-label`, `item-removed-label`, `pill-remove-label`, `selected-count-label-one` and `selected-count-label-other` (or `selected-count-labels`, for languages with more plural forms), and with `option-actions`, `option-action-label` and `option-action-description`. Keep placeholders in braces, such as `{count}` and `{text}`, in the translation: the multiselect fills them in.
+The multiselect's own text defaults to English. Pass translated strings to `placeholder`, `search-placeholder`, `search-options-label`, `selected-items-label`, `options-label`, `no-options-found-label`, `create-option-label`, `create-option-aria-label`, `item-removed-label`, `pill-remove-label`, `required-message`, `selected-count-label-one` and `selected-count-label-other` (or `selected-count-labels`, for languages with more plural forms), and with `option-actions`, `option-action-label` and `option-action-description`. Keep placeholders in braces, such as `{count}` and `{text}`, in the translation: the multiselect fills them in.
 
 ## Form Integration
 
@@ -1248,7 +1248,7 @@ The multiselect's own text defaults to English. Pass translated strings to `plac
 
 - Selected values are submitted as multiple entries with the same name (native `<select multiple>` behavior)
 - Works with `FormData` API
-- With `required` and nothing selected, the multiselect is invalid (`valueMissing`), so the form won't submit
+- With `required` and nothing selected, the multiselect is invalid (`valueMissing`), so the form won't submit. The form reports the message set by `required-message`, which defaults to English; see [Localization](#localization)
 - To follow the user's changes, listen for `pdsMultiselectChange` (`onPdsMultiselectChange` in React) and read `event.detail.values`; see [Saving Changes](#saving-changes)
 - Resetting the form doesn't clear the multiselect: it keeps its selection. To clear it, call `clear()` from the form's `reset` event
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs)

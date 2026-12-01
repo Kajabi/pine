@@ -1039,6 +1039,113 @@ describe('pds-multiselect', () => {
     });
   });
 
+  describe('required validation message', () => {
+    const DEFAULT_MESSAGE = 'Please select at least one option.';
+    type WithInternals = HTMLElement & { testInternals?: ElementInternals };
+
+    // A form-associated element's validity lives on its ElementInternals, which the host doesn't expose.
+    const exposeInternals = (page: Page) =>
+      page.evaluateOnNewDocument(() => {
+        const attach = HTMLElement.prototype.attachInternals;
+        HTMLElement.prototype.attachInternals = function (this: WithInternals) {
+          const internals = attach.call(this);
+          this.testInternals = internals;
+          return internals;
+        };
+      });
+
+    const setUp = async (attributes = '') => {
+      const page = await newE2EPage();
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await exposeInternals(page);
+      await page.setContent(`
+        <form>
+          <pds-multiselect component-id="tags" label="Tags" name="tags" required ${attributes}>
+            <option value="1">Bestsellers</option>
+          </pds-multiselect>
+        </form>
+      `);
+      await page.waitForChanges();
+      return { page, errors };
+    };
+
+    const validity = (page: Page) =>
+      page.$eval('pds-multiselect', (el: WithInternals) => ({
+        valueMissing: el.testInternals?.validity.valueMissing,
+        message: el.testInternals?.validationMessage,
+      }));
+
+    const setRequiredMessage = async (page: Page, message: string | null) => {
+      await page.$eval(
+        'pds-multiselect',
+        (el: HTMLElement & { requiredMessage: string | null }, value) => {
+          el.requiredMessage = value;
+        },
+        message,
+      );
+      await page.waitForChanges();
+    };
+
+    it('reports the default message when nothing is selected', async () => {
+      const { page, errors } = await setUp();
+
+      expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
+      expect(errors).toEqual([]);
+      // `required` puts aria-required on the trigger button, which axe reports as aria-allowed-attr.
+      // That predates the required message, so the rule is off here.
+      expect(formatViolations(await runAxe(page, { rules: { 'aria-allowed-attr': { enabled: false } } }))).toBe('');
+    });
+
+    it('reports required-message, and its new text when it changes', async () => {
+      const { page } = await setUp('required-message="Choisissez au moins une option."');
+      expect(await validity(page)).toEqual({ valueMissing: true, message: 'Choisissez au moins une option.' });
+
+      await setRequiredMessage(page, 'Choisissez une option.');
+      expect(await validity(page)).toEqual({ valueMissing: true, message: 'Choisissez une option.' });
+    });
+
+    it('falls back to the default, without throwing, for an empty or null required-message', async () => {
+      const { page, errors } = await setUp('required-message=""');
+      expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
+
+      await setRequiredMessage(page, 'Choose one.');
+      await setRequiredMessage(page, null);
+      expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
+      expect(errors).toEqual([]);
+    });
+
+    it('updates when required is turned off and back on', async () => {
+      const { page } = await setUp();
+
+      await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+        el.required = false;
+      });
+      await page.waitForChanges();
+      expect(await validity(page)).toEqual({ valueMissing: false, message: '' });
+
+      await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+        el.required = true;
+      });
+      await page.waitForChanges();
+      expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
+    });
+
+    it('clears once an option is selected', async () => {
+      const { page } = await setUp('required-message="Choose one."');
+
+      await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+        el.value = ['1'];
+      });
+      await page.waitForChanges();
+
+      expect(await validity(page)).toEqual({ valueMissing: false, message: '' });
+    });
+  });
+
   describe('axe', () => {
     it('finds no violations when open from the built-in trigger', async () => {
       const page = await newE2EPage();

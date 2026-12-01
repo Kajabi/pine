@@ -2149,6 +2149,11 @@ export namespace Components {
          */
         "required": boolean;
         /**
+          * The validation message the form reports when the multiselect is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+          * @defaultValue 'Please select at least one option.'
+         */
+        "requiredMessage": string;
+        /**
           * Accessible label for the search input. Pass a translated string to localize it; defaults to English.
           * @defaultValue 'Search options'
          */
@@ -6239,6 +6244,11 @@ declare namespace LocalJSX {
          */
         "required"?: boolean;
         /**
+          * The validation message the form reports when the multiselect is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+          * @defaultValue 'Please select at least one option.'
+         */
+        "requiredMessage"?: string;
+        /**
           * Accessible label for the search input. Pass a translated string to localize it; defaults to English.
           * @defaultValue 'Search options'
          */
@@ -7695,6 +7705,7 @@ declare namespace LocalJSX {
         "helperMessage": string;
         "invalid": boolean;
         "required": boolean;
+        "requiredMessage": string;
         "loading": boolean;
         "createUrl": string;
         "csrfToken": string;

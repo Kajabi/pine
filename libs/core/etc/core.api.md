@@ -603,6 +603,7 @@ export namespace Components {
         "placeholder": string;
         "refreshOptions": () => Promise<void>;
         "required": boolean;
+        "requiredMessage": string;
         "searchOptionsLabel": string;
         "searchPlaceholder": string;
         "selectedCountLabelOne": string;
@@ -2510,6 +2511,7 @@ export namespace LocalJSX {
         "pillRemoveLabel"?: string;
         "placeholder"?: string;
         "required"?: boolean;
+        "requiredMessage"?: string;
         "searchOptionsLabel"?: string;
         "searchPlaceholder"?: string;
         "selectedCountLabelOne"?: string;
@@ -2595,6 +2597,8 @@ export namespace LocalJSX {
         "placeholder": string;
         // (undocumented)
         "required": boolean;
+        // (undocumented)
+        "requiredMessage": string;
         // (undocumented)
         "searchOptionsLabel": string;
         // (undocumented)
