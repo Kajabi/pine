@@ -366,6 +366,8 @@ export class PdsMultiselect {
   private initialAsyncFetchTriggered: boolean = false;
   // Flag to track if value changed during loading and needs resolution after fetch completes
   private pendingUnresolvedFetch: boolean = false;
+  // Counts resets and clear() calls, so an option created after one of them doesn't refill the field
+  private selectionClears = 0;
 
   /**
    * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or
@@ -635,6 +637,7 @@ export class PdsMultiselect {
   }
 
   private clearSelection() {
+    this.selectionClears++;
     this.value = [];
     this.searchQuery = '';
     this.syncSelectedItems();
@@ -1066,6 +1069,7 @@ export class PdsMultiselect {
     if (this.creating) return;
 
     this.creating = true;
+    const clearsBefore = this.selectionClears;
 
     try {
       const url = new URL(this.createUrl, window.location.origin);
@@ -1100,8 +1104,10 @@ export class PdsMultiselect {
       // Add to internal options first
       this.internalOptions = [...this.internalOptions, newOption];
 
+      const selects = this.selectionClears === clearsBefore;
+
       // Select the new option
-      this.value = [...this.value, String(newOption.id)];
+      if (selects) this.value = [...this.value, String(newOption.id)];
 
       // Sync selected items to update display with new option
       this.syncSelectedItems();
@@ -1113,7 +1119,7 @@ export class PdsMultiselect {
       });
 
       // Emit change event with synced items
-      this.emitChange({ added: [String(newOption.id)] });
+      if (selects) this.emitChange({ added: [String(newOption.id)] });
 
       // Clear search and keep dropdown open
       this.searchQuery = '';
