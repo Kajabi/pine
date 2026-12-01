@@ -245,6 +245,7 @@ export const Required = {
   args: {
     componentId: 'multiselect-required',
     label: 'Departments',
+    helperMessage: 'Choose at least one department.',
     required: true,
     value: ['1'],
   },
@@ -253,6 +254,7 @@ export const Required = {
       <pds-multiselect
         component-id="${args.componentId}"
         label="${args.label}"
+        helper-message="${args.helperMessage}"
         ?required=${args.required}
         .value=${args.value}
         @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
@@ -264,6 +266,7 @@ export const Required = {
         label="${args.label}"
         selected-display="pill"
         pill-position="inline"
+        helper-message="${args.helperMessage}"
         ?required=${args.required}
         .value=${args.value}
         @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
