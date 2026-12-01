@@ -1768,14 +1768,17 @@ describe('pds-filter trigger ARIA', () => {
     // mock-doc has no MutationObserver, so this one reports host attribute changes the way a browser would.
     class HostAttributeObserver {
       static instances: HostAttributeObserver[] = [];
-      private attributeFilter: string[] = [];
+      attributeFilter: string[] = [];
+      disconnected = false;
       constructor(private callback: MutationCallback) {
         HostAttributeObserver.instances.push(this);
       }
       observe(_target: Node, options: MutationObserverInit) {
         this.attributeFilter = options.attributeFilter ?? [];
       }
-      disconnect() {}
+      disconnect() {
+        this.disconnected = true;
+      }
       notify(attributeName: string) {
         if (this.attributeFilter.includes(attributeName)) this.callback([], this as unknown as MutationObserver);
       }
@@ -1860,11 +1863,35 @@ describe('pds-filter trigger ARIA', () => {
         components: [PdsFilter],
         html: `<pds-filter component-id="test" text="Status" aria-label="Filter by status"></pds-filter>`,
       });
-      const didRender = jest.spyOn(page.rootInstance, 'componentDidRender');
+      const render = jest.spyOn(page.rootInstance, 'render');
 
       await setHostAriaLabel(page, 'Filter by status');
 
-      expect(didRender).not.toHaveBeenCalled();
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('stops observing when removed, and picks up a label changed while detached once re-attached', async () => {
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<div id="parent"><pds-filter component-id="test" text="Status" aria-label="Filter by status"></pds-filter></div>`,
+      });
+      const parent = page.body.querySelector('#parent') as HTMLElement;
+      const filter = parent.querySelector('pds-filter') as HTMLElement;
+      const ariaLabelObservers = () =>
+        HostAttributeObserver.instances.filter((observer) => observer.attributeFilter.includes('aria-label'));
+      const [firstObserver] = ariaLabelObservers();
+
+      filter.remove();
+      await page.waitForChanges();
+      expect(firstObserver.disconnected).toBe(true);
+
+      filter.setAttribute('aria-label', 'Filter by status, 2 applied');
+      parent.appendChild(filter);
+      await page.waitForChanges();
+
+      expect(ariaLabelObservers()).toHaveLength(2);
+      expect(ariaLabelObservers()[1].disconnected).toBe(false);
+      expect(filter.shadowRoot?.querySelector('.pds-filter__trigger')?.getAttribute('aria-label')).toBe('Filter by status, 2 applied');
     });
   });
 });
