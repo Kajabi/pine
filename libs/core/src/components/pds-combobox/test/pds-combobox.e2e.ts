@@ -3695,17 +3695,10 @@ describe('pds-combobox form reset', () => {
       };
     });
 
-  const choose = async (page: E2EPage, text: string) => {
+  const pickDog = async (page: E2EPage) => {
     await (await page.find('pds-combobox >>> input')).click();
     await page.waitForChanges();
-    await page.$eval(
-      'pds-combobox',
-      (el, label) => {
-        const option = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('.pds-combobox__option')).find(row => row.textContent?.trim() === label);
-        option!.click();
-      },
-      text,
-    );
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
     await page.waitForChanges();
   };
 
@@ -3718,7 +3711,7 @@ describe('pds-combobox form reset', () => {
     const { page, changes } = await setUp();
     expect(await state(page)).toEqual(EMPTY);
 
-    await choose(page, 'Dog');
+    await pickDog(page);
     expect(await state(page)).toEqual({ value: 'dog', shown: 'Dog', submitted: ['dog'], valid: true });
     expect(changes).toHaveReceivedEventTimes(1);
 
@@ -3738,14 +3731,16 @@ describe('pds-combobox form reset', () => {
 
   it("fires the form's reset event while it still holds the old value", async () => {
     const { page } = await setUp('value="cat"');
-    await page.$eval('form', (form: HTMLFormElement) =>
-      form.addEventListener('reset', () => {
-        form.dataset.valueAtReset = form.querySelector('pds-combobox')!.value;
-      }),
-    );
 
-    await reset(page);
-    expect(await page.$eval('form', (form: HTMLFormElement) => form.dataset.valueAtReset)).toBe('cat');
+    const valueAtReset = await page.$eval('form', (form: HTMLFormElement) => {
+      let seen = '';
+      form.addEventListener('reset', () => (seen = form.querySelector('pds-combobox')!.value), { once: true });
+      form.reset();
+      return seen;
+    });
+    await page.waitForChanges();
+
+    expect(valueAtReset).toBe('cat');
     expect((await state(page)).value).toBe('');
   });
 
@@ -3760,7 +3755,7 @@ describe('pds-combobox form reset', () => {
 
   it('stays empty when reset after clear()', async () => {
     const { page, changes } = await setUp();
-    await choose(page, 'Dog');
+    await pickDog(page);
     await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.clear());
     await page.waitForChanges();
     expect(changes).toHaveReceivedEventTimes(2);
@@ -3779,16 +3774,7 @@ describe('pds-combobox form reset', () => {
   });
 
   it('closes an open panel and gives focus back to the trigger', async () => {
-    const page = await newE2EPage();
-    await page.setContent(`
-      <form>
-        <pds-combobox component-id="animal" label="Animal" name="animal" trigger="button" panel-search placeholder="Pick an animal" value="cat">
-          <option value="cat">Cat</option>
-          <option value="dog">Dog</option>
-        </pds-combobox>
-      </form>
-    `);
-    await page.waitForChanges();
+    const { page } = await setUp('trigger="button" panel-search placeholder="Pick an animal" value="cat"');
     await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
     await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
 

@@ -5455,8 +5455,11 @@ describe('pds-combobox form reset', () => {
     return { page, component: page.rootInstance, changes };
   };
 
-  it('empties a value it started with, without emitting pdsComboboxChange', async () => {
-    const { page, component, changes } = await setUp('value="dog"');
+  it.each([
+    { extra: '', state: 'enabled' },
+    { extra: ' disabled', state: 'disabled, as a native control does' },
+  ])('empties a value it started with, without emitting pdsComboboxChange, while $state', async ({ extra }) => {
+    const { page, component, changes } = await setUp(`value="dog"${extra}`);
     expect(component.displayText).toBe('Dog');
 
     component.formResetCallback();
@@ -5488,16 +5491,6 @@ describe('pds-combobox form reset', () => {
 
     expect(component.displayText).toBe('');
     expect(page.root.shadowRoot.querySelector('input').value).toBe('');
-  });
-
-  it('empties while disabled, as a native control does', async () => {
-    const { page, component } = await setUp('value="dog" disabled');
-
-    component.formResetCallback();
-    await page.waitForChanges();
-
-    expect(component.value).toBe('');
-    expect(component.displayText).toBe('');
   });
 
   it('closes an open dropdown', async () => {
