@@ -1775,19 +1775,19 @@ export class PdsCombobox implements BasePdsProps {
     setTimeout(() => this.openDropdownPositioning(), 0);
   };
 
+  /** Every trigger's click and opening keys, not typing, open through here, so they list, fetch and highlight alike. */
+  private openDropdown() {
+    this.isOpen = true;
+    this.prepareExpandFilterListOnOpen();
+    this.filterOptions();
+    this.fetchAsyncOptionsOnOpen();
+    this.setInitialHighlightedIndex();
+  }
+
   private handleInputClick = () => {
     // Open dropdown when input is clicked (but not when tabbed into)
     if (!this.isOpen) {
-      this.isOpen = true;
-      this.prepareExpandFilterListOnOpen();
-      this.filterOptions();
-
-      // Trigger initial fetch if async and no options loaded yet
-      if (this.asyncUrl && this.internalOptions.length === 0) {
-        this.debouncedFetchAsyncOptions(this.displayText, 1);
-      }
-
-      this.setInitialHighlightedIndex();
+      this.openDropdown();
       setTimeout(() => {
         this.openDropdownPositioning();
         if (this.trigger === 'input' && this.expandFilterListWhileOpen && this.inputEl) {
@@ -1801,11 +1801,7 @@ export class PdsCombobox implements BasePdsProps {
     if (!this.isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.altKey && e.key === 'ArrowDown'))) {
       e.preventDefault();
       this.keyboardNavigating = true;
-      this.isOpen = true;
-      this.prepareExpandFilterListOnOpen();
-      this.filterOptions();
-      // Set highlighted index immediately for testing
-      this.setInitialHighlightedIndex();
+      this.openDropdown();
       setTimeout(() => {
         this.openDropdownPositioning();
         // For input trigger, keep focus on input and use aria-activedescendant
@@ -2507,18 +2503,13 @@ export class PdsCombobox implements BasePdsProps {
   private onButtonTriggerClick = () => {
     // The button and chip triggers are divs, so a click reaches them even while disabled.
     if (this.disabled) return;
-    this.isOpen = !this.isOpen;
-    if (this.isOpen) {
-      this.prepareExpandFilterListOnOpen();
-      this.filterOptions();
-      this.fetchAsyncOptionsOnOpen();
-
-      // Set highlighted index and prepare for keyboard navigation
-      this.setInitialHighlightedIndex();
+    if (!this.isOpen) {
+      this.openDropdown();
       // For button trigger, prepare for arrow-key navigation mode
       this.isArrowKeyNavigationMode = true;
       setTimeout(() => this.openDropdownPositioning(), 0);
     } else {
+      this.isOpen = false;
       // Reset navigation mode when closing
       this.clearExpandFilterList();
       this.isArrowKeyNavigationMode = false;
@@ -2526,7 +2517,7 @@ export class PdsCombobox implements BasePdsProps {
   };
 
   /**
-   * With `async-url`, fetches when the button trigger opens: the first page if nothing has loaded.
+   * With `async-url`, fetches when the dropdown opens: the first page if nothing has loaded.
    * The panel's search field opens empty, so results left from the last search are refetched for
    * an empty query.
    */
@@ -2553,13 +2544,7 @@ export class PdsCombobox implements BasePdsProps {
       e.preventDefault();
       e.stopPropagation(); // Prevent the event from bubbling and triggering click
       this.keyboardNavigating = true;
-
-      this.isOpen = true;
-      this.prepareExpandFilterListOnOpen();
-      this.filterOptions();
-      this.fetchAsyncOptionsOnOpen();
-      // Set highlighted index immediately
-      this.setInitialHighlightedIndex();
+      this.openDropdown();
       setTimeout(() => {
         this.openDropdownPositioning();
         // For all button trigger keyboard opening, focus the first option so subsequent navigation works
