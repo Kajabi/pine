@@ -1,4 +1,4 @@
-import { newSpecPage } from '@stencil/core/testing';
+import { newSpecPage, SpecPage } from '@stencil/core/testing';
 import { PdsCopytext } from '../pds-copytext';
 import { copy as copyIcon } from '@pine-ds/icons/icons';
 
@@ -283,5 +283,138 @@ describe('pds-copytext', () => {
 
     tooltip = document.querySelector('.pds-truncation-tooltip');
     expect(tooltip?.textContent).toContain('Updated text');
+  });
+
+  describe('aria-label on the host', () => {
+    // mock-doc has no MutationObserver, so this one reports host attribute changes the way a browser would.
+    class HostAttributeObserver {
+      static instances: HostAttributeObserver[] = [];
+      attributeFilter: string[] = [];
+      disconnected = false;
+      constructor(private callback: MutationCallback) {
+        HostAttributeObserver.instances.push(this);
+      }
+      observe(_target: Node, options: MutationObserverInit) {
+        this.attributeFilter = options.attributeFilter ?? [];
+      }
+      disconnect() {
+        this.disconnected = true;
+      }
+      notify(attributeName: string) {
+        if (this.attributeFilter.includes(attributeName)) this.callback([], this as unknown as MutationObserver);
+      }
+    }
+
+    const original = globalThis.MutationObserver;
+
+    beforeEach(() => {
+      HostAttributeObserver.instances = [];
+      globalThis.MutationObserver = HostAttributeObserver as unknown as typeof MutationObserver;
+    });
+
+    afterEach(() => {
+      globalThis.MutationObserver = original;
+    });
+
+    const setHostAriaLabel = async (page: SpecPage, value: string | null) => {
+      if (value === null) {
+        page.root?.removeAttribute('aria-label');
+      } else {
+        page.root?.setAttribute('aria-label', value);
+      }
+      HostAttributeObserver.instances.forEach((observer) => observer.notify('aria-label'));
+      await page.waitForChanges();
+    };
+
+    const copyButton = (page: SpecPage) => page.root?.shadowRoot?.querySelector('pds-button');
+
+    it('reaches the copy button and stays on the host', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext>`,
+      });
+
+      expect(copyButton(page)?.getAttribute('aria-label')).toBe('Copy order number ABC-123');
+      expect(page.root?.getAttribute('aria-label')).toBe('Copy order number ABC-123');
+    });
+
+    it('reaches the copy button when it is added after load', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123"></pds-copytext>`,
+      });
+
+      await setHostAriaLabel(page, 'Copy order number ABC-123');
+
+      expect(copyButton(page)?.getAttribute('aria-label')).toBe('Copy order number ABC-123');
+    });
+
+    it('follows a change, a removal and a later re-set, as a DOM morph makes them', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext>`,
+      });
+
+      await setHostAriaLabel(page, 'Copy tracking number ABC-123');
+      expect(copyButton(page)?.getAttribute('aria-label')).toBe('Copy tracking number ABC-123');
+
+      await setHostAriaLabel(page, null);
+      expect(copyButton(page)?.hasAttribute('aria-label')).toBe(false);
+
+      await setHostAriaLabel(page, 'Copy order number ABC-123');
+      expect(copyButton(page)?.getAttribute('aria-label')).toBe('Copy order number ABC-123');
+    });
+
+    it('renders the same shadow markup as a copytext that never had one once it is removed', async () => {
+      const unlabeled = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123"></pds-copytext>`,
+      });
+      const expected = unlabeled.root?.shadowRoot?.innerHTML;
+
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext>`,
+      });
+      await setHostAriaLabel(page, null);
+
+      expect(page.root?.shadowRoot?.innerHTML).toBe(expected);
+    });
+
+    it('does not re-render when aria-label is set to the value it already has', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext>`,
+      });
+      const render = jest.spyOn(page.rootInstance, 'render');
+
+      await setHostAriaLabel(page, 'Copy order number ABC-123');
+
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('stops observing when removed, and picks up a label changed while detached once re-attached', async () => {
+      const page = await newSpecPage({
+        components: [PdsCopytext],
+        html: `<div id="parent"><pds-copytext value="ABC-123" aria-label="Copy order number ABC-123"></pds-copytext></div>`,
+      });
+      const parent = page.body.querySelector('#parent') as HTMLElement;
+      const copytext = parent.querySelector('pds-copytext') as HTMLElement;
+      const ariaLabelObservers = () =>
+        HostAttributeObserver.instances.filter((observer) => observer.attributeFilter.includes('aria-label'));
+      const [firstObserver] = ariaLabelObservers();
+
+      copytext.remove();
+      await page.waitForChanges();
+      expect(firstObserver.disconnected).toBe(true);
+
+      copytext.setAttribute('aria-label', 'Copy tracking number ABC-123');
+      parent.appendChild(copytext);
+      await page.waitForChanges();
+
+      expect(ariaLabelObservers()).toHaveLength(2);
+      expect(ariaLabelObservers()[1].disconnected).toBe(false);
+      expect(copytext.shadowRoot?.querySelector('pds-button')?.getAttribute('aria-label')).toBe('Copy tracking number ABC-123');
+    });
   });
 });

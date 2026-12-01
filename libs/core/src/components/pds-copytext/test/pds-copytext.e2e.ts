@@ -203,6 +203,97 @@ describe('pds-copytext accessibility', () => {
   });
 });
 
+describe('pds-copytext aria-label', () => {
+  const LABEL = 'Copy order number ABC-123';
+
+  const copyButtonAxNode = async (page: E2EPage) => {
+    const button = await page.evaluateHandle(
+      () =>
+        document
+          .querySelector('pds-copytext')
+          ?.shadowRoot?.querySelector('pds-button')
+          ?.shadowRoot?.querySelector('button') as HTMLElement,
+    );
+    return page.accessibility.snapshot({ root: button, interestingOnly: false });
+  };
+
+  const setHostAriaLabel = async (page: E2EPage, value: string | null) => {
+    await page.$eval(
+      'pds-copytext',
+      (el, next) => (next === null ? el.removeAttribute('aria-label') : el.setAttribute('aria-label', next as string)),
+      value,
+    );
+    await page.waitForChanges();
+  };
+
+  const namedNodes = async (page: E2EPage, name: string) => {
+    const tree = await page.accessibility.snapshot({ interestingOnly: false });
+    const found: string[] = [];
+    const walk = (node) => {
+      if (node.name === name) found.push(node.role);
+      node.children?.forEach(walk);
+    };
+    walk(tree);
+    return found;
+  };
+
+  it('names the copy button by the value when there is no aria-label', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-copytext value="ABC-123"></pds-copytext>');
+
+    const node = await copyButtonAxNode(page);
+    expect(node?.role).toBe('button');
+    expect(node?.name).toBe('ABC-123');
+  });
+
+  it('names the copy button from the host aria-label, follows changes, and falls back to the value when it is removed', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-copytext value="ABC-123" aria-label="${LABEL}"></pds-copytext>`);
+
+    expect((await copyButtonAxNode(page))?.name).toBe(LABEL);
+
+    await setHostAriaLabel(page, 'Copy tracking number ABC-123');
+    expect((await copyButtonAxNode(page))?.name).toBe('Copy tracking number ABC-123');
+
+    await setHostAriaLabel(page, null);
+    expect((await copyButtonAxNode(page))?.name).toBe('ABC-123');
+
+    // A DOM morph puts the server's attribute back after a client-side removal.
+    await setHostAriaLabel(page, LABEL);
+    expect((await copyButtonAxNode(page))?.name).toBe(LABEL);
+  });
+
+  it('gives the label to one button and leaves both hosts generic', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-copytext value="ABC-123" aria-label="${LABEL}"></pds-copytext>`);
+
+    // Chrome keeps a named generic node for each host, as for pds-button alone or any <div aria-label>.
+    // Neither host gets a role, so nothing else announces the label as a control.
+    expect(await namedNodes(page, LABEL)).toEqual(['generic', 'generic', 'button']);
+  });
+
+  it('keeps following aria-label after it moves in the DOM', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="from"><pds-copytext value="ABC-123" aria-label="${LABEL}"></pds-copytext></div>
+      <div id="to"></div>
+    `);
+
+    await page.$eval('#to', (to) => to.append(document.querySelector('pds-copytext')));
+    await page.waitForChanges();
+    await setHostAriaLabel(page, 'Copy tracking number ABC-123');
+
+    expect((await copyButtonAxNode(page))?.name).toBe('Copy tracking number ABC-123');
+  });
+
+  it('has no axe violations with an aria-label', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-copytext value="ABC-123" aria-label="${LABEL}"></pds-copytext>`);
+
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
+
 // A DOM morph makes the host match the server's HTML, which has none of the classes and styles
 // pds-copytext wrote, including the ones its CSS selects on.
 describe('pds-copytext after its host classes and styles are stripped', () => {

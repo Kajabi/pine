@@ -31,7 +31,8 @@ Filters are a row of popover triggers for narrowing a set of data. The `pds-filt
 
 ### Accessibility
 
-- Always set `text`. The trigger's icons are hidden from screen readers, so a filter without `text` has no accessible name, and an `aria-label` on `pds-filter` doesn't reach the trigger.
+- Always set `text`. The trigger's icons are hidden from screen readers, so a filter without `text` or `aria-label` has no accessible name.
+- An `aria-label` on `pds-filter` replaces `text` as the trigger's name, so start it with the `text`, such as "Status, 2 selected" on a filter that shows "Status". People using voice control say the words they see.
 - The `selected` variant changes only how the trigger looks. Put the applied value in `text`, such as "Status: Published", so screen reader users hear which filters are on.
 - Give every control in the popover a label, such as `pds-checkbox`'s `label`.
 - The trigger is a button that reports `aria-expanded`, so screen readers announce it as collapsed or expanded. It doesn't announce a menu or a dialog, because the popover is neither. The `clear` trigger opens nothing, so it's a plain button with no expanded state.

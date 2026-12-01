@@ -69,6 +69,10 @@ export class PdsFilter implements BasePdsProps {
    */
   @State() isOpen = false;
 
+  @State() hostAriaLabel: string | null = null;
+
+  private hostAriaObserver?: MutationObserver;
+
   /**
    * Emitted when the filter popover is opened, from the trigger or `showFilter()`.
    * `detail` is the filter's `componentId`, `variant` and `text`. The `clear` variant doesn't emit it.
@@ -93,6 +97,11 @@ export class PdsFilter implements BasePdsProps {
     this.syncTruncationTooltip();
     // A move runs disconnectedCallback, which removes the toggle listener, without a re-render to add it back.
     this.listenForNativeToggle();
+    this.syncHostAriaLabel();
+    if (typeof MutationObserver !== 'undefined') {
+      this.hostAriaObserver = new MutationObserver(this.syncHostAriaLabel);
+      this.hostAriaObserver.observe(this.el, { attributeFilter: ['aria-label'] });
+    }
   }
 
   /**
@@ -101,6 +110,8 @@ export class PdsFilter implements BasePdsProps {
    */
   disconnectedCallback() {
     this.truncationTooltip.destroy();
+    this.hostAriaObserver?.disconnect();
+    this.hostAriaObserver = undefined;
 
     // Cancel pending animation frames
     if (this.scrollRAF) {
@@ -136,6 +147,11 @@ export class PdsFilter implements BasePdsProps {
     this.syncTruncationTooltip();
     this.listenForNativeToggle();
   }
+
+  // Copied rather than moved, as pds-button does: a DOM morph puts host attributes back on every update.
+  private syncHostAriaLabel = () => {
+    this.hostAriaLabel = this.el.getAttribute('aria-label');
+  };
 
   private listenForNativeToggle() {
     // Note: popoverEl is set via ref callback in render method
@@ -626,6 +642,7 @@ export class PdsFilter implements BasePdsProps {
           part="button"
           aria-expanded={this.variant !== 'clear' ? (this.isOpen ? 'true' : 'false') : undefined}
           aria-controls={this.variant !== 'clear' ? `${this.componentId}-popover` : undefined}
+          aria-label={this.hostAriaLabel ?? undefined}
         >
           <span class="pds-filter__button-content" part="button-content">
             {this.renderIcon()}
