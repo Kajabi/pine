@@ -27,10 +27,10 @@ Multiselects let users pick several options from a searchable dropdown list. The
 
 ### Accessibility
 
-- Implements WAI-ARIA Combobox pattern with multiselect support. See [Keyboard interactions](#keyboard-interactions) for the keys
+- The trigger is a button that opens the panel. The panel's search field is a combobox that controls a multiselectable listbox of the options, following the WAI-ARIA Combobox pattern. See [Keyboard interactions](#keyboard-interactions) for the keys
 - Set `label`, so the trigger is named for what people are choosing. Use `hide-label` to hide it visually; it still names the trigger. With a custom trigger, use `hide-label` and give the trigger its own accessible name; see Custom Trigger
 - Without a `label`, the trigger is named by what it shows: the placeholder, the selected item's name, or the count. With a `label`, the label names it
-- With `required`, the multiselect shows no required marker, and the trigger doesn't announce it: the trigger is a button, which doesn't support `aria-required`. If people need to know before they submit, say so in the `label` or `helper-message`
+- With `required`, the multiselect shows no required marker, and the trigger doesn't announce it, because a button doesn't support `aria-required`. If people need to know before they submit, say so in the `label` or `helper-message`, or in a custom trigger's own accessible name
 - Translate the multiselect's own text, which defaults to English; see [Localization](#localization)
 - Checkboxes in dropdown provide clear selection state
 
