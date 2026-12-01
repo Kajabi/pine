@@ -3596,4 +3596,60 @@ describe('pds-multiselect form reset', () => {
     expect(component.isOpen).toBe(false);
     expect(page.root.shadowRoot.querySelector('.pds-multiselect__panel')).toBeNull();
   });
+
+  describe('with an option being created', () => {
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    it.each([
+      { how: 'the form resets', run: (component: PdsMultiselect) => component.formResetCallback() },
+      { how: 'clear() runs', run: (component: PdsMultiselect) => component.clear() },
+    ])('keeps the field empty when $how before the created option arrives', async ({ run }) => {
+      let respond = () => {};
+      global.fetch = jest.fn(
+        () =>
+          new Promise(resolve => {
+            respond = () => resolve({ ok: true, json: () => Promise.resolve({ id: '3', text: 'Launch' }) });
+          }),
+      ) as unknown as typeof fetch;
+      const { page, component, changes } = await setUp(`value='["1"]' create-url="/api/tags"`);
+      const creates = jest.fn();
+      page.root.addEventListener('pdsMultiselectCreate', creates);
+
+      const creating = component['createOption']('Launch');
+      await run(component);
+      await page.waitForChanges();
+      changes.mockClear();
+
+      respond();
+      await creating;
+      await page.waitForChanges();
+
+      expect(component.value).toEqual([]);
+      expect(component.selectedItems).toEqual([]);
+      expect(changes).not.toHaveBeenCalled();
+      expect(creates).toHaveBeenCalledTimes(1);
+      expect(component.internalOptions.map(option => option.id)).toContain('3');
+    });
+
+    it('still selects the created option when nothing cleared the field meanwhile', async () => {
+      let respond = () => {};
+      global.fetch = jest.fn(
+        () =>
+          new Promise(resolve => {
+            respond = () => resolve({ ok: true, json: () => Promise.resolve({ id: '3', text: 'Launch' }) });
+          }),
+      ) as unknown as typeof fetch;
+      const { page, component, changes } = await setUp(`value='["1"]' create-url="/api/tags"`);
+
+      const creating = component['createOption']('Launch');
+      respond();
+      await creating;
+      await page.waitForChanges();
+
+      expect(component.value).toEqual(['1', '3']);
+      expect(changes).toHaveBeenCalledTimes(1);
+    });
+  });
 });
