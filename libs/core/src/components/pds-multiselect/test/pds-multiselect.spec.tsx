@@ -769,7 +769,7 @@ describe('pds-multiselect', () => {
         html: `<pds-multiselect component-id="test" label="Tags" required ${attributes}></pds-multiselect>`,
       });
 
-      const trigger = page.root.shadowRoot.querySelector(selector) as HTMLButtonElement;
+      const trigger = page.root.shadowRoot.querySelector(selector);
       expect(trigger).not.toBeNull();
       expect(trigger.hasAttribute('aria-required')).toBe(false);
     });

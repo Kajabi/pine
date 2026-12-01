@@ -1145,11 +1145,6 @@ describe('pds-multiselect', () => {
   });
 
   describe('required trigger', () => {
-    const triggers = [
-      ['built-in trigger', '', '.pds-multiselect__trigger'],
-      ['inline-pill toggle', 'selected-display="pill" pill-position="inline"', '.pds-multiselect__pill-toggle'],
-    ] as const;
-
     const render = async (attributes: string) => {
       const page = await newE2EPage();
       await page.setContent(`
@@ -1162,46 +1157,38 @@ describe('pds-multiselect', () => {
       return page;
     };
 
-    const triggerHandle = (page: Page, selector: string) =>
-      page.evaluateHandle(
-        s => document.querySelector('pds-multiselect')?.shadowRoot?.querySelector<HTMLElement>(s),
-        selector,
-      );
+    for (const [variant, attributes, selector] of [
+      ['built-in trigger', '', '.pds-multiselect__trigger'],
+      ['inline-pill toggle', 'selected-display="pill" pill-position="inline"', '.pds-multiselect__pill-toggle'],
+    ]) {
+      const trigger = `pds-multiselect >>> ${selector}`;
 
-    const isTriggerFocused = (page: Page, selector: string) =>
-      page.evaluate(
-        s => {
-          const root = document.querySelector('pds-multiselect')?.shadowRoot;
-          return !!root?.activeElement && root.activeElement === root.querySelector(s);
-        },
-        selector,
-      );
-
-    for (const [name, attributes, selector] of triggers) {
-      describe(`with the ${name}`, () => {
-        for (const required of [false, true]) {
-          it(`finds no violations with every axe rule on${required ? ' when required' : ''}`, async () => {
-            const page = await render(`${attributes} ${required ? 'required' : ''}`);
-            expect(formatViolations(await runAxe(page))).toBe('');
-          });
-        }
-
-        it('exposes the same trigger to assistive technology whether or not it is required', async () => {
-          const exposed = async (page: Page) => {
-            const root = (await triggerHandle(page, selector)).asElement();
+      describe(`with the ${variant}`, () => {
+        it('exposes the same trigger, with no axe violations, whether or not it is required', async () => {
+          const page = await render(`${attributes} required`);
+          const exposed = async () => {
+            const root = (await page.$(trigger)) ?? undefined;
             const { role, name, expanded, haspopup, required } =
               (await page.accessibility.snapshot({ root, interestingOnly: false })) ?? {};
             return { role, name, expanded, haspopup, required };
           };
+          const button = { role: 'button', name: 'Tags', expanded: false, haspopup: 'listbox' };
 
-          const optional = await exposed(await render(attributes));
-          expect(optional).toEqual({ role: 'button', name: 'Tags', expanded: false, haspopup: 'listbox' });
-          expect(await exposed(await render(`${attributes} required`))).toEqual(optional);
+          expect(await exposed()).toEqual(button);
+          expect(formatViolations(await runAxe(page))).toBe('');
+
+          await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+            el.required = false;
+          });
+          await page.waitForChanges();
+
+          expect(await exposed()).toEqual(button);
+          expect(formatViolations(await runAxe(page))).toBe('');
         });
 
         it('opens, selects and closes from the keyboard when required', async () => {
           const page = await render(`${attributes} required`);
-          await (await triggerHandle(page, selector)).evaluate(trigger => trigger?.focus());
+          await page.focus(trigger);
 
           await page.keyboard.press('ArrowDown');
           await waitForSearchFocus(page);
@@ -1213,7 +1200,7 @@ describe('pds-multiselect', () => {
           await page.keyboard.press('Escape');
           await page.waitForChanges();
           expect(await isPanelOpen(page)).toBe(false);
-          expect(await isTriggerFocused(page, selector)).toBe(true);
+          expect(await page.$eval(trigger, el => (el.getRootNode() as ShadowRoot).activeElement === el)).toBe(true);
         });
       });
     }
