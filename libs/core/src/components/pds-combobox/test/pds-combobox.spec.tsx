@@ -5438,3 +5438,67 @@ describe('pds-combobox truncate', () => {
     expect(text.hasAttribute('title')).toBe(false);
   });
 });
+
+describe('pds-combobox form reset', () => {
+  const setUp = async (attributes = '') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="animal" name="animal" label="Animal" ${attributes}></pds-combobox>`,
+    });
+    page.root.options = [
+      { id: 'cat', text: 'Cat' },
+      { id: 'dog', text: 'Dog' },
+    ];
+    await page.waitForChanges();
+    const changes = jest.fn();
+    page.root.addEventListener('pdsComboboxChange', changes);
+    return { page, component: page.rootInstance, changes };
+  };
+
+  it('empties a value it started with, without emitting pdsComboboxChange', async () => {
+    const { page, component, changes } = await setUp('value="dog"');
+    expect(component.displayText).toBe('Dog');
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toBe('');
+    expect(component.displayText).toBe('');
+    expect(component.selectedOption).toBeNull();
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it('submits an empty value after a reset', async () => {
+    const { component } = await setUp('value="dog"');
+    const setFormValue = jest.fn();
+    component.internals = { setFormValue };
+
+    await withFormAssociationEnabled(() => component.formResetCallback());
+
+    expect(setFormValue).toHaveBeenLastCalledWith('');
+  });
+
+  it('empties text typed without a pick', async () => {
+    const { page, component } = await setUp();
+    component.displayText = 'do';
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.displayText).toBe('');
+    expect(page.root.shadowRoot.querySelector('input').value).toBe('');
+  });
+
+  it('closes an open dropdown', async () => {
+    const { page, component } = await setUp('value="cat"');
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.isOpen).toBe(false);
+    expect(page.root.shadowRoot.querySelector('.pds-combobox__listbox')).toBeNull();
+  });
+});

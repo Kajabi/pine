@@ -3665,3 +3665,143 @@ describe('pds-combobox with async-url and the input trigger', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-combobox form reset', () => {
+  const EMPTY = { value: '', shown: '', submitted: [''], valid: true };
+
+  const setUp = async (attributes = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-combobox component-id="animal" label="Animal" name="animal" ${attributes}>
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      </form>
+    `);
+    await page.waitForChanges();
+    const changes = await page.spyOnEvent('pdsComboboxChange');
+    return { page, changes };
+  };
+
+  const state = (page: E2EPage) =>
+    page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
+      const form = el.closest('form')!;
+      return {
+        value: el.value,
+        shown: el.shadowRoot!.querySelector('input')!.value,
+        submitted: new FormData(form).getAll('animal'),
+        valid: form.checkValidity(),
+      };
+    });
+
+  const choose = async (page: E2EPage, text: string) => {
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await page.$eval(
+      'pds-combobox',
+      (el, label) => {
+        const option = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('.pds-combobox__option')).find(row => row.textContent?.trim() === label);
+        option!.click();
+      },
+      text,
+    );
+    await page.waitForChanges();
+  };
+
+  const reset = async (page: E2EPage) => {
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+  };
+
+  it('empties the field after a pick, without emitting pdsComboboxChange', async () => {
+    const { page, changes } = await setUp();
+    expect(await state(page)).toEqual(EMPTY);
+
+    await choose(page, 'Dog');
+    expect(await state(page)).toEqual({ value: 'dog', shown: 'Dog', submitted: ['dog'], valid: true });
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('empties a value it started with, rather than restoring it', async () => {
+    const { page, changes } = await setUp('value="cat"');
+    expect(await state(page)).toEqual({ value: 'cat', shown: 'Cat', submitted: ['cat'], valid: true });
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('empties text typed without a pick', async () => {
+    const { page } = await setUp();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    await page.waitForChanges();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+  });
+
+  it('stays empty when reset after clear()', async () => {
+    const { page, changes } = await setUp();
+    await choose(page, 'Dog');
+    await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.clear());
+    await page.waitForChanges();
+    expect(changes).toHaveReceivedEventTimes(2);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(2);
+  });
+
+  it('leaves a field that was never picked from as it was', async () => {
+    const { page, changes } = await setUp();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('closes an open panel and gives focus back to the trigger', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-combobox component-id="animal" label="Animal" name="animal" trigger="button" panel-search placeholder="Pick an animal" value="cat">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      </form>
+    `);
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+
+    await reset(page);
+    await page.waitForFunction(() =>
+      document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.classList.contains('pds-combobox__button-trigger'),
+    );
+
+    const after = await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
+      const root = el.shadowRoot!;
+      return {
+        value: el.value,
+        submitted: new FormData(el.closest('form')!).getAll('animal'),
+        listbox: !!root.querySelector('.pds-combobox__listbox'),
+        expanded: root.querySelector('.pds-combobox__button-trigger')!.getAttribute('aria-expanded'),
+        placeholder: !!root.querySelector('.pds-combobox__button-trigger-label--placeholder'),
+      };
+    });
+    expect(after).toEqual({ value: '', submitted: [''], listbox: false, expanded: 'false', placeholder: true });
+  });
+
+  it('has no axe violations after a reset', async () => {
+    const { page } = await setUp('value="cat"');
+    await reset(page);
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+});
