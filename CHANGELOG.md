@@ -1,3 +1,13 @@
+## 5.2.2 (2026-12-01)
+
+### Documentation 📄
+
+- **pds-box:** give border-radius sizes in px, --pine-border-radius-sm is 8px ([#1028](https://github.com/Kajabi/pine/pull/1028))
+
+### ❤️ Thank You
+
+- Quinton Jason
+
 ## 5.2.1 (2026-12-01)
 
 ### Bug Fixes 🐛
