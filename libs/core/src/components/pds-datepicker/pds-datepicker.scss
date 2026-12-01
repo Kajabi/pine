@@ -32,7 +32,7 @@ pds-input {
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: var(--pine-border-radius-sm);
+  border-radius: var(--pine-border-radius-xs);
   color: var(--pine-color-text-secondary);
   cursor: pointer;
   display: inline-flex;
@@ -465,7 +465,7 @@ pds-input {
   appearance: none;
   background: transparent;
   border: 0;
-  border-radius: var(--pine-border-radius-sm);
+  border-radius: var(--pine-border-radius-xs);
   color: var(--pine-color-text-strong);
   cursor: pointer;
   font: var(--pine-typography-body);
