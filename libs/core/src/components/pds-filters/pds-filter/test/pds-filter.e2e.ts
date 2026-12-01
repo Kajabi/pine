@@ -1154,4 +1154,113 @@ describe('pds-filter trigger ARIA', () => {
 
     expect(formatViolations(await runAxe(page))).toBe('');
   });
+
+  describe('aria-label', () => {
+    const LABELED_BAR = `
+      <pds-filter component-id="status" variant="default" text="Status" aria-label="Status filter"><button>Published</button></pds-filter>
+      <pds-filter component-id="product" variant="selected" text="Product: Course" aria-label="Product: Course, filter"><button>Course</button></pds-filter>
+      <pds-filter component-id="more" variant="more" text="More filters" aria-label="More filters, 2 applied"><button>Archived</button></pds-filter>
+      <pds-filter component-id="clear" variant="clear" text="Clear filters" aria-label="Clear filters, 3 applied"></pds-filter>
+    `;
+
+    const setHostAriaLabel = async (page: E2EPage, componentId: string, value: string | null) => {
+      await page.$eval(
+        `pds-filter[component-id="${componentId}"]`,
+        (el, next) => (next === null ? el.removeAttribute('aria-label') : el.setAttribute('aria-label', next as string)),
+        value,
+      );
+      await page.waitForChanges();
+    };
+
+    it('leaves the trigger named by text when there is no aria-label', async () => {
+      const page = await newE2EPage();
+      await page.setContent(BAR);
+
+      for (const [componentId, text] of [['status', 'Status'], ['product', 'Product: Course'], ['more', 'More filters'], ['clear', 'Clear filters']]) {
+        expect((await triggerAxNode(page, componentId))?.name).toBe(text);
+        expect(await page.$eval(`pds-filter[component-id="${componentId}"]`, (el) => el.shadowRoot.querySelector('button').hasAttribute('aria-label'))).toBe(false);
+      }
+    });
+
+    it.each([
+      ['status', 'Status filter'],
+      ['product', 'Product: Course, filter'],
+      ['more', 'More filters, 2 applied'],
+      ['clear', 'Clear filters, 3 applied'],
+    ])('names the %s trigger from the host aria-label', async (componentId, label) => {
+      const page = await newE2EPage();
+      await page.setContent(LABELED_BAR);
+
+      const node = await triggerAxNode(page, componentId);
+      expect(node?.role).toBe('button');
+      expect(node?.name).toBe(label);
+    });
+
+    it('follows changes and falls back to text when the aria-label is removed', async () => {
+      const page = await newE2EPage();
+      await page.setContent(LABELED_BAR);
+
+      await setHostAriaLabel(page, 'status', 'Status filter, 1 applied');
+      expect((await triggerAxNode(page, 'status'))?.name).toBe('Status filter, 1 applied');
+
+      await setHostAriaLabel(page, 'status', null);
+      expect((await triggerAxNode(page, 'status'))?.name).toBe('Status');
+
+      // A DOM morph puts the server's attribute back after a client-side removal.
+      await setHostAriaLabel(page, 'status', 'Status filter');
+      expect((await triggerAxNode(page, 'status'))?.name).toBe('Status filter');
+    });
+
+    it('gives the label to the trigger and leaves the host generic', async () => {
+      const page = await newE2EPage();
+      await page.setContent(LABELED_BAR);
+
+      const tree = await page.accessibility.snapshot({ interestingOnly: false });
+      const roles: string[] = [];
+      const walk = (node) => {
+        if (node.name === 'Status filter') roles.push(node.role);
+        node.children?.forEach(walk);
+      };
+      walk(tree);
+
+      // Chrome keeps a named generic node for the host, as for pds-button or any <div aria-label>.
+      // The host gets no role, so nothing else announces the label as a control.
+      expect(roles).toEqual(['generic', 'button']);
+    });
+
+    it('keeps the label while the popover is open', async () => {
+      const page = await newE2EPage();
+      await page.setContent(LABELED_BAR);
+
+      await (await page.find(triggerSelector('status'))).click();
+      await page.waitForChanges();
+      const open = await triggerAxNode(page, 'status');
+      expect(open?.name).toBe('Status filter');
+      expect(open?.expanded).toBe(true);
+    });
+
+    it('keeps following aria-label after it moves in the DOM', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <div id="from">${LABELED_BAR}</div>
+        <div id="to"></div>
+      `);
+
+      await page.$eval('#to', (to) => to.append(document.querySelector('pds-filter[component-id="status"]')));
+      await page.waitForChanges();
+      await setHostAriaLabel(page, 'status', 'Status filter, 1 applied');
+
+      expect((await triggerAxNode(page, 'status'))?.name).toBe('Status filter, 1 applied');
+    });
+
+    it('has no axe violations with every variant labeled, while a popover is open', async () => {
+      const page = await newE2EPage();
+      await page.setContent(LABELED_BAR);
+
+      await (await page.find(triggerSelector('more'))).click();
+      await page.waitForChanges();
+
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+  });
 });

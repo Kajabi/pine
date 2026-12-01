@@ -1,4 +1,4 @@
-import { newSpecPage } from '@stencil/core/testing';
+import { newSpecPage, SpecPage } from '@stencil/core/testing';
 import { PdsFilter } from '../pds-filter';
 
 const FIREFOX_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:155.0) Gecko/20100101 Firefox/155.0';
@@ -1762,5 +1762,109 @@ describe('pds-filter trigger ARIA', () => {
     page.root!.variant = 'default';
     await page.waitForChanges();
     expect(triggerOf(page).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  describe('aria-label on the host', () => {
+    // mock-doc has no MutationObserver, so this one reports host attribute changes the way a browser would.
+    class HostAttributeObserver {
+      static instances: HostAttributeObserver[] = [];
+      private attributeFilter: string[] = [];
+      constructor(private callback: MutationCallback) {
+        HostAttributeObserver.instances.push(this);
+      }
+      observe(_target: Node, options: MutationObserverInit) {
+        this.attributeFilter = options.attributeFilter ?? [];
+      }
+      disconnect() {}
+      notify(attributeName: string) {
+        if (this.attributeFilter.includes(attributeName)) this.callback([], this as unknown as MutationObserver);
+      }
+    }
+
+    const original = globalThis.MutationObserver;
+
+    beforeEach(() => {
+      HostAttributeObserver.instances = [];
+      globalThis.MutationObserver = HostAttributeObserver as unknown as typeof MutationObserver;
+    });
+
+    afterEach(() => {
+      globalThis.MutationObserver = original;
+    });
+
+    const setHostAriaLabel = async (page: SpecPage, value: string | null) => {
+      if (value === null) {
+        page.root?.removeAttribute('aria-label');
+      } else {
+        page.root?.setAttribute('aria-label', value);
+      }
+      HostAttributeObserver.instances.forEach((observer) => observer.notify('aria-label'));
+      await page.waitForChanges();
+    };
+
+    it.each(['default', 'selected', 'more', 'clear'])('reaches the %s trigger and stays on the host', async (variant) => {
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" variant="${variant}" text="Status" aria-label="Filter by status"></pds-filter>`,
+      });
+
+      expect(triggerOf(page).getAttribute('aria-label')).toBe('Filter by status');
+      expect(page.root?.getAttribute('aria-label')).toBe('Filter by status');
+    });
+
+    it('reaches the trigger when it is added after load', async () => {
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" text="Status"></pds-filter>`,
+      });
+
+      await setHostAriaLabel(page, 'Filter by status');
+
+      expect(triggerOf(page).getAttribute('aria-label')).toBe('Filter by status');
+    });
+
+    it('follows a change, a removal and a later re-set, as a DOM morph makes them', async () => {
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" text="Status" aria-label="Filter by status"></pds-filter>`,
+      });
+
+      await setHostAriaLabel(page, 'Filter by status, 2 applied');
+      expect(triggerOf(page).getAttribute('aria-label')).toBe('Filter by status, 2 applied');
+
+      await setHostAriaLabel(page, null);
+      expect(triggerOf(page).hasAttribute('aria-label')).toBe(false);
+
+      await setHostAriaLabel(page, 'Filter by status');
+      expect(triggerOf(page).getAttribute('aria-label')).toBe('Filter by status');
+    });
+
+    it('renders the same shadow markup as a filter that never had one once it is removed', async () => {
+      const unlabeled = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" text="Status"></pds-filter>`,
+      });
+      const expected = unlabeled.root?.shadowRoot?.innerHTML;
+
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" text="Status" aria-label="Filter by status"></pds-filter>`,
+      });
+      await setHostAriaLabel(page, null);
+
+      expect(page.root?.shadowRoot?.innerHTML).toBe(expected);
+    });
+
+    it('does not re-render when aria-label is set to the value it already has', async () => {
+      const page = await newSpecPage({
+        components: [PdsFilter],
+        html: `<pds-filter component-id="test" text="Status" aria-label="Filter by status"></pds-filter>`,
+      });
+      const didRender = jest.spyOn(page.rootInstance, 'componentDidRender');
+
+      await setHostAriaLabel(page, 'Filter by status');
+
+      expect(didRender).not.toHaveBeenCalled();
+    });
   });
 });
