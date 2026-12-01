@@ -193,19 +193,19 @@ $box-border-style: var(--border-style-box, solid);
 }
 
 .pds-border-radius-xs {
-  border-radius: var(--pine-dimension-2xs);
+  border-radius: var(--pine-border-radius-xs);
 }
 
 .pds-border-radius-sm {
-  border-radius: var(--pine-dimension-xs);
+  border-radius: var(--pine-border-radius-sm);
 }
 
 .pds-border-radius-md {
-  border-radius: var(--pine-dimension-125);
+  border-radius: var(--pine-border-radius-md);
 }
 
 .pds-border-radius-lg {
-  border-radius: var(--pine-dimension-sm);
+  border-radius: var(--pine-border-radius-lg);
 }
 
 .pds-border-radius-circle {
