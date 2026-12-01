@@ -3796,6 +3796,22 @@ describe('pds-combobox form reset', () => {
     expect(after).toEqual({ value: '', submitted: [''], listbox: false, expanded: 'false', placeholder: true });
   });
 
+  it('closes a body-mounted panel and gives focus back to the trigger', async () => {
+    const { page } = await setUp('trigger="button" panel-search dropdown-mount="body" value="cat"');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(
+      () => document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.activeElement?.tagName === 'INPUT',
+    );
+
+    await reset(page);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.classList.contains('pds-combobox__button-trigger') &&
+        !document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox'),
+    );
+    expect((await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.value))).toBe('');
+  });
+
   it('has no axe violations after a reset', async () => {
     const { page } = await setUp('value="cat"');
     await reset(page);
