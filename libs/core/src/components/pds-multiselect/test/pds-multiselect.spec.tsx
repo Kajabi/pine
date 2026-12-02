@@ -3550,3 +3550,109 @@ describe('pds-multiselect truncation', () => {
     expect(page.root.shadowRoot.querySelector('.pds-multiselect__selected-item')).toBeNull();
   });
 });
+
+describe('pds-multiselect form reset', () => {
+  const setUp = async (attributes = '') => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="tags" name="tags" label="Tags" ${attributes}></pds-multiselect>`,
+    });
+    page.root.options = [
+      { id: '1', text: 'Bestsellers' },
+      { id: '2', text: 'Webinar' },
+    ];
+    await page.waitForChanges();
+    const changes = jest.fn();
+    page.root.addEventListener('pdsMultiselectChange', changes);
+    return { page, component: page.rootInstance, changes };
+  };
+
+  it.each([
+    { extra: '', state: 'enabled' },
+    { extra: ' disabled', state: 'disabled, as a native control does' },
+  ])('empties a selection it started with and the search, without emitting pdsMultiselectChange, while $state', async ({ extra }) => {
+    const { page, component, changes } = await setUp(`value='["1","2"]'${extra}`);
+    expect(component.selectedItems.map(item => item.id)).toEqual(['1', '2']);
+    component.searchQuery = 'web';
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toEqual([]);
+    expect(component.selectedItems).toEqual([]);
+    expect(component.searchQuery).toBe('');
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__trigger-text').textContent).toBe('Select...');
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it('closes an open panel', async () => {
+    const { page, component } = await setUp(`value='["1"]'`);
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.isOpen).toBe(false);
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__panel')).toBeNull();
+  });
+
+  describe('with an option being created', () => {
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    it.each([
+      { how: 'the form resets', run: (component: PdsMultiselect) => component.formResetCallback() },
+      { how: 'clear() runs', run: (component: PdsMultiselect) => component.clear() },
+    ])('keeps the field empty when $how before the created option arrives', async ({ run }) => {
+      let respond = () => {};
+      global.fetch = jest.fn(
+        () =>
+          new Promise(resolve => {
+            respond = () => resolve({ ok: true, json: () => Promise.resolve({ id: '3', text: 'Launch' }) });
+          }),
+      ) as unknown as typeof fetch;
+      const { page, component, changes } = await setUp(`value='["1"]' create-url="/api/tags"`);
+      const creates = jest.fn();
+      page.root.addEventListener('pdsMultiselectCreate', creates);
+
+      const creating = component['createOption']('Launch');
+      await run(component);
+      await page.waitForChanges();
+      changes.mockClear();
+
+      respond();
+      await creating;
+      await page.waitForChanges();
+
+      expect(component.value).toEqual([]);
+      expect(component.selectedItems).toEqual([]);
+      expect(changes).not.toHaveBeenCalled();
+      expect(creates).toHaveBeenCalledTimes(1);
+      expect(component.internalOptions.map(option => option.id)).toContain('3');
+    });
+
+    it('still selects the created option, emitting create and then change, when nothing cleared the field meanwhile', async () => {
+      let respond = () => {};
+      global.fetch = jest.fn(
+        () =>
+          new Promise(resolve => {
+            respond = () => resolve({ ok: true, json: () => Promise.resolve({ id: '3', text: 'Launch' }) });
+          }),
+      ) as unknown as typeof fetch;
+      const { page, component } = await setUp(`value='["1"]' create-url="/api/tags"`);
+      const events: string[] = [];
+      page.root.addEventListener('pdsMultiselectCreate', () => events.push('create'));
+      page.root.addEventListener('pdsMultiselectChange', () => events.push('change'));
+
+      const creating = component['createOption']('Launch');
+      respond();
+      await creating;
+      await page.waitForChanges();
+
+      expect(component.value).toEqual(['1', '3']);
+      expect(events).toEqual(['create', 'change']);
+    });
+  });
+});
