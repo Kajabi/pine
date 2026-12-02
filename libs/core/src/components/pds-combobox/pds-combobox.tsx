@@ -332,7 +332,8 @@ export class PdsCombobox implements BasePdsProps {
   /**
    * Emitted when the search text changes, in the `input` trigger or in the `panel-search` field, once `debounce`
    * milliseconds (300 by default) have passed since the last change. `detail` has `query`, the text as typed. With `panel-search`, it's also emitted with an empty `query` when the dropdown closes with text in
-   * the search field, which is cleared. Use it to load `options` yourself; with `async-url`, the combobox fetches on its own.
+   * the search field, which is cleared. A form reset also emits it with an empty `query` when the last search had text.
+   * Use it to load `options` yourself; with `async-url`, the combobox fetches on its own.
    */
   @Event() pdsComboboxSearch!: EventEmitter<ComboboxSearchEventDetail>;
 
@@ -513,14 +514,13 @@ export class PdsCombobox implements BasePdsProps {
   // Emits no pdsComboboxChange, as a native control fires no change event on a form reset.
   formResetCallback() {
     const fetchesOptions = this.asyncUrl !== undefined && this.asyncUrl !== '';
-    // Searches started before the reset would load results for text the field no longer shows. They're
-    // stopped before closing, so the empty search that closing a panel search sends still goes out.
-    if (fetchesOptions) {
-      cancelDebouncedEvent(this.pdsComboboxSearch);
-      this.clearAsyncFetchState();
-    }
+    // A fetch started before the reset would load results for text the field no longer shows.
+    if (fetchesOptions) this.clearAsyncFetchState();
     this.closeKeepingFocus();
     this.clearSelection();
+    // Replaces a search still waiting on its debounce, and tells consumers who filter `options` from this
+    // event that the field is empty again, as closing a panel search does.
+    if (this.lastSearchQuery !== '') this.emitSearch('');
     if (fetchesOptions && this.lastFetchedQuery !== '') {
       // Dropped rather than kept until the reload lands, so if it fails the next open fetches again.
       this.internalOptions = [];
@@ -825,7 +825,7 @@ export class PdsCombobox implements BasePdsProps {
       if (this.panelQuery !== '') {
         // The field reopens empty, so tell consumers who filter `options` from this event.
         this.panelQuery = '';
-        this.pdsComboboxSearch.emit({ query: '' });
+        this.emitSearch('');
       }
       // And with `async-url`, start loading the unsearched list now, so it's ready by the reopen.
       if (this.usesPanelSearch && this.asyncUrl && this.lastFetchedQuery !== '') {
@@ -1016,6 +1016,14 @@ export class PdsCombobox implements BasePdsProps {
 
   /** The query behind the options loaded from `async-url`. */
   private lastFetchedQuery = '';
+
+  /** The query last sent on `pdsComboboxSearch`. */
+  private lastSearchQuery = '';
+
+  private emitSearch(query: string) {
+    this.lastSearchQuery = query;
+    this.pdsComboboxSearch.emit({ query });
+  }
 
   private debouncedFetchAsyncOptions(query: string, page: number = 1) {
     if (!this.asyncUrl) return;
@@ -1788,7 +1796,7 @@ export class PdsCombobox implements BasePdsProps {
     this.filterOptions();
 
     // Emit search event for consumer-managed async
-    this.pdsComboboxSearch.emit({ query: this.displayText });
+    this.emitSearch(this.displayText);
 
     // Fetch from async URL if configured
     if (this.asyncUrl) {
@@ -2914,7 +2922,7 @@ export class PdsCombobox implements BasePdsProps {
     this.panelQuery = query;
     this.clearExpandFilterList();
     this.filterOptions();
-    this.pdsComboboxSearch.emit({ query: this.panelQuery });
+    this.emitSearch(this.panelQuery);
     if (this.asyncUrl !== undefined && this.asyncUrl !== '') {
       this.debouncedFetchAsyncOptions(this.panelQuery, 1);
     }
