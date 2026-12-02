@@ -514,7 +514,7 @@ export class PdsCombobox implements BasePdsProps {
   formResetCallback() {
     this.closeKeepingFocus();
     this.clearSelection();
-    if (!this.asyncUrl) return;
+    if ((this.asyncUrl ?? '') === '') return;
     // Searches started before the reset would load results for text the field no longer shows.
     cancelDebouncedEvent(this.pdsComboboxSearch);
     this.clearAsyncFetchState();
