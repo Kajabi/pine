@@ -3650,3 +3650,73 @@ describe('pds-multiselect form reset', () => {
     });
   });
 });
+
+describe('pds-multiselect child observer', () => {
+  // Records each observer's calls, since mock-doc has no MutationObserver.
+  class RecordingObserver {
+    static instances: RecordingObserver[] = [];
+    calls: string[] = [];
+    constructor() {
+      RecordingObserver.instances.push(this);
+    }
+    observe() {
+      this.calls.push('observe');
+    }
+    disconnect() {
+      this.calls.push('disconnect');
+    }
+  }
+
+  const original = globalThis.MutationObserver;
+
+  beforeEach(() => {
+    RecordingObserver.instances = [];
+    globalThis.MutationObserver = RecordingObserver as unknown as typeof MutationObserver;
+  });
+
+  afterEach(() => {
+    globalThis.MutationObserver = original;
+  });
+
+  it('stops observing while out of the page, and observes again with the same observer once back', async () => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<div id="first"><pds-multiselect component-id="tags"></pds-multiselect></div><div id="second"></div>`,
+    });
+    const multiselect = page.body.querySelector('pds-multiselect')!;
+    const calls = () => RecordingObserver.instances.map(observer => observer.calls);
+    expect(calls()).toEqual([['observe']]);
+
+    multiselect.remove();
+    await page.waitForChanges();
+    expect(calls()).toEqual([['observe', 'disconnect']]);
+
+    page.body.querySelector('#second')!.appendChild(multiselect);
+    await page.waitForChanges();
+    expect(calls()).toEqual([['observe', 'disconnect', 'observe']]);
+  });
+
+  it('catches up on the slotted trigger and options once back in the page', async () => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<div id="first"><pds-multiselect component-id="tags"><option value="1">Bestsellers</option></pds-multiselect></div>`,
+    });
+    const multiselect = page.body.querySelector('pds-multiselect')!;
+    const component = page.rootInstance;
+    await page.waitForChanges();
+
+    multiselect.remove();
+    const trigger = page.doc.createElement('button');
+    trigger.setAttribute('slot', 'trigger');
+    multiselect.appendChild(trigger);
+    const option = page.doc.createElement('option');
+    option.value = '2';
+    option.textContent = 'Webinar';
+    multiselect.appendChild(option);
+    page.body.appendChild(multiselect);
+    await page.waitForChanges();
+
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(component.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
+  });
+});

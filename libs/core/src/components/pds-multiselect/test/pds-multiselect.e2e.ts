@@ -1893,3 +1893,68 @@ describe('pds-multiselect inside another shadow root', () => {
     expect(await axeViolations(page)).toBe('');
   });
 });
+
+describe('pds-multiselect after a move', () => {
+  const setUp = async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="first">
+        <pds-multiselect component-id="tags" label="Tags" hide-label>
+          <optgroup label="Topics">
+            <option value="1">Bestsellers</option>
+            <option value="2">Webinar</option>
+          </optgroup>
+          <button slot="trigger" type="button" id="first-trigger">Pick tags</button>
+        </pds-multiselect>
+      </div>
+      <div id="second"></div>
+    `);
+    await page.waitForChanges();
+    return page;
+  };
+
+  // None of these change what the default slot holds, so only the observer can see them.
+  const changeAround = (page: Page, when: string) =>
+    page.evaluate(when => {
+      const host = document.querySelector('pds-multiselect')!;
+      const second = document.getElementById('second')!;
+      if (when === 'after a move') second.appendChild(host);
+      else host.remove();
+
+      const group = host.querySelector('optgroup')!;
+      group.querySelector('option[value="1"]')!.textContent = 'Best sellers';
+      group.querySelector('option[value="2"]')!.remove();
+      group.append(new Option('Course', '3'));
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.slot = 'trigger';
+      trigger.id = 'second-trigger';
+      trigger.textContent = 'Choose tags';
+      host.querySelector('#first-trigger')!.replaceWith(trigger);
+
+      if (when !== 'after a move') second.appendChild(host);
+    }, when);
+
+  const triggerState = (page: Page) =>
+    page.$eval('#second-trigger', el => [el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded')]);
+
+  it.each(['after a move', 'while out of the page'])('picks up option and trigger changes made %s', async when => {
+    const page = await setUp();
+
+    await changeAround(page, when);
+    await page.waitForChanges();
+    expect(await triggerState(page)).toEqual(['listbox', 'false']);
+
+    await page.click('#second-trigger');
+    await waitForSearchFocus(page);
+    expect(await triggerState(page)).toEqual(['listbox', 'true']);
+    expect(
+      await page.$eval('pds-multiselect', el =>
+        Array.from(el.shadowRoot!.querySelectorAll<HTMLPdsCheckboxElement>('.pds-multiselect__option pds-checkbox')).map(
+          checkbox => checkbox.label,
+        ),
+      ),
+    ).toEqual(['Best sellers', 'Course']);
+    expect(await axeViolations(page)).toBe('');
+  });
+});
