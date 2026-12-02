@@ -1554,6 +1554,21 @@ describe('pds-dropdown-menu with slots passed through from a wrapper', () => {
     expect(await expanded(page)).toBe('true');
   });
 
+  it('styles a passed-through raw item as an item, and leaves a passed-through raw trigger its own styles', async () => {
+    const { page } = await setUp(`
+      <button slot="trigger" id="trigger" style="padding: 0">Actions</button>
+      <a href="#edit" id="raw-item">Edit</a>
+    `);
+    const box = (selector: string) =>
+      page.$eval(selector, (el) => {
+        const { display, padding, margin } = getComputedStyle(el);
+        return { display, padding, margin };
+      });
+
+    expect(await box('#raw-item')).toEqual({ display: 'flex', padding: '8px', margin: '3px' });
+    expect(await box('#trigger')).toEqual({ display: 'inline-block', padding: '0px', margin: '0px' });
+  });
+
   it("doesn't show a header for a passed-through header slot with nothing in it", async () => {
     const { page } = await setUp(itemsAndTrigger);
 
