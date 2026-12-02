@@ -290,6 +290,31 @@ describe('string-event-handler', () => {
     assert.equal(result.findings[0].hint, 'Pass a function, such as onClick={() => …}. The webComponent code in mdxSource is HTML that is only shown, so it can keep the string.');
   });
 
+  it('fails a string handler on JSX inside an expression, an attribute value and an export', () => {
+    const body = [
+      '## Examples',
+      '',
+      '<DocCanvas mdxSource={{ webComponent: `<pds-button>Close</pds-button>`, react: `<PdsButton>Close</PdsButton>` }}>',
+      '  <pds-box>',
+      '    {[1, 2].map((i) => (',
+      '      <pds-button key={i} onclick="close()">Close</pds-button>',
+      '    ))}',
+      '  </pds-box>',
+      "  <pds-tooltip content={<button onClick={'close()'}>Close</button>}></pds-tooltip>",
+      '</DocCanvas>',
+      '',
+      'Inline {<Ui.Button onclick={`close()`} />} too.',
+      '',
+      'export const Closer = () => <button onClick="close()">Close</button>;',
+    ].join('\n');
+    assert.deepEqual(messages(check(body)), [
+      found(13, 'onclick', 'pds-button'),
+      found(16, 'onClick', 'button'),
+      found(19, 'onclick', 'Ui.Button'),
+      found(21, 'onClick', 'button'),
+    ]);
+  });
+
   it('passes string handlers in mdxSource, code fences and inline code, function handlers, spreads, and attributes that only contain "on"', () => {
     const body = [
       '## Examples',
@@ -297,6 +322,7 @@ describe('string-event-handler', () => {
       '<DocCanvas mdxSource={{ webComponent: `<pds-button onclick="close()">Close</pds-button>`, react: `<PdsButton onClick={() => close()}>Close</PdsButton>` }}>',
       '  <pds-button {...props} onClick={() => close()} icon-only="true">Close</pds-button>',
       '  <pds-popover open-on="hover" onPdsPopoverOpen={handleOpen}></pds-popover>',
+      '  {[1].map((i) => <pds-button key={i} onClick={() => close(i)}>Close</pds-button>)}',
       '</DocCanvas>',
       '',
       '```html',
