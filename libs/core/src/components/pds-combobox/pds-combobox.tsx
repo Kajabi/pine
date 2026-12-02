@@ -512,13 +512,16 @@ export class PdsCombobox implements BasePdsProps {
 
   // Emits no pdsComboboxChange, as a native control fires no change event on a form reset.
   formResetCallback() {
+    const fetchesOptions = this.asyncUrl !== undefined && this.asyncUrl !== '';
+    // Searches started before the reset would load results for text the field no longer shows. They're
+    // stopped before closing, so the empty search that closing a panel search sends still goes out.
+    if (fetchesOptions) {
+      cancelDebouncedEvent(this.pdsComboboxSearch);
+      this.clearAsyncFetchState();
+    }
     this.closeKeepingFocus();
     this.clearSelection();
-    if ((this.asyncUrl ?? '') === '') return;
-    // Searches started before the reset would load results for text the field no longer shows.
-    cancelDebouncedEvent(this.pdsComboboxSearch);
-    this.clearAsyncFetchState();
-    if (this.lastFetchedQuery !== '') this.debouncedFetchAsyncOptions('', 1);
+    if (fetchesOptions && this.lastFetchedQuery !== '') this.debouncedFetchAsyncOptions('', 1);
   }
 
   componentWillLoad() {
