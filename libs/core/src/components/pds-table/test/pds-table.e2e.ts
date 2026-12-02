@@ -1117,6 +1117,52 @@ describe('pds-table runtime prop changes', () => {
     ).toEqual([true, true]);
   });
 
+  describe('select-all checkbox state', () => {
+    const selectRow = (page, index: number) =>
+      page.evaluate((i) => {
+        const checkbox = document.querySelectorAll('pds-table-row')[i].shadowRoot.querySelector('pds-checkbox');
+        checkbox.dispatchEvent(new CustomEvent('pdsCheckboxChange', { detail: { checked: true, value: '' }, bubbles: true, composed: true }));
+      }, index);
+
+    const header = (page) =>
+      page.evaluate(() => {
+        const input = document.querySelector('pds-table-head').shadowRoot.querySelector('pds-checkbox').shadowRoot.querySelector('input');
+        return { checked: input.checked, indeterminate: input.indeterminate };
+      });
+
+    it('restores it from the rows once the checkbox comes back at runtime', async () => {
+      const { page, toggle } = await load('selectable');
+
+      await selectRow(page, 0);
+      await page.waitForChanges();
+      expect(await header(page)).toEqual({ checked: false, indeterminate: true });
+
+      await toggle('disable-select-all', true);
+      await toggle('disable-select-all', false);
+      expect(await header(page)).toEqual({ checked: false, indeterminate: true });
+
+      await selectRow(page, 1);
+      await page.waitForChanges();
+      expect(await header(page)).toEqual({ checked: true, indeterminate: false });
+
+      await toggle('selectable', false);
+      await toggle('selectable', true);
+      expect(await header(page)).toEqual({ checked: true, indeterminate: false });
+    });
+
+    it('keeps a state set on the checkbox from outside when a runtime change re-renders the head', async () => {
+      const { page, toggle } = await load('selectable');
+
+      await page.evaluate(() => {
+        document.querySelector('pds-table-head').shadowRoot.querySelector('pds-checkbox').indeterminate = true;
+      });
+      await page.waitForChanges();
+
+      await toggle('compact', true);
+      expect(await header(page)).toEqual({ checked: false, indeterminate: true });
+    });
+  });
+
   it('leaves the select-all cell it removes when selectable turns off no longer following the scroll', async () => {
     const { page, toggle } = await load('responsive fixed-column selectable');
     await page.evaluate(() => {
