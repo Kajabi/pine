@@ -1344,7 +1344,7 @@ export class PdsMultiselect {
       // or closing due to a selection (not a user dismissal)
       if (!this.isOpen || this.isOpening || this.isClosingViaSelection) return;
 
-      const activeElement = document.activeElement;
+      const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
 
       // Check if focus is within our component's shadow root
       const isInShadowRoot = this.el.shadowRoot?.contains(activeElement);
