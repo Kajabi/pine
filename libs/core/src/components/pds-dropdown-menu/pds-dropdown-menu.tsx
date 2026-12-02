@@ -338,20 +338,7 @@ export class PdsDropdownMenu implements BasePdsProps {
 
   // Get the index of the currently focused menu item
   private getFocusedItemIndex(): number {
-    // For raw elements, check direct match
-    // For pds-dropdown-menu-item, also check if the active element is inside the shadow root
-    return this.menuItems.findIndex(item => {
-      const activeElement = this.focusedElement(item);
-      if (item === activeElement) return true;
-
-      // Check if activeElement is inside the item's shadow root (for pds-dropdown-menu-item)
-      if (item.tagName.toLowerCase() === 'pds-dropdown-menu-item') {
-        const shadowRoot = (item as HTMLPdsDropdownMenuItemElement).shadowRoot;
-        if (shadowRoot?.contains(activeElement)) return true;
-      }
-
-      return false;
-    });
+    return this.menuItems.findIndex(item => this.focusedElement(item) === item);
   }
 
   // Focus a specific menu item by index
