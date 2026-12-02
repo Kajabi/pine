@@ -160,7 +160,7 @@ Activating a `pds-dropdown-menu-item` emits `pdsClick`: a click, Enter on a butt
 
 Raw `<a>` and `<button>` elements don't emit `pdsClick`, so listen for their `click` instead. A `pds-button` trigger emits its own `pdsClick`, which also bubbles to the menu, so a listener on the menu should check that `event.target` is a `pds-dropdown-menu-item`.
 
-The menu stays open after an item is activated. It closes on Escape, a click outside it, another click on the trigger, Tab or Shift+Tab past the last or first enabled item, or its trigger scrolling out of view. It has no method for closing it from your own code. It works the same with the menu and its items inside another component's open shadow root, but not inside a closed one, where the click that opens it also closes it.
+The menu stays open after an item is activated. It closes on Escape, a click outside it, another click on the trigger, Tab or Shift+Tab past the last or first enabled item, or its trigger scrolling out of view. It has no method for closing it from your own code. It works the same with the menu and its items inside another component's open shadow root, but not inside a closed one, where the click that opens it also closes it. A component that wraps the menu can pass its own slots through, such as `<slot name="trigger" slot="trigger"></slot>` inside the menu, and the menu uses the content assigned to them.
 
 <DocCanvas
   mdxSource={{
@@ -485,7 +485,7 @@ Use `disabled` instead for an action that's unavailable right now, and the `head
 
 ### Mixing Menu Items with Raw Elements
 
-In most cases, use `pds-dropdown-menu-item` for menu options. However, for edge cases requiring native browser or framework behavior (such as handling non-GET HTTP methods or framework-specific data attributes), you can mix in raw `<a>` or `<button>` elements. These elements are included in keyboard navigation but require additional CSS in your application for hover and focus states (see example below).
+In most cases, use `pds-dropdown-menu-item` for menu options. However, for edge cases requiring native browser or framework behavior (such as handling non-GET HTTP methods or framework-specific data attributes), you can mix in raw `<a>` or `<button>` elements. These elements are included in keyboard navigation but require additional CSS in your application for hover and focus states (see example below). The menu styles raw `<a>` and `<button>` elements only as items, so one in the `trigger` slot keeps its own styles, apart from being dimmed and ignoring pointer clicks while disabled.
 
 The example below demonstrates mixing a standard menu item with raw `<a>` and `<button>` elements that use framework-specific data attributes.
 
