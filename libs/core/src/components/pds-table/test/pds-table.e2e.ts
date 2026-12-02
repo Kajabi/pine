@@ -971,6 +971,190 @@ describe('pds-table column widths', () => {
   });
 });
 
+describe('pds-table runtime prop changes', () => {
+  const peopleTable = (attrs: string) => `
+    <div style="width: 200px">
+      <pds-table component-id="runtime" ${attrs}>
+        <pds-table-head>
+          <pds-table-head-cell>Name</pds-table-head-cell>
+          <pds-table-head-cell>Email</pds-table-head-cell>
+        </pds-table-head>
+        <pds-table-body>
+          <pds-table-row>
+            <pds-table-cell>Jane Doe</pds-table-cell>
+            <pds-table-cell>jane@example.com</pds-table-cell>
+          </pds-table-row>
+          <pds-table-row>
+            <pds-table-cell>John Roe</pds-table-cell>
+            <pds-table-cell>john@example.com</pds-table-cell>
+          </pds-table-row>
+        </pds-table-body>
+      </pds-table>
+    </div>
+  `;
+
+  const setTableAttribute = (page, name: string, on: boolean) =>
+    page.evaluate(
+      (attr, value) => {
+        const table = document.querySelector('pds-table');
+        if (value) table.setAttribute(attr, '');
+        else table.removeAttribute(attr);
+      },
+      name,
+      on,
+    );
+
+  const toggle = async (page, name: string, on: boolean) => {
+    await setTableAttribute(page, name, on);
+    await page.waitForChanges();
+  };
+
+  const selectionCells = (page) =>
+    page.evaluate(() => ({
+      selectAll: document.querySelector('pds-table-head').shadowRoot.querySelectorAll('pds-table-head-cell').length,
+      selectAllCheckbox: document.querySelector('pds-table-head').shadowRoot.querySelectorAll('pds-checkbox').length,
+      rowCheckboxes: Array.from(document.querySelectorAll('pds-table-row')).map(
+        (row) => row.shadowRoot.querySelectorAll('pds-table-cell pds-checkbox').length,
+      ),
+    }));
+
+  it('pads every cell for compact once it turns on after the cells have rendered, and back once it turns off', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable('selectable'));
+    await page.waitForChanges();
+
+    // Every head and body cell, including the select-all and row-checkbox cells that sit in
+    // pds-table-head's and pds-table-row's own shadow roots.
+    const cellStates = () =>
+      page.evaluate(() => {
+        const head = document.querySelector('pds-table-head');
+        const rows = Array.from(document.querySelectorAll('pds-table-row'));
+        const cells = [
+          ...Array.from(document.querySelectorAll('pds-table-head-cell, pds-table-cell')),
+          head.shadowRoot.querySelector('pds-table-head-cell'),
+          ...rows.map((row) => row.shadowRoot.querySelector('pds-table-cell')),
+        ];
+        return cells.map((cell) => ({
+          hydrated: cell.classList.contains('hydrated'),
+          compact: cell.classList.contains('is-compact'),
+          paddingTop: getComputedStyle(cell).paddingTop,
+        }));
+      });
+
+    const roomy = { hydrated: true, compact: false, paddingTop: '16px' };
+    const compact = { hydrated: true, compact: true, paddingTop: '4px' };
+
+    expect(await cellStates()).toEqual(Array(9).fill(roomy));
+
+    await toggle(page, 'compact', true);
+    expect(await cellStates()).toEqual(Array(9).fill(compact));
+
+    await toggle(page, 'compact', false);
+    expect(await cellStates()).toEqual(Array(9).fill(roomy));
+  });
+
+  it('adds and removes the selection column when selectable changes at runtime', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable(''));
+    await page.waitForChanges();
+
+    expect(await selectionCells(page)).toEqual({ selectAll: 0, selectAllCheckbox: 0, rowCheckboxes: [0, 0] });
+
+    await toggle(page, 'selectable', true);
+    expect(await selectionCells(page)).toEqual({ selectAll: 1, selectAllCheckbox: 1, rowCheckboxes: [1, 1] });
+
+    await toggle(page, 'selectable', false);
+    expect(await selectionCells(page)).toEqual({ selectAll: 0, selectAllCheckbox: 0, rowCheckboxes: [0, 0] });
+  });
+
+  it('hides and restores the select-all checkbox when disable-select-all changes at runtime', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable('selectable'));
+    await page.waitForChanges();
+
+    expect(await selectionCells(page)).toEqual({ selectAll: 1, selectAllCheckbox: 1, rowCheckboxes: [1, 1] });
+
+    await toggle(page, 'disable-select-all', true);
+    expect(await selectionCells(page)).toEqual({ selectAll: 1, selectAllCheckbox: 0, rowCheckboxes: [1, 1] });
+
+    await toggle(page, 'disable-select-all', false);
+    expect(await selectionCells(page)).toEqual({ selectAll: 1, selectAllCheckbox: 1, rowCheckboxes: [1, 1] });
+  });
+
+  it('pins and unpins the first column when fixed-column changes at runtime', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable(''));
+    await page.waitForChanges();
+
+    const firstColumn = () =>
+      page.evaluate(() =>
+        [
+          document.querySelector('pds-table-head-cell'),
+          ...Array.from(document.querySelectorAll('pds-table-row')).map((row) => row.querySelector('pds-table-cell')),
+        ].map((cell) => ({ fixed: cell.classList.contains('is-fixed'), position: getComputedStyle(cell).position })),
+      );
+
+    const scrolling = { fixed: false, position: 'static' };
+    const pinned = { fixed: true, position: 'sticky' };
+
+    expect(await firstColumn()).toEqual([{ ...scrolling, position: 'relative' }, scrolling, scrolling]);
+
+    await toggle(page, 'fixed-column', true);
+    expect(await firstColumn()).toEqual([pinned, pinned, pinned]);
+
+    await toggle(page, 'fixed-column', false);
+    expect(await firstColumn()).toEqual([{ ...scrolling, position: 'relative' }, scrolling, scrolling]);
+  });
+
+  it('shows a fixed-column scroll shadow once fixed-column turns on in a responsive table at runtime', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable('responsive'));
+    await page.waitForChanges();
+
+    await toggle(page, 'fixed-column', true);
+
+    await page.evaluate(async () => {
+      const container = document.querySelector('pds-table').shadowRoot.querySelector('.pds-table-responsive-container');
+      container.scrollLeft = 20;
+      container.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(
+      await page.evaluate(() => [
+        document.querySelector('pds-table-head-cell').classList.contains('has-scrolled'),
+        document.querySelector('pds-table-cell').classList.contains('has-scrolled'),
+      ]),
+    ).toEqual([true, true]);
+  });
+
+  it('adds and removes row dividers when row-dividers changes at runtime', async () => {
+    const page = await newE2EPage();
+    await page.setContent(peopleTable(''));
+    await page.waitForChanges();
+
+    const dividers = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('pds-table-row')).map((row) => ({
+          divider: row.classList.contains('has-divider'),
+          last: row.classList.contains('is-last-row'),
+        })),
+      );
+
+    const none = { divider: false, last: false };
+    expect(await dividers()).toEqual([none, none]);
+
+    await toggle(page, 'row-dividers', true);
+    expect(await dividers()).toEqual([
+      { divider: true, last: false },
+      { divider: true, last: true },
+    ]);
+
+    await toggle(page, 'row-dividers', false);
+    expect(await dividers()).toEqual([none, none]);
+  });
+});
+
 describe('pds-table accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();

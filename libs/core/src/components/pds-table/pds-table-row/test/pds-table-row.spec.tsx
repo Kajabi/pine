@@ -2,6 +2,7 @@ import { newSpecPage } from '@stencil/core/testing';
 import { PdsTable } from '../../pds-table';
 import { PdsTableBody } from '../../pds-table-body/pds-table-body';
 import { PdsTableRow } from '../pds-table-row';
+import { PdsTableCell } from '../../pds-table-cell/pds-table-cell';
 import { PdsCheckbox } from '../../../pds-checkbox/pds-checkbox';
 
 describe('pds-table-row', () => {
@@ -57,6 +58,25 @@ describe('pds-table-row', () => {
 
     const cell = page.root?.querySelector('pds-table-cell');
     expect(cell?.classList.contains('is-fixed')).toBe(true);
+  });
+
+  it('removes the class is-fixed from the table-cell once the table turns fixedColumn off', async () => {
+    const page = await newSpecPage({
+      components: [PdsTable, PdsTableRow, PdsTableCell],
+      html: `
+      <pds-table fixed-column="true">
+        <pds-table-row>
+          <pds-table-cell>Cell Content</pds-table-cell>
+        </pds-table-row>
+      </pds-table>
+      `,
+    });
+
+    (page.root as HTMLPdsTableElement).fixedColumn = false;
+    await page.waitForChanges();
+
+    const cell = page.root?.querySelector('pds-table-cell');
+    expect(cell?.classList.contains('is-fixed')).toBe(false);
   });
 
   it('clears indeterminate when checkbox changes', async () => {
