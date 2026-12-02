@@ -1056,6 +1056,7 @@ describe('pds-table runtime prop changes', () => {
 
     await toggle('selectable', true);
     expect(await selectionCells(page)).toEqual({ selectAll: 1, selectAllCheckbox: 1, rowCheckboxes: [1, 1] });
+    expect(formatViolations(await runAxe(page))).toBe('');
 
     await toggle('selectable', false);
     expect(await selectionCells(page)).toEqual({ selectAll: 0, selectAllCheckbox: 0, rowCheckboxes: [0, 0] });
