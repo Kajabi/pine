@@ -65,6 +65,7 @@ export class PdsMultiselect {
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
+  private slottedOptionsKey?: string;
   private cleanupAutoUpdate?: () => void;
   private hoverlessQuery?: MediaQueryList;
   private hasDisabledSlottedTrigger = false;
@@ -450,7 +451,7 @@ export class PdsMultiselect {
     if (this.observer !== undefined) {
       this.observeChildren();
       this.syncSlottedTrigger();
-      this.updateOptionsFromSlot();
+      this.updateOptionsFromSlot({ onlyIfChanged: true });
     }
   }
 
@@ -755,7 +756,7 @@ export class PdsMultiselect {
     });
   }
 
-  private updateOptionsFromSlot() {
+  private updateOptionsFromSlot({ onlyIfChanged = false } = {}) {
     const slot = this.el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement;
     if (!slot) return;
 
@@ -778,10 +779,15 @@ export class PdsMultiselect {
       }
     });
 
+    // Options from createOption live only in internalOptions, so an unchanged slot leaves them in place.
+    const key = JSON.stringify(options);
+    if (onlyIfChanged && key === this.slottedOptionsKey) return;
+
     // Only update if we actually found options AND we're not using async/external options
     // Don't clear internalOptions if slot returns empty (might be mid-DOM-update)
     if (options.length > 0 && !this.asyncUrl && !this.options) {
       this.internalOptions = options;
+      this.slottedOptionsKey = key;
     }
   }
 
