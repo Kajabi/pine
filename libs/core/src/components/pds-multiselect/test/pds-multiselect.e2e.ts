@@ -1745,3 +1745,221 @@ describe('pds-multiselect form reset', () => {
     expect(await axeViolations(page)).toBe('');
   });
 });
+
+describe('pds-multiselect inside another shadow root', () => {
+  const setUp = async ({ slottedTrigger = false } = {}) => {
+    const page = await newE2EPage();
+    await page.setContent('<button type="button" id="page-outside">Page outside</button><main></main>');
+    await page.evaluate(slottedTrigger => {
+      customElements.define(
+        'multiselect-shadow-host',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <input id="before" aria-label="Before" />
+              <pds-multiselect component-id="tags" label="Tags">
+                <option value="1">Bestsellers</option>
+                <option value="2">Webinar</option>
+                ${slottedTrigger ? '<button slot="trigger" type="button" id="trigger">Pick tags</button>' : ''}
+                <a slot="footer" href="#tags" id="footer-link">Manage tags</a>
+              </pds-multiselect>
+              <input id="after" aria-label="After" />`;
+          }
+        },
+      );
+      document.querySelector('main')!.appendChild(document.createElement('multiselect-shadow-host'));
+    }, slottedTrigger);
+    await page.waitForFunction(
+      () =>
+        !!document
+          .querySelector('multiselect-shadow-host')!
+          .shadowRoot!.querySelector('pds-multiselect')
+          ?.shadowRoot?.querySelector('.pds-multiselect__wrapper'),
+    );
+    return page;
+  };
+
+  const find = (page: Page, selector: string) => page.find(`multiselect-shadow-host >>> ${selector}`);
+
+  const isOpen = async (page: Page) => !!(await find(page, '.pds-multiselect__panel'));
+
+  const trigger = async (page: Page) =>
+    (await find(page, '[slot="trigger"]')) ?? (await find(page, '.pds-multiselect__trigger'));
+
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const active = document.querySelector('multiselect-shadow-host')!.shadowRoot!.activeElement;
+      if (active?.localName !== 'pds-multiselect') return active?.id ?? document.activeElement?.id;
+      const inner = active.shadowRoot!.activeElement!;
+      if (inner.classList.contains('pds-multiselect__search-input')) return 'search';
+      if (inner.classList.contains('pds-multiselect__trigger')) return 'trigger';
+      return inner.localName;
+    });
+
+  const focusInside = async (page: Page, target: 'pds-checkbox' | 'trigger' | 'search') => {
+    const selectors = { 'pds-checkbox': '.pds-multiselect__option pds-checkbox >>> input', search: '.pds-multiselect__search-input' };
+    await (target === 'trigger' ? await trigger(page) : await find(page, selectors[target]))!.focus();
+    await settle();
+  };
+
+  const press = async (page: Page, keys: ('Tab' | 'Shift+Tab')[]) => {
+    const visited: string[] = [];
+    for (const key of keys) {
+      if (key === 'Shift+Tab') await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      if (key === 'Shift+Tab') await page.keyboard.up('Shift');
+      await page.waitForChanges();
+      await settle();
+      visited.push(await focused(page));
+    }
+    return visited;
+  };
+
+  const open = async (page: Page) => {
+    await (await trigger(page))!.click();
+    await page.waitForFunction(() => {
+      const active = document.querySelector('multiselect-shadow-host')!.shadowRoot!.activeElement;
+      return active?.shadowRoot?.activeElement?.classList.contains('pds-multiselect__search-input');
+    });
+    // Focus-out is ignored while the panel is opening; move focus once that window has passed.
+    await settle(100);
+    expect(await isOpen(page)).toBe(true);
+  };
+
+  it.each([
+    ['the built-in trigger', false],
+    ['a slotted trigger', true],
+  ])('stays open as focus moves between the search field, the footer, an option and %s, and closes to it on Escape', async (_, slottedTrigger) => {
+    const page = await setUp({ slottedTrigger });
+    await open(page);
+
+    expect(await press(page, ['Tab', 'Shift+Tab'])).toEqual(['footer-link', 'search']);
+    expect(await isOpen(page)).toBe(true);
+
+    for (const target of ['pds-checkbox', 'trigger', 'search'] as const) {
+      await focusInside(page, target);
+      expect(await focused(page)).toBe(target);
+      expect(await isOpen(page)).toBe(true);
+    }
+    expect(await axeViolations(page)).toBe('');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('trigger');
+  });
+
+  it('closes on Tab past the footer without a dismiss, and focus moves on to the next field', async () => {
+    const page = await setUp();
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const close = await page.spyOnEvent('pdsMultiselectClose');
+    await open(page);
+
+    expect(await press(page, ['Tab', 'Tab'])).toEqual(['footer-link', 'after']);
+    expect(await isOpen(page)).toBe(false);
+    expect(dismiss).toHaveReceivedEventTimes(0);
+    expect(close).toHaveReceivedEventTimes(1);
+  });
+
+  it('closes with a dismiss on a click on a field in the same shadow root or on the page', async () => {
+    const page = await setUp();
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const close = await page.spyOnEvent('pdsMultiselectClose');
+    await open(page);
+
+    await (await find(page, '#after'))!.click();
+    await page.waitForChanges();
+    await settle();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('after');
+    expect(dismiss).toHaveReceivedEventTimes(1);
+    expect(close).toHaveReceivedEventTimes(1);
+
+    await open(page);
+    await page.click('#page-outside');
+    await page.waitForChanges();
+    await settle();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('page-outside');
+    expect(dismiss).toHaveReceivedEventTimes(2);
+    expect(close).toHaveReceivedEventTimes(2);
+  });
+});
+
+describe('pds-multiselect after a move', () => {
+  const setUp = async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div>
+        <pds-multiselect component-id="tags" label="Tags" hide-label>
+          <optgroup label="Topics">
+            <option value="1">Bestsellers</option>
+            <option value="2">Webinar</option>
+          </optgroup>
+          <button slot="trigger" type="button" id="first-trigger">Pick tags</button>
+        </pds-multiselect>
+      </div>
+      <div id="second"></div>
+    `);
+    await page.waitForChanges();
+    return page;
+  };
+
+  // None of these change what the default slot holds, so only the observer can see them.
+  const changeAround = (page: Page, moveFirst: boolean) =>
+    page.evaluate(moveFirst => {
+      const host = document.querySelector('pds-multiselect')!;
+      const second = document.getElementById('second')!;
+      if (moveFirst) second.appendChild(host);
+      else host.remove();
+
+      const group = host.querySelector('optgroup')!;
+      group.querySelector('option[value="1"]')!.textContent = 'Best sellers';
+      group.querySelector('option[value="2"]')!.remove();
+      group.append(new Option('Course', '3'));
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.slot = 'trigger';
+      trigger.id = 'second-trigger';
+      trigger.textContent = 'Choose tags';
+      host.querySelector('#first-trigger')!.replaceWith(trigger);
+
+      if (!moveFirst) second.appendChild(host);
+    }, moveFirst);
+
+  const triggerState = (page: Page) =>
+    page.$eval('#second-trigger', el => [el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded')]);
+
+  it.each([
+    ['after a move', true],
+    ['while out of the page', false],
+  ])('picks up option and trigger changes made %s', async (_, moveFirst) => {
+    const page = await setUp();
+
+    await changeAround(page, moveFirst);
+    await page.waitForChanges();
+    expect(await triggerState(page)).toEqual(['listbox', 'false']);
+
+    await page.click('#second-trigger');
+    await waitForSearchFocus(page);
+    expect(await triggerState(page)).toEqual(['listbox', 'true']);
+    expect(
+      await page.$eval('pds-multiselect', el =>
+        Array.from(el.shadowRoot!.querySelectorAll<HTMLPdsCheckboxElement>('.pds-multiselect__option pds-checkbox')).map(
+          checkbox => checkbox.label,
+        ),
+      ),
+    ).toEqual(['Best sellers', 'Course']);
+    expect(await axeViolations(page)).toBe('');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await activeId(page)).toBe('second-trigger');
+    expect(await triggerState(page)).toEqual(['listbox', 'false']);
+
+    await page.keyboard.press('Enter');
+    await waitForSearchFocus(page);
+    expect(await triggerState(page)).toEqual(['listbox', 'true']);
+  });
+});

@@ -65,6 +65,7 @@ export class PdsMultiselect {
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
+  private slottedOptionsKey?: string;
   private cleanupAutoUpdate?: () => void;
   private hoverlessQuery?: MediaQueryList;
   private hasDisabledSlottedTrigger = false;
@@ -445,6 +446,13 @@ export class PdsMultiselect {
     }
 
     this.syncTruncationTooltips();
+    // componentDidLoad runs once, so a moved element restarts here the observer disconnectedCallback
+    // stopped, and catches up on option and trigger changes made while it was out of the page.
+    if (this.observer !== undefined) {
+      this.observeChildren();
+      this.syncSlottedTrigger();
+      this.updateOptionsFromSlot({ onlyIfChanged: true });
+    }
   }
 
   /**
@@ -738,14 +746,17 @@ export class PdsMultiselect {
         this.updateOptionsFromSlot();
       }
     });
+    this.observeChildren();
+  }
 
-    this.observer.observe(this.el, {
+  private observeChildren() {
+    this.observer?.observe(this.el, {
       childList: true,
       subtree: true,
     });
   }
 
-  private updateOptionsFromSlot() {
+  private updateOptionsFromSlot({ onlyIfChanged = false } = {}) {
     const slot = this.el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement;
     if (!slot) return;
 
@@ -768,10 +779,15 @@ export class PdsMultiselect {
       }
     });
 
+    // Options from createOption live only in internalOptions, so an unchanged slot leaves them in place.
+    const key = JSON.stringify(options);
+    if (onlyIfChanged && key === this.slottedOptionsKey) return;
+
     // Only update if we actually found options AND we're not using async/external options
     // Don't clear internalOptions if slot returns empty (might be mid-DOM-update)
     if (options.length > 0 && !this.asyncUrl && !this.options) {
       this.internalOptions = options;
+      this.slottedOptionsKey = key;
     }
   }
 
@@ -1344,15 +1360,10 @@ export class PdsMultiselect {
       // or closing due to a selection (not a user dismissal)
       if (!this.isOpen || this.isOpening || this.isClosingViaSelection) return;
 
-      const activeElement = document.activeElement;
+      const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
 
-      // Check if focus is within our component's shadow root
-      const isInShadowRoot = this.el.shadowRoot?.contains(activeElement);
-
-      // Also check the host itself and its light DOM, where slotted trigger and footer content live
-      const isInHost = this.el.contains(activeElement);
-
-      if (!isInShadowRoot && !isInHost) {
+      // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
+      if (!this.el.contains(activeElement)) {
         this.pdsMultiselectDismiss.emit();
         this.closeDropdown();
       }
