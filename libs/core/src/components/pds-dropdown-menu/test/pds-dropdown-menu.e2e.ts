@@ -1589,6 +1589,38 @@ describe('pds-dropdown-menu with slots passed through from a wrapper', () => {
     ]);
   });
 
+  it('moves through the passed-through items on Tab, then closes and moves past the trigger after the last', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['Tab', 'Tab', 'Tab'])).toEqual(['edit', 'share', 'delete']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Tab'])).toEqual(['after']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('moves back through the passed-through items on Shift+Tab, then closes and returns to the trigger before the first', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+    await press(page, ['End']);
+
+    expect(await press(page, ['Shift+Tab', 'Shift+Tab'])).toEqual(['share', 'edit']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Shift+Tab'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('closes on Escape from a passed-through item and returns focus to the trigger', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+    await press(page, ['ArrowDown']);
+
+    expect(await press(page, ['Escape'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
   it('has no axe violations while open', async () => {
     const { page } = await setUp(itemsAndTrigger);
     await page.click('#trigger');

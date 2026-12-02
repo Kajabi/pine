@@ -598,7 +598,7 @@ describe('pds-dropdown-menu', () => {
     // Create menu items for testing with proper tagName property
     let activeElement: unknown = mockTrigger;
     component.menuItems = [false, false, true].map((disabled) => {
-      const item = { tagName: 'PDS-DROPDOWN-MENU-ITEM', disabled } as any;
+      const item = { tagName: 'PDS-DROPDOWN-MENU-ITEM', disabled, getRootNode: () => document } as any;
       item.focus = jest.fn(() => { activeElement = item; });
       return item;
     });
@@ -643,6 +643,7 @@ describe('pds-dropdown-menu', () => {
       const items = [true, false, true, false, true].map((disabled) =>
         Object.assign(document.createElement('button'), { disabled }),
       );
+      page.root!.append(...items);
       let active: Element = items[focusedIndex];
       items.forEach((item) => {
         item.focus = () => {
@@ -650,6 +651,7 @@ describe('pds-dropdown-menu', () => {
         };
       });
       component.isOpen = true;
+      component.triggerEl = page.body.querySelector('button[slot="trigger"]');
       component.menuItems = items;
       component.currentFocusIndex = focusedIndex;
       Object.defineProperty(document, 'activeElement', {
@@ -767,6 +769,7 @@ describe('pds-dropdown-menu', () => {
       const component = page.rootInstance;
       const trigger = document.createElement('button');
       const items = disabled.map((isDisabled) => Object.assign(document.createElement('button'), { disabled: isDisabled }));
+      page.root!.append(trigger, ...items);
       let active: Element = trigger;
       items.forEach((item) => {
         item.focus = () => {
