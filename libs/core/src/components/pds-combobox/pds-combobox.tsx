@@ -1908,6 +1908,9 @@ export class PdsCombobox implements BasePdsProps {
         break;
       case 'Tab':
         // Allow normal tab behavior to close dropdown and move focus
+        // Inert until it unmounts, so the Tab can't land in it: a list that scrolls is a Tab stop in
+        // Chrome, and a layout option can hold a link. Not once panel search prevents it: focus is in there.
+        if (!e.defaultPrevented && this.listboxEl) this.listboxEl.inert = true;
         this.isOpen = false;
         this.highlightedIndex = -1;
         this.clearExpandFilterList();
