@@ -48,9 +48,9 @@
 // Raw elements will receive base styling here; hover/focus states must be handled
 // by the consuming application's CSS if needed.
 //
-// Header content is excluded. Raw triggers aren't: consumers size their triggers around these styles.
-::slotted(a:not([slot="header"])),
-::slotted(button:not([slot="header"])) {
+// Scoped to the items wrapper, so trigger and header content keep their own styles.
+.pds-dropdown-menu__items ::slotted(a),
+.pds-dropdown-menu__items ::slotted(button) {
   align-items: center;
   appearance: none;
   background: transparent;
@@ -71,7 +71,7 @@
 }
 
 // Destructive variant for raw elements
-::slotted(.destructive:not([slot="header"])) {
+.pds-dropdown-menu__items ::slotted(.destructive) {
   color: var(--pine-color-danger) !important;
 }
 
@@ -79,6 +79,7 @@
 // ::slotted([disabled]) is an attribute-presence selector — it matches even when
 // disabled="false" is set as a string (e.g. by React on custom elements). The
 // :not([disabled="false"]) guard ensures only a truly-disabled attribute applies.
+// Unlike the rules above, it also dims a disabled trigger and blocks pointer clicks that would open the menu.
 ::slotted([aria-disabled="true"]:not([slot="header"])),
 ::slotted([disabled]:not([disabled="false"]):not([slot="header"])) {
   cursor: not-allowed;

@@ -618,20 +618,57 @@ describe('pds-dropdown-menu header slot', () => {
     expect(await page.$eval('#header', (el) => getComputedStyle(el).textAlign)).toBe('start');
   });
 
-  it('keeps raw item styles off header elements', async () => {
+  it('keeps raw item styles off header and trigger elements', async () => {
     const page = await newE2EPage();
     await page.setContent(`
       <pds-dropdown-menu>
-        <button slot="trigger" id="trigger">Account</button>
+        <button slot="trigger" id="trigger" style="padding: 0">Account</button>
         <a slot="header" id="header" href="#profile">Jane Doe</a>
         <a href="#settings" id="item">Account settings</a>
       </pds-dropdown-menu>
     `);
-    const display = (selector: string) => page.$eval(selector, (el) => getComputedStyle(el).display);
+    const box = (selector: string) =>
+      page.$eval(selector, (el) => {
+        const { display, padding, margin } = getComputedStyle(el);
+        return { display, padding, margin };
+      });
 
-    expect(await display('#header')).toBe('inline');
-    expect(await display('#item')).toBe('flex');
-    expect(await display('#trigger')).toBe('flex');
+    expect((await box('#header')).display).toBe('inline');
+    expect(await box('#item')).toEqual({ display: 'flex', padding: '8px', margin: '3px' });
+    expect(await box('#trigger')).toEqual({ display: 'inline-block', padding: '0px', margin: '0px' });
+  });
+
+  it('keeps the destructive item color off the trigger, but still dims a disabled trigger and ignores clicks on it', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-dropdown-menu>
+        <button slot="trigger" class="destructive" id="destructive-trigger">Actions</button>
+        <a href="#delete" class="destructive" id="destructive-item">Delete</a>
+      </pds-dropdown-menu>
+      <pds-dropdown-menu>
+        <pds-box slot="trigger" role="button" aria-disabled="true" id="disabled-trigger">Unavailable</pds-box>
+        <pds-dropdown-menu-item>Item 1</pds-dropdown-menu-item>
+      </pds-dropdown-menu>
+    `);
+    const style = (selector: string, property: 'color' | 'opacity') =>
+      page.$eval(selector, (el, property) => getComputedStyle(el)[property], property);
+
+    const danger = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--pine-color-danger)';
+      document.body.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+
+    expect(await style('#destructive-item', 'color')).toBe(danger);
+    expect(await style('#destructive-trigger', 'color')).not.toBe(danger);
+    expect(await style('#disabled-trigger', 'opacity')).toBe('0.5');
+
+    await page.click('#disabled-trigger');
+    await page.waitForChanges();
+    expect(await page.$eval('#disabled-trigger', (el) => el.getAttribute('aria-expanded'))).toBe('false');
   });
 
   it('has no axe violations', async () => {
@@ -1394,6 +1431,232 @@ describe('pds-dropdown-menu inside a shadow root', () => {
   it('has no axe violations while open', async () => {
     const page = await setUp();
     await click(page, 'trigger');
+    expect(await expanded(page)).toBe('true');
+
+    // Same exception as the light-DOM check above: slotted items render `role="none"` hosts.
+    const violations = await runAxe(page, {
+      rules: { 'aria-required-children': { enabled: false } },
+    });
+    expect(formatViolations(violations)).toBe('');
+  });
+});
+
+describe('pds-dropdown-menu with slots passed through from a wrapper', () => {
+  const setUp = async (lightDom: string, menuContent = '<slot name="trigger" slot="trigger"></slot><slot name="header" slot="header"></slot><slot></slot>') => {
+    const page = await newE2EPage();
+    const warnings: string[] = [];
+    page.on('console', (message) => warnings.push(message.text()));
+    await page.setContent('<button type="button" id="before">Before</button><div id="host-here"></div><button type="button" id="after">After</button>');
+    await page.evaluate(
+      (lightDom, menuContent) => {
+        customElements.define(
+          'menu-slot-wrapper',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              this.attachShadow({ mode: 'open' }).innerHTML = `<pds-dropdown-menu>${menuContent}</pds-dropdown-menu>`;
+            }
+          },
+        );
+        const wrapper = document.createElement('menu-slot-wrapper');
+        wrapper.innerHTML = lightDom;
+        document.getElementById('host-here')!.appendChild(wrapper);
+      },
+      lightDom,
+      menuContent,
+    );
+    await page.waitForChanges();
+    return { page, warnings };
+  };
+
+  const itemsAndTrigger = `
+    <pds-button slot="trigger" id="trigger">Actions</pds-button>
+    <pds-dropdown-menu-item id="edit">Edit</pds-dropdown-menu-item>
+    <pds-dropdown-menu-item id="share">Share</pds-dropdown-menu-item>
+    <pds-dropdown-menu-item id="delete">Delete</pds-dropdown-menu-item>
+  `;
+
+  const press = async (page: E2EPage, keys: string[]) => {
+    const visited: string[] = [];
+    for (const key of keys) {
+      const [modifier, main] = key.includes('+') ? key.split('+') : [null, key];
+      if (modifier) await page.keyboard.down(modifier as 'Shift');
+      await page.keyboard.press(main as 'Tab');
+      if (modifier) await page.keyboard.up(modifier as 'Shift');
+      await page.waitForChanges();
+      visited.push(await focused(page));
+    }
+    return visited;
+  };
+
+  const focused = (page: E2EPage) =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      return (active?.tagName === 'MENU-SLOT-WRAPPER' ? active.shadowRoot!.activeElement : active)?.id;
+    });
+
+  const expanded = (page: E2EPage) => page.$eval('#trigger', (el) => el.getAttribute('aria-expanded'));
+
+  const headerHidden = (page: E2EPage) =>
+    page.evaluate(() =>
+      document
+        .querySelector('menu-slot-wrapper')!
+        .shadowRoot!.querySelector('pds-dropdown-menu')!
+        .shadowRoot!.querySelector('.pds-dropdown-menu__header')!
+        .classList.contains('is-hidden'),
+    );
+
+  const openFromKeyboard = async (page: E2EPage) => {
+    await page.focus('#before');
+    expect(await press(page, ['Tab', 'Enter'])).toEqual(['trigger', 'trigger']);
+    expect(await expanded(page)).toBe('true');
+  };
+
+  it('opens from the passed-through trigger and sets its ARIA', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+
+    expect(await page.$eval('#trigger', (el) => el.getAttribute('aria-haspopup'))).toBe('menu');
+
+    await page.click('#trigger');
+    await page.waitForChanges();
+    expect(await expanded(page)).toBe('true');
+
+    await page.click('#trigger');
+    await page.waitForChanges();
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('moves between the passed-through items with the arrow keys, without warning', async () => {
+    const { page, warnings } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp'])).toEqual([
+      'edit',
+      'share',
+      'delete',
+      'edit',
+      'delete',
+    ]);
+    expect(warnings.filter((text) => text.includes('Unexpected element'))).toEqual([]);
+  });
+
+  it('emits pdsClick from a clicked passed-through item and stays open', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await page.click('#trigger');
+    await page.waitForChanges();
+    const clickSpy = await page.spyOnEvent('pdsClick');
+
+    await page.click('#share');
+    await page.waitForChanges();
+
+    expect(clickSpy).toHaveReceivedEventTimes(1);
+    expect(clickSpy.lastEvent.detail).toMatchObject({ itemIndex: 1, content: 'Share' });
+    expect(await expanded(page)).toBe('true');
+  });
+
+  it('styles a passed-through raw item as an item, and leaves a passed-through raw trigger its own styles', async () => {
+    const { page } = await setUp(`
+      <button slot="trigger" id="trigger" style="padding: 0">Actions</button>
+      <a href="#edit" id="raw-item">Edit</a>
+    `);
+    const box = (selector: string) =>
+      page.$eval(selector, (el) => {
+        const { display, padding, margin } = getComputedStyle(el);
+        return { display, padding, margin };
+      });
+
+    expect(await box('#raw-item')).toEqual({ display: 'flex', padding: '8px', margin: '3px' });
+    expect(await box('#trigger')).toEqual({ display: 'inline-block', padding: '0px', margin: '0px' });
+  });
+
+  it("doesn't show a header for a passed-through header slot with nothing in it", async () => {
+    const { page } = await setUp(itemsAndTrigger);
+
+    expect(await headerHidden(page)).toBe(true);
+  });
+
+  it('shows content passed through the header slot', async () => {
+    const { page } = await setUp(`<div slot="header">Jane Doe</div>${itemsAndTrigger}`);
+
+    expect(await headerHidden(page)).toBe(false);
+  });
+
+  it("reaches the wrapper's own items and passed-through items added later, in order", async () => {
+    const { page } = await setUp(
+      itemsAndTrigger,
+      '<slot name="trigger" slot="trigger"></slot><slot></slot><pds-dropdown-menu-item id="own">Own</pds-dropdown-menu-item>',
+    );
+    await page.evaluate(() => {
+      const item = document.createElement('pds-dropdown-menu-item');
+      item.id = 'added';
+      item.textContent = 'Added';
+      document.querySelector('menu-slot-wrapper')!.appendChild(item);
+    });
+    await page.waitForChanges();
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'])).toEqual([
+      'edit',
+      'share',
+      'delete',
+      'added',
+      'own',
+    ]);
+  });
+
+  it("emits each item's place in the menu as pdsClick's itemIndex, counting the wrapper's own items after passed-through ones", async () => {
+    const { page } = await setUp(
+      itemsAndTrigger,
+      '<slot name="trigger" slot="trigger"></slot><slot></slot><pds-dropdown-menu-item id="own">Own</pds-dropdown-menu-item>',
+    );
+    await page.click('#trigger');
+    await page.waitForChanges();
+    const clickSpy = await page.spyOnEvent('pdsClick');
+
+    for (const selector of ['#edit', '#delete', 'menu-slot-wrapper >>> #own']) {
+      await (await page.find(selector)).click();
+      await page.waitForChanges();
+    }
+
+    expect(clickSpy.events.map((event) => event.detail.itemIndex)).toEqual([0, 2, 3]);
+  });
+
+  it('moves through the passed-through items on Tab, then closes and moves past the trigger after the last', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['Tab', 'Tab', 'Tab'])).toEqual(['edit', 'share', 'delete']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Tab'])).toEqual(['after']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('moves back through the passed-through items on Shift+Tab, then closes and returns to the trigger before the first', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+    await press(page, ['End']);
+
+    expect(await press(page, ['Shift+Tab', 'Shift+Tab'])).toEqual(['share', 'edit']);
+    expect(await expanded(page)).toBe('true');
+
+    expect(await press(page, ['Shift+Tab'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('closes on Escape from a passed-through item and returns focus to the trigger', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+    await press(page, ['ArrowDown']);
+
+    expect(await press(page, ['Escape'])).toEqual(['trigger']);
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('has no axe violations while open', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await page.click('#trigger');
+    await page.waitForChanges();
     expect(await expanded(page)).toBe('true');
 
     // Same exception as the light-DOM check above: slotted items render `role="none"` hosts.
