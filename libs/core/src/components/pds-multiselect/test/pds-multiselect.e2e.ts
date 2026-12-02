@@ -1745,3 +1745,151 @@ describe('pds-multiselect form reset', () => {
     expect(await axeViolations(page)).toBe('');
   });
 });
+
+describe('pds-multiselect inside another shadow root', () => {
+  const setUp = async ({ slottedTrigger = false } = {}) => {
+    const page = await newE2EPage();
+    await page.setContent('<button type="button" id="page-outside">Page outside</button><main></main>');
+    await page.evaluate(slottedTrigger => {
+      customElements.define(
+        'multiselect-shadow-host',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <input id="before" aria-label="Before" />
+              <pds-multiselect component-id="tags" label="Tags">
+                <option value="1">Bestsellers</option>
+                <option value="2">Webinar</option>
+                ${slottedTrigger ? '<button slot="trigger" type="button" id="trigger">Pick tags</button>' : ''}
+                <a slot="footer" href="#tags" id="footer-link">Manage tags</a>
+              </pds-multiselect>
+              <input id="after" aria-label="After" />`;
+          }
+        },
+      );
+      document.querySelector('main')!.appendChild(document.createElement('multiselect-shadow-host'));
+    }, slottedTrigger);
+    await page.waitForFunction(
+      () =>
+        !!document
+          .querySelector('multiselect-shadow-host')!
+          .shadowRoot!.querySelector('pds-multiselect')
+          ?.shadowRoot?.querySelector('.pds-multiselect__wrapper'),
+    );
+    return page;
+  };
+
+  const isOpen = (page: Page) =>
+    page.evaluate(
+      () =>
+        !!document
+          .querySelector('multiselect-shadow-host')!
+          .shadowRoot!.querySelector('pds-multiselect')!
+          .shadowRoot!.querySelector('.pds-multiselect__panel'),
+    );
+
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const active = document.querySelector('multiselect-shadow-host')!.shadowRoot!.activeElement;
+      if (active?.localName !== 'pds-multiselect') return active?.id ?? document.activeElement?.id;
+      const inner = active.shadowRoot!.activeElement!;
+      if (inner.classList.contains('pds-multiselect__search-input')) return 'search';
+      if (inner.classList.contains('pds-multiselect__trigger')) return 'trigger';
+      return inner.localName;
+    });
+
+  const focusInside = async (page: Page, target: 'checkbox' | 'trigger' | 'search') => {
+    await page.evaluate(target => {
+      const multiselect = document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!;
+      const root = multiselect.shadowRoot!;
+      const elements = {
+        checkbox: () => root.querySelector('.pds-multiselect__option pds-checkbox')!.shadowRoot!.querySelector('input'),
+        trigger: () => multiselect.querySelector('[slot="trigger"]') ?? root.querySelector('.pds-multiselect__trigger'),
+        search: () => root.querySelector('.pds-multiselect__search-input'),
+      };
+      (elements[target]() as HTMLElement).focus();
+    }, target);
+    await page.waitForChanges();
+    await settle();
+  };
+
+  const press = async (page: Page, keys: string[]) => {
+    const visited: string[] = [];
+    for (const key of keys) {
+      const [modifier, main] = key.includes('+') ? key.split('+') : [null, key];
+      if (modifier) await page.keyboard.down(modifier as 'Shift');
+      await page.keyboard.press(main as 'Tab');
+      if (modifier) await page.keyboard.up(modifier as 'Shift');
+      await page.waitForChanges();
+      await settle();
+      visited.push(await focused(page));
+    }
+    return visited;
+  };
+
+  const open = async (page: Page) => {
+    const trigger = await page.evaluateHandle(() => {
+      const multiselect = document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!;
+      return multiselect.querySelector('[slot="trigger"]') ?? multiselect.shadowRoot!.querySelector('.pds-multiselect__trigger');
+    });
+    await trigger.asElement()!.click();
+    await page.waitForFunction(() => {
+      const active = document.querySelector('multiselect-shadow-host')!.shadowRoot!.activeElement;
+      return active?.shadowRoot?.activeElement?.classList.contains('pds-multiselect__search-input');
+    });
+    // Focus-out is ignored while the panel is opening; move focus once that window has passed.
+    await settle(100);
+    expect(await isOpen(page)).toBe(true);
+  };
+
+  it.each([
+    ['the built-in trigger', false],
+    ['a slotted trigger', true],
+  ])('stays open as focus moves between the search field, the footer, an option and %s', async (_, slottedTrigger) => {
+    const page = await setUp({ slottedTrigger });
+    await open(page);
+
+    expect(await press(page, ['Tab', 'Shift+Tab'])).toEqual(['footer-link', 'search']);
+    expect(await isOpen(page)).toBe(true);
+
+    for (const [target, name] of [['checkbox', 'pds-checkbox'], ['trigger', 'trigger'], ['search', 'search']] as const) {
+      await focusInside(page, target);
+      expect(await focused(page)).toBe(name);
+      expect(await isOpen(page)).toBe(true);
+    }
+  });
+
+  it('closes on Tab past the footer, and focus moves on to the next field', async () => {
+    const page = await setUp();
+    await open(page);
+
+    expect(await press(page, ['Tab', 'Tab'])).toEqual(['footer-link', 'after']);
+    expect(await isOpen(page)).toBe(false);
+  });
+
+  it('closes on a click on a field in the same shadow root or on the page', async () => {
+    const page = await setUp();
+    await open(page);
+
+    await (await page.find('multiselect-shadow-host >>> #after')).click();
+    await page.waitForChanges();
+    await settle();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('after');
+
+    await open(page);
+    await page.click('#page-outside');
+    await page.waitForChanges();
+    await settle();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('page-outside');
+  });
+
+  it('has no axe violations while open', async () => {
+    const page = await setUp();
+    await open(page);
+
+    expect(await axeViolations(page)).toBe('');
+  });
+});
