@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { useArgs } from 'storybook/preview-api';
 
 export default {
   title: 'components/Multiselect',
@@ -249,18 +250,21 @@ export const Required = {
     required: true,
     value: ['1'],
   },
-  render: (args, { updateArgs } = {}) => html`
-    <pds-multiselect
-      component-id="${args.componentId}"
-      label="${args.label}"
-      helper-message="${args.helperMessage}"
-      ?required=${args.required}
-      .value=${args.value}
-      @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
-    >
-      ${unsafeHTML(defaultOptions)}
-    </pds-multiselect>
-  `,
+  render: (args) => {
+    const [, updateArgs] = useArgs();
+    return html`
+      <pds-multiselect
+        component-id="${args.componentId}"
+        label="${args.label}"
+        helper-message="${args.helperMessage}"
+        ?required=${args.required}
+        .value=${args.value}
+        @pdsMultiselectChange=${(e) => updateArgs({ value: e.detail.values })}
+      >
+        ${unsafeHTML(defaultOptions)}
+      </pds-multiselect>
+    `;
+  },
 };
 
 export const Disabled = {
