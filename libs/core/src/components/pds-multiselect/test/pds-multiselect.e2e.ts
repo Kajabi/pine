@@ -1830,7 +1830,7 @@ describe('pds-multiselect inside another shadow root', () => {
   it.each([
     ['the built-in trigger', false],
     ['a slotted trigger', true],
-  ])('stays open as focus moves between the search field, the footer, an option and %s', async (_, slottedTrigger) => {
+  ])('stays open as focus moves between the search field, the footer, an option and %s, and closes to it on Escape', async (_, slottedTrigger) => {
     const page = await setUp({ slottedTrigger });
     await open(page);
 
@@ -1842,18 +1842,30 @@ describe('pds-multiselect inside another shadow root', () => {
       expect(await focused(page)).toBe(target);
       expect(await isOpen(page)).toBe(true);
     }
+    expect(await axeViolations(page)).toBe('');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('trigger');
   });
 
-  it('closes on Tab past the footer, and focus moves on to the next field', async () => {
+  it('closes on Tab past the footer without a dismiss, and focus moves on to the next field', async () => {
     const page = await setUp();
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const close = await page.spyOnEvent('pdsMultiselectClose');
     await open(page);
 
     expect(await press(page, ['Tab', 'Tab'])).toEqual(['footer-link', 'after']);
     expect(await isOpen(page)).toBe(false);
+    expect(dismiss).toHaveReceivedEventTimes(0);
+    expect(close).toHaveReceivedEventTimes(1);
   });
 
-  it('closes on a click on a field in the same shadow root or on the page', async () => {
+  it('closes with a dismiss on a click on a field in the same shadow root or on the page', async () => {
     const page = await setUp();
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const close = await page.spyOnEvent('pdsMultiselectClose');
     await open(page);
 
     await (await find(page, '#after'))!.click();
@@ -1861,6 +1873,8 @@ describe('pds-multiselect inside another shadow root', () => {
     await settle();
     expect(await isOpen(page)).toBe(false);
     expect(await focused(page)).toBe('after');
+    expect(dismiss).toHaveReceivedEventTimes(1);
+    expect(close).toHaveReceivedEventTimes(1);
 
     await open(page);
     await page.click('#page-outside');
@@ -1868,13 +1882,8 @@ describe('pds-multiselect inside another shadow root', () => {
     await settle();
     expect(await isOpen(page)).toBe(false);
     expect(await focused(page)).toBe('page-outside');
-  });
-
-  it('has no axe violations while open', async () => {
-    const page = await setUp();
-    await open(page);
-
-    expect(await axeViolations(page)).toBe('');
+    expect(dismiss).toHaveReceivedEventTimes(2);
+    expect(close).toHaveReceivedEventTimes(2);
   });
 });
 
@@ -1943,5 +1952,14 @@ describe('pds-multiselect after a move', () => {
       ),
     ).toEqual(['Best sellers', 'Course']);
     expect(await axeViolations(page)).toBe('');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await activeId(page)).toBe('second-trigger');
+    expect(await triggerState(page)).toEqual(['listbox', 'false']);
+
+    await page.keyboard.press('Enter');
+    await waitForSearchFocus(page);
+    expect(await triggerState(page)).toEqual(['listbox', 'true']);
   });
 });
