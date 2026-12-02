@@ -245,7 +245,10 @@ To have a control of your own take Escape, call `preventDefault()` on the Escape
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#non-dismissible-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#non-dismissible-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -332,7 +335,10 @@ Modals come in four preset sizes, or a custom width:
             class="pds-modal__close"
             variant="unstyled"
             icon-only="true"
-            onclick="document.querySelector('#size-modal-sm').open = false"
+            onClick={() => {
+              const modal = document.querySelector('#size-modal-sm');
+              if (modal) modal.open = false;
+            }}
             aria-label="Close modal"
           >
             <pds-icon slot="start" name="remove"></pds-icon>
@@ -356,7 +362,10 @@ Modals come in four preset sizes, or a custom width:
             class="pds-modal__close"
             variant="unstyled"
             icon-only="true"
-            onclick="document.querySelector('#size-modal-md').open = false"
+            onClick={() => {
+              const modal = document.querySelector('#size-modal-md');
+              if (modal) modal.open = false;
+            }}
             aria-label="Close modal"
           >
             <pds-icon slot="start" name="remove"></pds-icon>
@@ -380,7 +389,10 @@ Modals come in four preset sizes, or a custom width:
             class="pds-modal__close"
             variant="unstyled"
             icon-only="true"
-            onclick="document.querySelector('#size-modal-lg').open = false"
+            onClick={() => {
+              const modal = document.querySelector('#size-modal-lg');
+              if (modal) modal.open = false;
+            }}
             aria-label="Close modal"
           >
             <pds-icon slot="start" name="remove"></pds-icon>
@@ -404,7 +416,10 @@ Modals come in four preset sizes, or a custom width:
             class="pds-modal__close"
             variant="unstyled"
             icon-only="true"
-            onclick="document.querySelector('#size-modal-full').open = false"
+            onClick={() => {
+              const modal = document.querySelector('#size-modal-full');
+              if (modal) modal.open = false;
+            }}
             aria-label="Close modal"
           >
             <pds-icon slot="start" name="remove"></pds-icon>
@@ -454,7 +469,10 @@ Custom widths are a code-only option: the Figma component has the preset sizes o
             class="pds-modal__close"
             variant="unstyled"
             icon-only="true"
-            onclick="document.querySelector('#size-modal-custom').open = false"
+            onClick={() => {
+              const modal = document.querySelector('#size-modal-custom');
+              if (modal) modal.open = false;
+            }}
             aria-label="Close modal"
           >
             <pds-icon slot="start" name="remove"></pds-icon>
@@ -526,7 +544,10 @@ Use the destructive variant for actions that can't be undone.
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#destructive-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#destructive-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -596,7 +617,10 @@ By default, modals are scrollable when content exceeds the viewport height. The 
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#scroll-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#scroll-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -660,7 +684,10 @@ When `scrollable={false}`, the modal content will overflow naturally without cre
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#non-scroll-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#non-scroll-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -733,7 +760,10 @@ You can override the automatic border detection by explicitly setting the `borde
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#border-demo-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#border-demo-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -833,7 +863,10 @@ Modals can be nested, with only the topmost modal responding to escape key and b
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#nested-modal-1').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#nested-modal-1');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -862,7 +895,10 @@ Modals can be nested, with only the topmost modal responding to escape key and b
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#nested-modal-2').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#nested-modal-2');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -934,7 +970,10 @@ Set `disable-top-layer` to open the modal as a non-modal dialog (`dialog.show()`
               class="pds-modal__close"
               variant="unstyled"
               icon-only="true"
-              onclick="document.querySelector('#top-layer-modal').open = false"
+              onClick={() => {
+                const modal = document.querySelector('#top-layer-modal');
+                if (modal) modal.open = false;
+              }}
               aria-label="Close modal"
             >
               <pds-icon slot="start" name="remove"></pds-icon>
@@ -960,7 +999,10 @@ Set `disable-top-layer` to open the modal as a non-modal dialog (`dialog.show()`
       </pds-modal-content>
       <pds-modal-footer>
         <pds-box fit justify-content="end" padding="md" gap="sm">
-          <pds-button onclick="document.querySelector('#top-layer-modal').open = false">Close</pds-button>
+          <pds-button onClick={() => {
+            const modal = document.querySelector('#top-layer-modal');
+            if (modal) modal.open = false;
+          }}>Close</pds-button>
         </pds-box>
       </pds-modal-footer>
     </pds-modal>
