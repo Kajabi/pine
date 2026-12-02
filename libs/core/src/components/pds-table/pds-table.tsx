@@ -181,6 +181,9 @@ export class PdsTable {
   }
 
   private attachLifecycleBoundSetup() {
+    if (!this.el.isConnected) return;
+    this.detachLifecycleBoundSetup();
+
     if (this.responsive) {
       this.setupResponsiveScrolling();
     }
@@ -190,46 +193,54 @@ export class PdsTable {
     }
   }
 
-  disconnectedCallback() {
+  private detachLifecycleBoundSetup() {
     if (this._teardownResponsive) {
       this._teardownResponsive();
       this._teardownResponsive = null;
     }
 
     this.teardownFixedLayoutWidths();
+  }
 
-    // A disconnect in the same turn as a pending tableLayout/responsive change could be the
+  disconnectedCallback() {
+    this.detachLifecycleBoundSetup();
+
+    // A disconnect in the same turn as a pending prop change could be the
     // table being moved rather than removed for good -- there's no way to tell them apart yet
     // here, and dropping the pending sync unconditionally would lose a change that's still
     // coming once a same-turn reconnect's own render flushes. Checked on a microtask instead, by
     // which point a same-turn reconnect has already happened; a disconnect that sticks still
     // won't leave anything queued to leak a listener later.
-    if (this._pendingFixedLayoutInputsSync) {
+    if (this._pendingChildInputsSync) {
       queueMicrotask(() => {
-        if (!this.el.isConnected) this._pendingFixedLayoutInputsSync = false;
+        if (!this.el.isConnected) this._pendingChildInputsSync = false;
       });
     }
   }
 
   /**
-   * `tableLayout` or `responsive` changing at runtime is handled here, deferred to
+   * A runtime change to a prop the head, rows or cells read in their own render is handled here, deferred to
    * `componentDidRender` rather than done directly -- a `@Watch` runs before this component's
    * own re-render, and both the floor's measurement and the responsive scroll setup query
    * `.pds-table-responsive-container`, which that re-render is what creates or removes. Reading
    * it any earlier would still see the old tree.
    */
-  private _pendingFixedLayoutInputsSync = false;
+  private _pendingChildInputsSync = false;
 
   @Watch('tableLayout')
   @Watch('responsive')
-  handleFixedLayoutInputsChange() {
-    this._pendingFixedLayoutInputsSync = true;
+  @Watch('compact')
+  @Watch('fixedColumn')
+  @Watch('selectable')
+  @Watch('disableSelectAll')
+  handleChildInputsChange() {
+    this._pendingChildInputsSync = true;
   }
 
   componentDidRender() {
-    if (!this._pendingFixedLayoutInputsSync) return;
-    this._pendingFixedLayoutInputsSync = false;
-    this.syncFixedLayoutInputs();
+    if (!this._pendingChildInputsSync) return;
+    this._pendingChildInputsSync = false;
+    this.syncChildInputs();
   }
 
   /**
@@ -246,16 +257,9 @@ export class PdsTable {
    * rather than finding out the container moved.
    * @private
    */
-  private syncFixedLayoutInputs() {
-    if (this._teardownResponsive) {
-      this._teardownResponsive();
-      this._teardownResponsive = null;
-    }
-    if (this.responsive) this.setupResponsiveScrolling();
-
-    this.teardownFixedLayoutWidths();
+  private syncChildInputs() {
+    this.attachLifecycleBoundSetup();
     const floorActive = this.tableLayout === 'fixed' && this.responsive;
-    if (floorActive) this.setupFixedLayoutWidths();
 
     this.allHeadCells().forEach((cell) => {
       if (!floorActive) cell.style.removeProperty('--pds-table-head-cell-auto-floor-width');
@@ -264,11 +268,11 @@ export class PdsTable {
     });
 
     this.allBodyCells().forEach((cell) => {
+      forceUpdate(cell);
       void cell.rebindScrollListener();
     });
 
-    const head = this.el.querySelector('pds-table-head') as HTMLElement | null;
-    if (head) forceUpdate(head);
+    this.el.querySelectorAll('pds-table-head, pds-table-row').forEach(forceUpdate);
 
     // The select-all cell's `width` is applied by that `forceUpdate`, which hasn't flushed yet --
     // the floor's own recalc above just ran against its previous (or absent) width. That cell

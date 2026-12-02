@@ -230,7 +230,7 @@ export class PdsTableHeadCell {
   @Method()
   async rebindScrollListener(): Promise<void> {
     this.cleanupScrollListener();
-    if (this.tableRef && this.tableRef.responsive && this.tableRef.fixedColumn) {
+    if (this.hostElement.isConnected && this.tableRef && this.tableRef.responsive && this.tableRef.fixedColumn) {
       this.setupScrollListener();
     }
   }

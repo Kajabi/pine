@@ -119,7 +119,7 @@ export class PdsTableCell {
   @Method()
   async rebindScrollListener(): Promise<void> {
     this.cleanupScrollListener();
-    if (this.needsScrollShadow) {
+    if (this.hostElement.isConnected && this.needsScrollShadow) {
       this.setupScrollListener();
     }
   }
