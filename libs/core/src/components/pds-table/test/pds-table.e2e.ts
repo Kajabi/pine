@@ -1188,6 +1188,31 @@ describe('pds-table runtime prop changes', () => {
     ).toEqual({ liveCellScrolled: true, removedCellConnected: false, removedCellScrolled: false });
   });
 
+  it('lets go of the scroll listener of every cell it removes when selectable turns off', async () => {
+    const { page, toggle } = await load('responsive fixed-column selectable');
+    await page.evaluate(() => {
+      const container = document.querySelector('pds-table').shadowRoot.querySelector('.pds-table-responsive-container');
+      const calls = { added: 0, removed: 0 };
+      (window as any).scrollListenerCalls = calls;
+      const { addEventListener, removeEventListener } = container;
+      container.addEventListener = function (type, ...rest) {
+        if (type === 'scroll') calls.added++;
+        return addEventListener.call(this, type, ...rest);
+      };
+      container.removeEventListener = function (type, ...rest) {
+        if (type === 'scroll') calls.removed++;
+        return removeEventListener.call(this, type, ...rest);
+      };
+    });
+
+    await toggle('selectable', false);
+
+    // A cell still in the table removes its listener and adds it back, so only the removed cells --
+    // the select-all cell and both rows' checkbox cells -- leave the count changed.
+    const { added, removed } = await page.evaluate(() => (window as any).scrollListenerCalls);
+    expect(removed - added).toBe(3);
+  });
+
   it('adds and removes row dividers when row-dividers changes at runtime', async () => {
     const { page, toggle } = await load('');
 
