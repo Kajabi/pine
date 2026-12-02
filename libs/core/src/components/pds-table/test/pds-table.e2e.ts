@@ -1249,6 +1249,27 @@ describe('pds-table runtime prop changes', () => {
     expect(await page.evaluate(() => (window as any).tableScrollHandlers.size)).toBe(1);
   });
 
+  it('sets up no listeners while it is detached when a prop it watches changes', async () => {
+    const { page } = await load('responsive');
+
+    const resizeListenersAdded = await page.evaluate(async () => {
+      const table = document.querySelector('pds-table');
+      let added = 0;
+      const { addEventListener } = window;
+      window.addEventListener = function (type, ...rest) {
+        if (type === 'resize') added++;
+        return addEventListener.call(this, type, ...rest);
+      };
+
+      table.remove();
+      table.compact = true;
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100)));
+      return added;
+    });
+
+    expect(resizeListenersAdded).toBe(0);
+  });
+
   it('adds and removes row dividers when row-dividers changes at runtime', async () => {
     const { page, toggle } = await load('');
 
