@@ -3829,6 +3829,54 @@ describe('pds-combobox form reset', () => {
     expect((await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.value))).toBe('');
   });
 
+  it('reopens an async-url field on the unsearched list after a reset', async () => {
+    const people = [
+      { id: 'ada', text: 'Ada Lovelace' },
+      { id: 'grace', text: 'Grace Hopper' },
+      { id: 'katherine', text: 'Katherine Johnson' },
+    ];
+    const page = await newE2EPage();
+    await page.setContent(
+      '<form><pds-combobox component-id="people" label="Person" name="person" async-url="/api/people" debounce="0"></pds-combobox></form>',
+    );
+    await page.waitForChanges();
+
+    const searches: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/people') {
+        void request.continue();
+        return;
+      }
+      const search = url.searchParams.get('search') ?? '';
+      searches.push(search);
+      const results = people.filter(person => person.text.toLowerCase().includes(search.toLowerCase()));
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: results.length }) });
+    });
+    const optionCount = (count: number) =>
+      page.waitForFunction(
+        expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
+        {},
+        count,
+      );
+
+    const input = await page.find('pds-combobox >>> input');
+    await input.click();
+    await optionCount(3);
+    await input.type('gr');
+    await optionCount(1);
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    await reset(page);
+    await input.click();
+    await optionCount(3);
+
+    expect(searches[searches.length - 1]).toBe('');
+    expect((await state(page)).value).toBe('');
+  });
+
   it('has no axe violations after a reset', async () => {
     const { page } = await setUp('value="cat"');
     await reset(page);
