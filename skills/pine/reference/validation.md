@@ -37,16 +37,6 @@ Pine UI, and loop until it's clean.
 - **Re-validate after every fix.** Never assume a fix is clean without a fresh
   validator run.
 
-## Deprecated tools — don't call them
-
-The MCP still lists these for older clients, but they'll be removed:
-
-- `review_generated_layout` → use `validate_pine_layout`.
-- `fix_layout_issues` → use `validate_pine_layout`. It only diagnoses a
-  described problem and doesn't rewrite code.
-- `should_engage_pine_workflow` → call `get_pine_context_for_generation` before
-  writing and `validate_ui_generation` after.
-
 ## Why a gate and not a guideline
 
 Instruction hopes the model complies; a gate checks. Resolving values through
