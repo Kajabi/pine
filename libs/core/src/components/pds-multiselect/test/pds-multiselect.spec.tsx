@@ -3633,7 +3633,7 @@ describe('pds-multiselect form reset', () => {
       expect(component.internalOptions.map(option => option.id)).toContain('3');
     });
 
-    it('still selects the created option when nothing cleared the field meanwhile', async () => {
+    it('still selects the created option, emitting create and then change, when nothing cleared the field meanwhile', async () => {
       let respond = () => {};
       global.fetch = jest.fn(
         () =>
