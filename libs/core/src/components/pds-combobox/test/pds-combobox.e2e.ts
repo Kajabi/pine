@@ -4003,11 +4003,15 @@ describe('pds-combobox Tab out of the open list', () => {
   };
 
   const isListOpen = (page: E2EPage) =>
-    page.evaluate(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('[role="listbox"]'));
+    page.evaluate(
+      () => !!(document.querySelector('.pds-combobox-dropdown-portal') ?? document.querySelector('pds-combobox'))?.shadowRoot?.querySelector('[role="listbox"]'),
+    );
 
   // A short pause once the options show, before the next key.
   const waitForList = async (page: E2EPage) => {
-    await page.waitForFunction(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('[role="option"]'));
+    await page.waitForFunction(
+      () => !!(document.querySelector('.pds-combobox-dropdown-portal') ?? document.querySelector('pds-combobox'))?.shadowRoot?.querySelector('[role="option"]'),
+    );
     await settle(100);
   };
 
@@ -4093,6 +4097,14 @@ describe('pds-combobox Tab out of the open list', () => {
         }),
       ).toBe(true);
       expect(await axeViolations(page)).toBe('');
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('moves on to the next control from a list mounted on the body', async () => {
+      const page = await setUp('dropdown-mount="body" max-height="160px"', 40);
+      await openWithArrowDown(page);
 
       expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
       expect(await isListOpen(page)).toBe(false);
@@ -4256,9 +4268,10 @@ describe('pds-combobox Tab out of the open list', () => {
       await waitForList(page);
     };
 
-    it('moves on from the focused option when the keyboard opened the list', async () => {
+    it('moves on from the focused option when the keyboard opened the list, which has no axe violations', async () => {
       const page = await setUp('trigger="button"');
       await openFromKeyboard(page);
+      expect(await axeViolations(page)).toBe('');
 
       expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
       expect(await isListOpen(page)).toBe(false);
