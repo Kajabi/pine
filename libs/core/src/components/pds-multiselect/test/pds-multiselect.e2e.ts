@@ -1780,14 +1780,12 @@ describe('pds-multiselect inside another shadow root', () => {
     return page;
   };
 
-  const isOpen = (page: Page) =>
-    page.evaluate(
-      () =>
-        !!document
-          .querySelector('multiselect-shadow-host')!
-          .shadowRoot!.querySelector('pds-multiselect')!
-          .shadowRoot!.querySelector('.pds-multiselect__panel'),
-    );
+  const find = (page: Page, selector: string) => page.find(`multiselect-shadow-host >>> ${selector}`);
+
+  const isOpen = async (page: Page) => !!(await find(page, '.pds-multiselect__panel'));
+
+  const trigger = async (page: Page) =>
+    (await find(page, '[slot="trigger"]')) ?? (await find(page, '.pds-multiselect__trigger'));
 
   const focused = (page: Page) =>
     page.evaluate(() => {
@@ -1799,28 +1797,18 @@ describe('pds-multiselect inside another shadow root', () => {
       return inner.localName;
     });
 
-  const focusInside = async (page: Page, target: 'checkbox' | 'trigger' | 'search') => {
-    await page.evaluate(target => {
-      const multiselect = document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!;
-      const root = multiselect.shadowRoot!;
-      const elements = {
-        checkbox: () => root.querySelector('.pds-multiselect__option pds-checkbox')!.shadowRoot!.querySelector('input'),
-        trigger: () => multiselect.querySelector('[slot="trigger"]') ?? root.querySelector('.pds-multiselect__trigger'),
-        search: () => root.querySelector('.pds-multiselect__search-input'),
-      };
-      (elements[target]() as HTMLElement).focus();
-    }, target);
-    await page.waitForChanges();
+  const focusInside = async (page: Page, target: 'pds-checkbox' | 'trigger' | 'search') => {
+    const selectors = { 'pds-checkbox': '.pds-multiselect__option pds-checkbox >>> input', search: '.pds-multiselect__search-input' };
+    await (target === 'trigger' ? await trigger(page) : await find(page, selectors[target]))!.focus();
     await settle();
   };
 
-  const press = async (page: Page, keys: string[]) => {
+  const press = async (page: Page, keys: ('Tab' | 'Shift+Tab')[]) => {
     const visited: string[] = [];
     for (const key of keys) {
-      const [modifier, main] = key.includes('+') ? key.split('+') : [null, key];
-      if (modifier) await page.keyboard.down(modifier as 'Shift');
-      await page.keyboard.press(main as 'Tab');
-      if (modifier) await page.keyboard.up(modifier as 'Shift');
+      if (key === 'Shift+Tab') await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      if (key === 'Shift+Tab') await page.keyboard.up('Shift');
       await page.waitForChanges();
       await settle();
       visited.push(await focused(page));
@@ -1829,11 +1817,7 @@ describe('pds-multiselect inside another shadow root', () => {
   };
 
   const open = async (page: Page) => {
-    const trigger = await page.evaluateHandle(() => {
-      const multiselect = document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!;
-      return multiselect.querySelector('[slot="trigger"]') ?? multiselect.shadowRoot!.querySelector('.pds-multiselect__trigger');
-    });
-    await trigger.asElement()!.click();
+    await (await trigger(page))!.click();
     await page.waitForFunction(() => {
       const active = document.querySelector('multiselect-shadow-host')!.shadowRoot!.activeElement;
       return active?.shadowRoot?.activeElement?.classList.contains('pds-multiselect__search-input');
@@ -1853,9 +1837,9 @@ describe('pds-multiselect inside another shadow root', () => {
     expect(await press(page, ['Tab', 'Shift+Tab'])).toEqual(['footer-link', 'search']);
     expect(await isOpen(page)).toBe(true);
 
-    for (const [target, name] of [['checkbox', 'pds-checkbox'], ['trigger', 'trigger'], ['search', 'search']] as const) {
+    for (const target of ['pds-checkbox', 'trigger', 'search'] as const) {
       await focusInside(page, target);
-      expect(await focused(page)).toBe(name);
+      expect(await focused(page)).toBe(target);
       expect(await isOpen(page)).toBe(true);
     }
   });
@@ -1872,7 +1856,7 @@ describe('pds-multiselect inside another shadow root', () => {
     const page = await setUp();
     await open(page);
 
-    await (await page.find('multiselect-shadow-host >>> #after')).click();
+    await (await find(page, '#after'))!.click();
     await page.waitForChanges();
     await settle();
     expect(await isOpen(page)).toBe(false);
@@ -1898,7 +1882,7 @@ describe('pds-multiselect after a move', () => {
   const setUp = async () => {
     const page = await newE2EPage();
     await page.setContent(`
-      <div id="first">
+      <div>
         <pds-multiselect component-id="tags" label="Tags" hide-label>
           <optgroup label="Topics">
             <option value="1">Bestsellers</option>
@@ -1914,11 +1898,11 @@ describe('pds-multiselect after a move', () => {
   };
 
   // None of these change what the default slot holds, so only the observer can see them.
-  const changeAround = (page: Page, when: string) =>
-    page.evaluate(when => {
+  const changeAround = (page: Page, moveFirst: boolean) =>
+    page.evaluate(moveFirst => {
       const host = document.querySelector('pds-multiselect')!;
       const second = document.getElementById('second')!;
-      if (when === 'after a move') second.appendChild(host);
+      if (moveFirst) second.appendChild(host);
       else host.remove();
 
       const group = host.querySelector('optgroup')!;
@@ -1932,16 +1916,19 @@ describe('pds-multiselect after a move', () => {
       trigger.textContent = 'Choose tags';
       host.querySelector('#first-trigger')!.replaceWith(trigger);
 
-      if (when !== 'after a move') second.appendChild(host);
-    }, when);
+      if (!moveFirst) second.appendChild(host);
+    }, moveFirst);
 
   const triggerState = (page: Page) =>
     page.$eval('#second-trigger', el => [el.getAttribute('aria-haspopup'), el.getAttribute('aria-expanded')]);
 
-  it.each(['after a move', 'while out of the page'])('picks up option and trigger changes made %s', async when => {
+  it.each([
+    ['after a move', true],
+    ['while out of the page', false],
+  ])('picks up option and trigger changes made %s', async (_, moveFirst) => {
     const page = await setUp();
 
-    await changeAround(page, when);
+    await changeAround(page, moveFirst);
     await page.waitForChanges();
     expect(await triggerState(page)).toEqual(['listbox', 'false']);
 

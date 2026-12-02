@@ -3681,7 +3681,7 @@ describe('pds-multiselect child observer', () => {
   it('stops observing while out of the page, and observes again with the same observer once back', async () => {
     const page = await newSpecPage({
       components: [PdsMultiselect],
-      html: `<div id="first"><pds-multiselect component-id="tags"></pds-multiselect></div><div id="second"></div>`,
+      html: `<pds-multiselect component-id="tags"></pds-multiselect>`,
     });
     const multiselect = page.body.querySelector('pds-multiselect')!;
     const calls = () => RecordingObserver.instances.map(observer => observer.calls);
@@ -3691,7 +3691,7 @@ describe('pds-multiselect child observer', () => {
     await page.waitForChanges();
     expect(calls()).toEqual([['observe', 'disconnect']]);
 
-    page.body.querySelector('#second')!.appendChild(multiselect);
+    page.body.appendChild(multiselect);
     await page.waitForChanges();
     expect(calls()).toEqual([['observe', 'disconnect', 'observe']]);
   });
@@ -3699,10 +3699,9 @@ describe('pds-multiselect child observer', () => {
   it('catches up on the slotted trigger and options once back in the page', async () => {
     const page = await newSpecPage({
       components: [PdsMultiselect],
-      html: `<div id="first"><pds-multiselect component-id="tags"><option value="1">Bestsellers</option></pds-multiselect></div>`,
+      html: `<pds-multiselect component-id="tags"><option value="1">Bestsellers</option></pds-multiselect>`,
     });
     const multiselect = page.body.querySelector('pds-multiselect')!;
-    const component = page.rootInstance;
     await page.waitForChanges();
 
     multiselect.remove();
@@ -3717,6 +3716,6 @@ describe('pds-multiselect child observer', () => {
     await page.waitForChanges();
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
-    expect(component.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
+    expect(page.rootInstance.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
   });
 });
