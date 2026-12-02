@@ -1963,3 +1963,188 @@ describe('pds-multiselect after a move', () => {
     expect(await triggerState(page)).toEqual(['listbox', 'true']);
   });
 });
+
+describe('pds-multiselect moved while open', () => {
+  const RESPONSE_DELAY = 400;
+
+  type TestWindow = Window & {
+    multiselect: HTMLPdsMultiselectElement;
+    searches: string[];
+    fetches: { search: string | null; result: string }[];
+  };
+
+  const setUp = async (attributes = '', content = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="first" style="width: 320px">
+        <pds-multiselect component-id="tags" label="Tags" ${attributes}>${content}</pds-multiselect>
+      </div>
+      <div id="scroller" style="height: 240px; margin-top: 40px; overflow: auto">
+        <div id="second" style="width: 320px; margin-top: 40px"></div>
+        <div style="height: 1000px"></div>
+      </div>
+      <div style="height: 2000px"></div>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+    await page.evaluate(() => {
+      const win = window as unknown as TestWindow;
+      win.multiselect = document.querySelector('pds-multiselect')!;
+      win.searches = [];
+      win.multiselect.addEventListener('pdsMultiselectSearch', event => win.searches.push(event.detail.query));
+    });
+    return page;
+  };
+
+  // Stencil's setContent handler continues every other request, which would leave none for this one to answer.
+  const serveTagsSlowly = async (page: Page) => {
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/tags') {
+        request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const results = tagOptions.filter(option => option.text.toLowerCase().includes(search));
+      setTimeout(() => {
+        request
+          .respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) })
+          .catch(() => undefined);
+      }, RESPONSE_DELAY);
+    });
+    await page.evaluate(() => {
+      const win = window as unknown as TestWindow;
+      const realFetch = window.fetch.bind(window);
+      win.fetches = [];
+      window.fetch = (input, init) => {
+        const url = new URL(String(input), location.href);
+        if (url.pathname !== '/api/tags') return realFetch(input, init);
+        const entry = { search: url.searchParams.get('search'), result: 'loading' };
+        win.fetches.push(entry);
+        return realFetch(input, init).then(
+          response => {
+            entry.result = 'answered';
+            return response;
+          },
+          error => {
+            entry.result = error.name;
+            throw error;
+          },
+        );
+      };
+    });
+  };
+
+  const fetches = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).fetches);
+  const searches = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).searches);
+
+  const optionLabels = (page: Page) =>
+    page.evaluate(() =>
+      Array.from(
+        (window as unknown as TestWindow).multiselect.shadowRoot!.querySelectorAll<HTMLPdsCheckboxElement>(
+          '.pds-multiselect__option pds-checkbox',
+        ),
+      ).map(checkbox => checkbox.label),
+    );
+
+  // moveBefore keeps focus in the search field, as a DOM morph does. appendChild would blur it, which closes the panel.
+  const moveOrRemove = (page: Page, action: 'move' | 'remove', { typeFirst = false } = {}) =>
+    page.evaluate(
+      (action, typeFirst) => {
+        const { multiselect } = window as unknown as TestWindow;
+        if (typeFirst) {
+          const input = multiselect.shadowRoot!.querySelector<HTMLInputElement>('.pds-multiselect__search-input')!;
+          input.value = 'web';
+          input.dispatchEvent(new Event('input'));
+        }
+        const second = document.getElementById('second') as HTMLElement & {
+          moveBefore(node: Node, child: Node | null): void;
+        };
+        if (action === 'move') second.moveBefore(multiselect, null);
+        else multiselect.remove();
+      },
+      action,
+      typeFirst,
+    );
+
+  // Read in the frame after a scroll, so a panel that catches up a frame late fails.
+  const panelPlacement = (page: Page, scroll?: 'container' | 'page') =>
+    page.evaluate(async scroll => {
+      if (scroll === 'container') document.getElementById('scroller')!.scrollTop += 30;
+      if (scroll === 'page') window.scrollBy(0, 20);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const root = (window as unknown as TestWindow).multiselect.shadowRoot!;
+      const panel = root.querySelector('[part~="panel"]')?.getBoundingClientRect();
+      const trigger = root.querySelector('.pds-multiselect__trigger')!.getBoundingClientRect();
+      return panel && {
+        left: Math.round(panel.left - trigger.left),
+        top: Math.round(panel.top - trigger.bottom),
+        width: Math.round(panel.width - trigger.width),
+      };
+    }, scroll);
+
+  it('keeps its panel under the trigger as a new scroll container, the page and the trigger change', async () => {
+    const page = await setUp('', '<option value="1">Bestsellers</option><option value="2">Webinar</option>');
+    await openBuiltInTrigger(page);
+    await settle(100);
+    const before = await panelPlacement(page);
+    expect(before).toEqual({ left: 0, top: 12, width: 0 });
+
+    await moveOrRemove(page, 'move');
+    await settle(100);
+    expect(await panelPlacement(page)).toEqual(before);
+    expect(await panelPlacement(page, 'container')).toEqual(before);
+    expect(await panelPlacement(page, 'page')).toEqual(before);
+
+    await page.evaluate(() => {
+      document.getElementById('second')!.style.width = '400px';
+    });
+    await settle(100);
+    expect(await panelPlacement(page)).toEqual(before);
+  });
+
+  it('shows the results of an async search that was still loading', async () => {
+    const page = await setUp('async-url="/api/tags" debounce="0"');
+    await serveTagsSlowly(page);
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(() => (window as unknown as TestWindow).fetches.length === 1);
+
+    await moveOrRemove(page, 'move');
+    await settle(RESPONSE_DELAY + 300);
+    await page.waitForChanges();
+
+    expect(await fetches(page)).toEqual([{ search: '', result: 'answered' }]);
+    expect(await optionLabels(page)).toEqual(['Bestsellers', 'Webinar']);
+  });
+
+  it('sends a pending pdsMultiselectSearch once and runs its async search', async () => {
+    const page = await setUp('async-url="/api/tags"');
+    await serveTagsSlowly(page);
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(() => (window as unknown as TestWindow).fetches[0]?.result === 'answered');
+
+    await moveOrRemove(page, 'move', { typeFirst: true });
+    await settle(300 + RESPONSE_DELAY + 300);
+    await page.waitForChanges();
+
+    expect(await searches(page)).toEqual(['web']);
+    expect(await fetches(page)).toEqual([
+      { search: '', result: 'answered' },
+      { search: 'web', result: 'answered' },
+    ]);
+    expect(await optionLabels(page)).toEqual(['Webinar']);
+  });
+
+  it('drops a pending pdsMultiselectSearch and aborts its async search when removed instead', async () => {
+    const page = await setUp('async-url="/api/tags"');
+    await serveTagsSlowly(page);
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(() => (window as unknown as TestWindow).fetches.length === 1);
+
+    await moveOrRemove(page, 'remove', { typeFirst: true });
+    await settle(300 + RESPONSE_DELAY + 300);
+
+    expect(await searches(page)).toEqual([]);
+    expect(await fetches(page)).toEqual([{ search: '', result: 'AbortError' }]);
+  });
+});

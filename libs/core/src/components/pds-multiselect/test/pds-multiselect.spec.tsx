@@ -3740,3 +3740,58 @@ describe('pds-multiselect child observer', () => {
     expect(page.rootInstance.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
   });
 });
+
+describe('pds-multiselect moved or removed while open', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const openAndPosition = async () => {
+    jest.spyOn(floatingUI, 'computePosition').mockResolvedValue({ x: 0, y: 0, placement: 'bottom-start' });
+    const stops: jest.Mock[] = [];
+    jest.spyOn(floatingUI, 'autoUpdate').mockImplementation(() => {
+      const stop = jest.fn();
+      stops.push(stop);
+      return stop;
+    });
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="tags"><option value="1">Bestsellers</option></pds-multiselect>`,
+    });
+    page.rootInstance.handleTriggerClick();
+    await page.waitForChanges();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(stops).toHaveLength(1);
+    return { page, stops };
+  };
+
+  // A browser moving an element in one operation runs both callbacks with the element already in its
+  // new place. Mock-doc removes it first, so this calls them directly.
+  it('starts following scroll and resize again after a move, and stops each run once', async () => {
+    const { page, stops } = await openAndPosition();
+
+    page.rootInstance.disconnectedCallback();
+    page.rootInstance.connectedCallback();
+    expect(page.rootInstance.isOpen).toBe(true);
+    expect(stops).toHaveLength(2);
+    expect(stops[0]).toHaveBeenCalledTimes(1);
+    expect(stops[1]).not.toHaveBeenCalled();
+
+    page.rootInstance.closeDropdown();
+    expect(stops[0]).toHaveBeenCalledTimes(1);
+    expect(stops[1]).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops following scroll and resize once when removed', async () => {
+    const { page, stops } = await openAndPosition();
+    const multiselect = page.root!;
+
+    multiselect.remove();
+    page.body.appendChild(multiselect);
+    await page.waitForChanges();
+    multiselect.remove();
+
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toHaveBeenCalledTimes(1);
+  });
+});
