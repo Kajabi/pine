@@ -521,7 +521,12 @@ export class PdsCombobox implements BasePdsProps {
     }
     this.closeKeepingFocus();
     this.clearSelection();
-    if (fetchesOptions && this.lastFetchedQuery !== '') this.debouncedFetchAsyncOptions('', 1);
+    if (fetchesOptions && this.lastFetchedQuery !== '') {
+      // Dropped rather than kept until the reload lands, so if it fails the next open fetches again.
+      this.internalOptions = [];
+      this.updateOptionsFromAsync();
+      this.debouncedFetchAsyncOptions('', 1);
+    }
   }
 
   componentWillLoad() {
