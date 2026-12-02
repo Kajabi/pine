@@ -3843,6 +3843,7 @@ describe('pds-combobox form reset', () => {
     await page.waitForChanges();
 
     const searches: string[] = [];
+    let failures = 0;
     page.removeAllListeners('request');
     page.on('request', request => {
       const url = new URL(request.url());
@@ -3852,10 +3853,18 @@ describe('pds-combobox form reset', () => {
       }
       const search = url.searchParams.get('search') ?? '';
       searches.push(search);
+      if (failures > 0) {
+        failures--;
+        void request.respond({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
       const results = people.filter(person => person.text.toLowerCase().includes(search.toLowerCase()));
       void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: results.length }) });
     });
-    return { page, searches };
+    const failNextSearch = () => {
+      failures++;
+    };
+    return { page, searches, failNextSearch };
   };
 
   const optionCount = (page: E2EPage, count: number) =>
@@ -3881,6 +3890,28 @@ describe('pds-combobox form reset', () => {
 
     expect(searches[searches.length - 1]).toBe('');
     expect((await state(page)).value).toBe('');
+  });
+
+  it('loads the unsearched list on the next open when the reload after a reset fails', async () => {
+    const { page, searches, failNextSearch } = await withPeople('debounce="0"');
+    const input = await page.find('pds-combobox >>> input');
+    await input.click();
+    await optionCount(page, 3);
+    await input.type('gr');
+    await optionCount(page, 1);
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    const before = searches.length;
+    failNextSearch();
+    await reset(page);
+    await page.waitForFunction(() => !document.querySelector('pds-combobox')!.loading);
+    await page.waitForChanges();
+    expect(searches.slice(before)).toEqual(['']);
+
+    await input.click();
+    await optionCount(page, 3);
+    expect(searches.slice(before)).toEqual(['', '']);
   });
 
   it('tells search listeners the panel search is empty again after a reset', async () => {
