@@ -3782,6 +3782,16 @@ describe('pds-multiselect moved or removed while open', () => {
     expect(stops[1]).toHaveBeenCalledTimes(1);
   });
 
+  it('stops the running autoUpdate when positioning starts again', async () => {
+    const { page, stops } = await openAndPosition();
+
+    page.rootInstance.positionDropdown();
+
+    expect(stops).toHaveLength(2);
+    expect(stops[0]).toHaveBeenCalledTimes(1);
+    expect(stops[1]).not.toHaveBeenCalled();
+  });
+
   it('stops following scroll and resize once when removed', async () => {
     const { page, stops } = await openAndPosition();
     const multiselect = page.root!;

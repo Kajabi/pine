@@ -2100,6 +2100,7 @@ describe('pds-multiselect moved while open', () => {
 
     await move(page);
     expect(await panelPlacement(page)).toEqual(before);
+    expect(await axeViolations(page)).toBe('');
     expect(await panelPlacement(page, 'container')).toEqual(before);
     expect(await panelPlacement(page, 'page')).toEqual(before);
 
@@ -2134,7 +2135,9 @@ describe('pds-multiselect moved while open', () => {
     await fetchesSettled(page);
 
     await typeSearchThen(page, 'move');
-    await settle(DEFAULT_DEBOUNCE + 100);
+    await page
+      .waitForFunction(() => (window as unknown as TestWindow).fetches.length === 2, { timeout: 2000 })
+      .catch(() => undefined);
     await fetchesSettled(page);
     await page.waitForChanges();
 
