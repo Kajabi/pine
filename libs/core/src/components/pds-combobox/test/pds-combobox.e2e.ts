@@ -3973,3 +3973,324 @@ describe('pds-combobox form reset', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-combobox Tab out of the open list', () => {
+  // The innermost id on the focus path into shadow roots; a trigger's id is its component-id.
+  const focusedId = (page: E2EPage) =>
+    page.evaluate(() => {
+      let el = document.activeElement;
+      let id = el?.id;
+      while (el?.shadowRoot?.activeElement) {
+        el = el.shadowRoot.activeElement;
+        id = el.id || id;
+      }
+      return id || el?.localName;
+    });
+
+  const settle = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Pauses between keys as a person does, so the closed list has re-rendered before the next one.
+  const pressTabs = async (page: E2EPage, keys: Array<'Tab' | 'Shift+Tab'>) => {
+    const order: string[] = [];
+    for (const key of keys) {
+      if (key === 'Shift+Tab') await page.keyboard.down('Shift');
+      await page.keyboard.press('Tab');
+      if (key === 'Shift+Tab') await page.keyboard.up('Shift');
+      await settle(300);
+      order.push(await focusedId(page));
+    }
+    return order;
+  };
+
+  const isListOpen = (page: E2EPage, componentId = 'animal') =>
+    page.evaluate(
+      id => !!document.querySelector(`pds-combobox[component-id="${id}"]`)?.shadowRoot?.querySelector('[role="listbox"]'),
+      componentId,
+    );
+
+  const waitForList = (page: E2EPage, componentId = 'animal') =>
+    page.waitForFunction(
+      id => !!document.querySelector(`pds-combobox[component-id="${id}"]`)?.shadowRoot?.querySelector('[role="option"]'),
+      {},
+      componentId,
+    );
+
+  const axeViolations = async (page: E2EPage) => formatViolations(await runAxe(page));
+
+  const combobox = (attributes = '', count = 3) => `
+    <pds-combobox component-id="animal" label="Animal" ${attributes}>
+      ${['Cat', 'Dog', 'Bird', ...Array.from({ length: Math.max(0, count - 3) }, (_, i) => `Animal ${i + 4}`)]
+        .slice(0, count)
+        .map(label => `<option value="${label.toLowerCase().replace(' ', '-')}">${label}</option>`)
+        .join('')}
+    </pds-combobox>
+  `;
+
+  const between = (field: string) => `
+    <button type="button" id="before">Before</button>
+    ${field}
+    <button type="button" id="after">After</button>
+  `;
+
+  const openings = {
+    'a click': async (page: E2EPage) => {
+      await (await page.find('pds-combobox >>> input')).click();
+    },
+    ArrowDown: async (page: E2EPage) => {
+      await page.keyboard.press('ArrowDown');
+    },
+    'typing, then ArrowDown': async (page: E2EPage) => {
+      await page.keyboard.type('d');
+      await waitForList(page);
+      await page.keyboard.press('ArrowDown');
+    },
+  };
+
+  describe('on the page', () => {
+    const setUp = async (attributes = '', count = 3) => {
+      const page = await newE2EPage();
+      await page.setContent(between(combobox(attributes, count)));
+      await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+      await page.focus('#before');
+      expect(await pressTabs(page, ['Tab'])).toEqual(['animal']);
+      return page;
+    };
+
+    for (const [opening, open] of Object.entries(openings)) {
+      describe(`with the list opened by ${opening}`, () => {
+        it('closes the list on Tab and moves on to the next control', async () => {
+          const page = await setUp();
+          await open(page);
+          await waitForList(page);
+          await settle(100);
+
+          expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+          expect(await isListOpen(page)).toBe(false);
+          expect(await axeViolations(page)).toBe('');
+        });
+
+        it('closes the list on Shift+Tab and moves back to the previous control', async () => {
+          const page = await setUp();
+          await open(page);
+          await waitForList(page);
+          await settle(100);
+
+          expect(await pressTabs(page, ['Shift+Tab'])).toEqual(['before']);
+          expect(await isListOpen(page)).toBe(false);
+        });
+      });
+    }
+
+    it('moves on to the next control from a list long enough to scroll', async () => {
+      const page = await setUp('', 40);
+      await openings.ArrowDown(page);
+      await waitForList(page);
+      await settle(100);
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('moves on from a typed search with no option highlighted', async () => {
+      const page = await setUp();
+      await page.keyboard.type('d');
+      await waitForList(page);
+      await settle(100);
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('tabs through as before while the list is closed', async () => {
+      const page = await setUp();
+
+      expect(await pressTabs(page, ['Tab', 'Shift+Tab', 'Shift+Tab'])).toEqual(['after', 'animal', 'before']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('has no axe violations with the list open from the keyboard', async () => {
+      const page = await setUp();
+      await openings.ArrowDown(page);
+      await waitForList(page);
+      await settle(100);
+
+      expect(await axeViolations(page)).toBe('');
+    });
+  });
+
+  describe('in a pds-popover', () => {
+    const popover = (last: boolean) => `
+      <pds-popover component-id="filters">
+        <button type="button" slot="trigger" id="trigger">Filters</button>
+        <div>
+          <button type="button" id="before">Before</button>
+          ${combobox()}
+          ${last ? '' : '<button type="button" id="after">After</button>'}
+        </div>
+      </pds-popover>
+      <button type="button" id="next">Next</button>
+    `;
+
+    for (const [where, inModal] of [
+      ['on the page', false],
+      ['inside a pds-modal', true],
+    ] as const) {
+      describe(where, () => {
+        const setUp = async (last = false) => {
+          const page = await newE2EPage();
+          await page.setContent(
+            inModal
+              ? `<pds-modal component-id="modal"><div slot="header">Filters</div><div>${popover(last)}</div></pds-modal>`
+              : popover(last),
+          );
+          await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+          if (inModal) {
+            await (await page.find('pds-modal')).callMethod('showModal');
+            await page.waitForChanges();
+          }
+          await page.focus('#trigger');
+          await page.keyboard.press('Enter');
+          await page.waitForFunction(() => document.getElementById('filters-portal')?.style.display === 'block');
+          expect(await pressTabs(page, ['Tab', 'Tab'])).toEqual(['before', 'animal']);
+          await openings.ArrowDown(page);
+          await waitForList(page);
+          await settle(100);
+          return page;
+        };
+
+        it('closes the list on Tab and moves on to the next control in the panel', async () => {
+          const page = await setUp();
+
+          expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+          expect(await isListOpen(page)).toBe(false);
+          expect(await axeViolations(page)).toBe('');
+        });
+
+        it('leaves the panel on Tab when the combobox is its last control', async () => {
+          const page = await setUp(true);
+
+          expect(await pressTabs(page, ['Tab'])).toEqual(['next']);
+          expect(await isListOpen(page)).toBe(false);
+        });
+
+        it('closes the list on Shift+Tab and moves back to the previous control in the panel', async () => {
+          const page = await setUp();
+
+          expect(await pressTabs(page, ['Shift+Tab'])).toEqual(['before']);
+          expect(await isListOpen(page)).toBe(false);
+        });
+      });
+    }
+  });
+
+  describe('in a pds-modal', () => {
+    const setUp = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-modal component-id="modal">
+          <div slot="header">Animals</div>
+          <div>${between(combobox())}</div>
+        </pds-modal>
+      `);
+      await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+      await (await page.find('pds-modal')).callMethod('showModal');
+      await page.waitForChanges();
+      await page.focus('#before');
+      expect(await pressTabs(page, ['Tab'])).toEqual(['animal']);
+      await openings.ArrowDown(page);
+      await waitForList(page);
+      await settle(100);
+      return page;
+    };
+
+    it('closes the list on Tab and moves on to the next control', async () => {
+      const page = await setUp();
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+      expect(await isListOpen(page)).toBe(false);
+      expect(await axeViolations(page)).toBe('');
+    });
+
+    it('closes the list on Shift+Tab and moves back to the previous control', async () => {
+      const page = await setUp();
+
+      expect(await pressTabs(page, ['Shift+Tab'])).toEqual(['before']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+  });
+
+  for (const trigger of ['button', 'chip']) {
+    describe(`with the ${trigger} trigger`, () => {
+      const setUp = async (attributes = '') => {
+        const page = await newE2EPage();
+        await page.setContent(between(combobox(`trigger="${trigger}" ${attributes}`)));
+        await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+        await page.focus('#before');
+        expect(await pressTabs(page, ['Tab'])).toEqual(['animal']);
+        return page;
+      };
+
+      const openFromKeyboard = async (page: E2EPage) => {
+        await page.keyboard.press('Enter');
+        await waitForList(page);
+        await settle(100);
+        await page.keyboard.press('ArrowDown');
+        await settle(100);
+        expect(await focusedId(page)).toBe('animal-option-1');
+      };
+
+      const openWithClick = async (page: E2EPage) => {
+        await (await page.find(`pds-combobox >>> .pds-combobox__${trigger}-trigger`)).click();
+        await waitForList(page);
+        await settle(100);
+        expect(await focusedId(page)).toBe('animal');
+      };
+
+      it('moves on from the focused option when the keyboard opened the list', async () => {
+        const page = await setUp();
+        await openFromKeyboard(page);
+
+        expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+        expect(await isListOpen(page)).toBe(false);
+      });
+
+      it('moves back to the trigger on Shift+Tab from the focused option', async () => {
+        const page = await setUp();
+        await openFromKeyboard(page);
+
+        expect(await pressTabs(page, ['Shift+Tab', 'Shift+Tab'])).toEqual(['animal', 'before']);
+        expect(await isListOpen(page)).toBe(false);
+      });
+
+      it('closes the list on Tab from the trigger when a click opened it, and moves on', async () => {
+        const page = await setUp();
+        await openWithClick(page);
+
+        expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+        expect(await isListOpen(page)).toBe(false);
+        expect(await axeViolations(page)).toBe('');
+      });
+
+      it('closes the list on Shift+Tab from the trigger when a click opened it, and moves back', async () => {
+        const page = await setUp();
+        await openWithClick(page);
+
+        expect(await pressTabs(page, ['Shift+Tab'])).toEqual(['before']);
+        expect(await isListOpen(page)).toBe(false);
+      });
+
+      it.each([
+        ['Tab', 'after'],
+        ['Shift+Tab', 'before'],
+      ] as const)('lands on the trigger on %s from panel search, then moves on to %s', async (key, next) => {
+        const page = await setUp('panel-search');
+        await page.keyboard.press('Enter');
+        await waitForList(page);
+        await settle(100);
+
+        expect(await pressTabs(page, [key, key])).toEqual(['animal', next]);
+        expect(await isListOpen(page)).toBe(false);
+      });
+    });
+  }
+});
