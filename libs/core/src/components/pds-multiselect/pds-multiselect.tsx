@@ -454,10 +454,7 @@ export class PdsMultiselect {
       this.updateOptionsFromSlot({ onlyIfChanged: true });
     }
     // autoUpdate listens to the scroll containers around where the trigger was, so it starts again.
-    if (this.cleanupAutoUpdate) {
-      this.stopAutoUpdate();
-      this.positionDropdown();
-    }
+    if (this.cleanupAutoUpdate) this.positionDropdown();
   }
 
   /**
@@ -1440,6 +1437,7 @@ export class PdsMultiselect {
   }
 
   private positionDropdown(): Promise<void> {
+    this.stopAutoUpdate();
     if (!this.containerEl || !this.panelEl) return Promise.resolve();
     // In inline pill mode, triggerEl is the small chevron button — use the full-width
     // wrapper div as the Floating UI reference so the panel aligns with the whole trigger.
