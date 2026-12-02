@@ -272,10 +272,7 @@ export class PdsTable {
       void cell.rebindScrollListener();
     });
 
-    this.el.querySelectorAll('pds-table-row').forEach((row) => forceUpdate(row));
-
-    const head = this.el.querySelector('pds-table-head') as HTMLElement | null;
-    if (head) forceUpdate(head);
+    this.el.querySelectorAll('pds-table-head, pds-table-row').forEach(forceUpdate);
 
     // The select-all cell's `width` is applied by that `forceUpdate`, which hasn't flushed yet --
     // the floor's own recalc above just ran against its previous (or absent) width. That cell

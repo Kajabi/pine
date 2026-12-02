@@ -101,7 +101,7 @@ export class PdsTableRow {
     // This ensures we pick up changes to parent table props
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
-    this.hostElement.querySelector('pds-table-cell')?.classList.toggle('is-fixed', Boolean(this.tableRef?.fixedColumn));
+    this.hostElement.querySelector('pds-table-cell')?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
   }
 
   componentWillLoad() {
