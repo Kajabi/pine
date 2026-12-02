@@ -17,6 +17,7 @@ export class PdsTableHead {
   @Element() hostElement: HTMLPdsTableHeadElement;
   private tableRef: HTMLPdsTableElement
   private checkboxId: string;
+  private selectAllCheckbox: HTMLPdsCheckboxElement | null = null;
 
    /**
     * Determines if the select all checkbox is in an indeterminate state.
@@ -94,6 +95,27 @@ export class PdsTableHead {
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
     this.hostElement.querySelector('pds-table-head-cell:first-child')?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+  }
+
+  componentDidLoad() {
+    this.selectAllCheckbox = this.findSelectAllCheckbox();
+  }
+
+  // The table writes the select-all state onto the checkbox element itself, so a checkbox this
+  // re-render created (selectable back on, or disableSelectAll back off, at runtime) starts blank.
+  componentDidUpdate() {
+    const checkbox = this.findSelectAllCheckbox();
+    if (checkbox && checkbox !== this.selectAllCheckbox) {
+      const rows = Array.from(this.tableRef.querySelectorAll<HTMLPdsTableRowElement>('pds-table-body pds-table-row'));
+      const selected = rows.filter((row) => row.isSelected).length;
+      checkbox.checked = rows.length > 0 && selected === rows.length;
+      checkbox.indeterminate = selected > 0 && selected < rows.length;
+    }
+    this.selectAllCheckbox = checkbox;
+  }
+
+  private findSelectAllCheckbox(): HTMLPdsCheckboxElement | null {
+    return this.hostElement.shadowRoot?.querySelector('pds-checkbox') ?? null;
   }
 
   render() {
