@@ -2223,10 +2223,6 @@ export class PdsCombobox implements BasePdsProps {
         (hasOptionFocus || this.isArrowKeyNavigationMode);
 
       if (shouldFocusOption) {
-        optionElements.forEach(option => {
-          (option as HTMLElement).setAttribute('tabindex', '-1');
-        });
-        currentOption.setAttribute('tabindex', '0');
         currentOption.focus();
       }
 
@@ -2410,6 +2406,12 @@ export class PdsCombobox implements BasePdsProps {
 
   // Event handler for option keyboard events
   private onOptionKeyDown = (event: KeyboardEvent) => {
+    // The option goes when Tab closes the list, so Tab leaves from the trigger: Shift+Tab stops
+    // there, and Tab carries on past it.
+    if (event.key === 'Tab') {
+      this.triggerEl?.focus();
+      if (event.shiftKey) event.preventDefault();
+    }
     // Delegate to main keyboard handler
     this.handleKeyDown(event);
   };
@@ -3058,8 +3060,7 @@ export class PdsCombobox implements BasePdsProps {
             ? option.getAttribute('aria-label') || this.getOptionLabel(option)
             : badge && `${this.getOptionLabel(option)}, ${badge.label}`
         }
-        // Not a Tab stop while focus is on the trigger, or Tab would land on an option the close
-        // removes. updateOptionFocus makes the option it focuses one, so Tab moves on from there.
+        // Never a Tab stop: Tab from the trigger would land on an option the close removes.
         tabindex="-1"
         class={{
           'pds-combobox__option': true,
