@@ -1418,9 +1418,80 @@ describe('pds-combobox', () => {
     expect(secondOption?.getAttribute('aria-setsize')).toBe('2');
     expect(secondOption?.getAttribute('aria-posinset')).toBe('2');
 
-    // Test tabindex for highlighted vs non-highlighted options
-    expect(firstOption?.getAttribute('tabindex')).toBe('0');
+    expect(firstOption?.getAttribute('tabindex')).toBe('-1');
     expect(secondOption?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it.each(['input', 'button', 'chip'])('keeps the highlighted option out of the tab order with the %s trigger', async trigger => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox" trigger="${trigger}"></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    component.filteredItems = [createMockOption('cat', 'Cat'), createMockOption('dog', 'Dog')];
+    component.isOpen = true;
+    component.highlightedIndex = 1;
+    await page.waitForChanges();
+
+    const options = Array.from(page.root!.shadowRoot!.querySelectorAll('[role="option"]'));
+    expect(options.map(option => option.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+  });
+
+  it.each([
+    ['Tab', false, false],
+    ['Shift+Tab', true, true],
+  ])('focuses the trigger on %s from an option and closes the list', async (_key, shiftKey, prevented) => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox" trigger="button"></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    component.filteredItems = [createMockOption('cat', 'Cat')];
+    component.isOpen = true;
+    component.highlightedIndex = 0;
+    await page.waitForChanges();
+
+    const root = page.root!.shadowRoot!;
+    const list = root.querySelector('[role="listbox"]') as HTMLElement;
+    let inertOnFocus: boolean | undefined;
+    const focus = jest
+      .spyOn(root.querySelector('.pds-combobox__button-trigger') as HTMLElement, 'focus')
+      .mockImplementation(() => (inertOnFocus = list.inert));
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
+    root.querySelector('[role="option"]')!.dispatchEvent(event);
+
+    expect(focus).toHaveBeenCalled();
+    expect(inertOnFocus).toBeFalsy();
+    expect(!!list.inert).toBe(!prevented);
+    expect(event.defaultPrevented).toBe(prevented);
+    await page.waitForChanges();
+    expect(component.isOpen).toBe(false);
+  });
+
+  it('leaves a list that reopens in the same frame as a Tab out of it able to take focus', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    component.filteredItems = [createMockOption('cat', 'Cat')];
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    const root = page.root!.shadowRoot!;
+    const list = root.querySelector('[role="listbox"]') as HTMLElement;
+    root.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
+    expect(list.inert).toBe(true);
+
+    component.isOpen = true;
+    await page.waitForChanges();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(root.querySelector('[role="listbox"]')).toBe(list);
+    expect(list.inert).toBe(false);
   });
 
   it('renders listbox with proper ARIA attributes', async () => {

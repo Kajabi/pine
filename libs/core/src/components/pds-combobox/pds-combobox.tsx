@@ -1908,6 +1908,13 @@ export class PdsCombobox implements BasePdsProps {
         break;
       case 'Tab':
         // Allow normal tab behavior to close dropdown and move focus
+        // Inert for this key press so Tab skips the list (a scrolling list is a Tab stop in Chrome; a layout
+        // option can hold a link). A prevented Tab (panel search, Shift+Tab from an option) leaves focus put.
+        if (!e.defaultPrevented && this.listboxEl) {
+          const list = this.listboxEl;
+          list.inert = true;
+          setTimeout(() => (list.inert = false));
+        }
         this.isOpen = false;
         this.highlightedIndex = -1;
         this.clearExpandFilterList();
@@ -2223,10 +2230,6 @@ export class PdsCombobox implements BasePdsProps {
         (hasOptionFocus || this.isArrowKeyNavigationMode);
 
       if (shouldFocusOption) {
-        optionElements.forEach(option => {
-          (option as HTMLElement).setAttribute('tabindex', '-1');
-        });
-        currentOption.setAttribute('tabindex', '0');
         currentOption.focus();
       }
 
@@ -2410,6 +2413,12 @@ export class PdsCombobox implements BasePdsProps {
 
   // Event handler for option keyboard events
   private onOptionKeyDown = (event: KeyboardEvent) => {
+    // The option goes when Tab closes the list, so Tab leaves from the trigger: Shift+Tab stops
+    // there, and Tab carries on past it.
+    if (event.key === 'Tab') {
+      this.triggerEl?.focus();
+      if (event.shiftKey) event.preventDefault();
+    }
     // Delegate to main keyboard handler
     this.handleKeyDown(event);
   };
@@ -3058,7 +3067,8 @@ export class PdsCombobox implements BasePdsProps {
             ? option.getAttribute('aria-label') || this.getOptionLabel(option)
             : badge && `${this.getOptionLabel(option)}, ${badge.label}`
         }
-        tabindex={this.usesBodyPortal || this.usesPanelSearch || tree ? '-1' : isHighlighted ? '0' : '-1'}
+        // Never a Tab stop: Tab from the trigger would land on an option the close removes.
+        tabindex="-1"
         class={{
           'pds-combobox__option': true,
           'pds-combobox__option--highlighted': isHighlighted,
