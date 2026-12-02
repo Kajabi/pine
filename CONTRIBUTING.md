@@ -126,7 +126,7 @@ npm run test.docs-content --workspace @pine-ds/core
 
 ### Docs check
 
-PR CI's `docs-check` job checks the examples, each component's JSDoc, the links and section sizes of every docs page, and the headings of component pages. Data comes from `dist/docs.json` and the installed `@pine-ds/icons`.
+PR CI's `docs-check` job checks the examples, each component's JSDoc, the links, event handlers and section sizes of every docs page, and the headings of component pages. Data comes from `dist/docs.json` and the installed `@pine-ds/icons`.
 
 The code in every `DocCanvas` (`react` and `webComponent`) on component pages and guides:
 
@@ -151,6 +151,7 @@ Each docs page, through the docs-content extractor:
 - **broken-anchor**: a link to `#slug`, on the same page or another MDX page, that matches no heading. Anchors come from the slugger Storybook uses, so the second "Border" heading is `#border-1`. The docs content follows in-page links only to headings, so a link to another element's `id` fails too: link to the heading above it.
 - **broken-docs-link**: a `?path=/docs/<id>--docs` link whose id is neither an MDX page nor the docs page of a stories file. Links to a single story need Storybook's own index, so they aren't checked.
 - **prose-link**: an `<a>`, `<pds-link>` or `<PdsLink>` with an `href`, written as JSX in prose on any docs page. Prose is everything outside a `DocCanvas`, `Canvas`, `Story`, and fenced or inline code, so a link inside JSX such as `pds-table-cell` counts. Write it as markdown instead: `[text](#heading)` for a heading on the same page, `[text](/docs/<id>)` for another Storybook page and `[text](https://…)` for another site.
+- **string-event-handler**: an `on*` attribute with a string value, such as `onclick="…"`, `onClick={'…'}` or a template literal, on JSX any docs page renders, `DocCanvas` previews included. Storybook renders that JSX with React, which never runs a string handler, so the live example does nothing: pass a function such as `onClick={() => …}`. The rule skips `mdxSource`, whose web component code is HTML where a string handler works, and JSX inside a `{…}` expression or an `export`.
 - **oversize-section**: a section over 8,000 characters, counting its heading and text in `docs-content.json` but not its subsections or example code. Agents read docs one section at a time, and the Pine MCP caps a response at 15,000 characters.
 - **heading-contract** (component pages only): a page that breaks [Writing component docs](#writing-component-docs). It needs one `#` title, as the first heading, with a summary paragraph under it; a status from a `<StatusBadge>` whose component is in `component-status.json`; `## Guidelines` with exactly `### When to use`, `### When not to use` and `### Accessibility`, in that order and letter case, no other heading at any depth, and a blank line after `### Accessibility`; `## Properties` after Guidelines; and `## Playground` as the last `##` section. A heading inside JSX, a list or a quote isn't a section in `docs-content.json`, so it's listed as not checked.
 

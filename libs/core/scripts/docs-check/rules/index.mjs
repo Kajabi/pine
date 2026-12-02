@@ -5,6 +5,7 @@ import invalidValue from './invalid-value.mjs';
 import missingDescription from './missing-description.mjs';
 import oversizeSection from './oversize-section.mjs';
 import proseLink from './prose-link.mjs';
+import stringEventHandler from './string-event-handler.mjs';
 import undocumentedPart from './undocumented-part.mjs';
 import undocumentedSlot from './undocumented-slot.mjs';
 import unknownAttribute from './unknown-attribute.mjs';
@@ -31,6 +32,7 @@ export const RULES = [
   brokenAnchor,
   brokenDocsLink,
   proseLink,
+  stringEventHandler,
   oversizeSection,
   headingContract,
 ];

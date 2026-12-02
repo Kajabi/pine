@@ -17,6 +17,7 @@ const require = createRequire(import.meta.url);
 const STORIES_FILE = /\.stories\.(js|jsx|ts|tsx)$/;
 const UNTITLED = '\u0000untitled';
 const LINK_ELEMENTS = new Set(['a', 'pds-link', 'PdsLink']);
+const EVENT_HANDLER = /^on[A-Za-z]/;
 
 const isInside = (dir, target) => {
   const relative = path.relative(dir, target);
@@ -129,6 +130,32 @@ function jsxLinks(tree) {
   return links;
 }
 
+const isStringValue = (value) => {
+  if (typeof value === 'string') return true;
+  const expression = value?.data?.estree?.body?.[0]?.expression;
+  return (expression?.type === 'Literal' && typeof expression.value === 'string') || expression?.type === 'TemplateLiteral';
+};
+
+/**
+ * Each `on*` attribute whose value is a string, on any JSX element the page renders, DocCanvas previews included.
+ * An example's `mdxSource` code is a template string rather than JSX, so its handlers never appear here.
+ */
+function stringHandlers(tree) {
+  const handlers = [];
+  const visit = (node) => {
+    if (isJsx(node)) {
+      for (const attribute of node.attributes) {
+        if (attribute.type === 'mdxJsxAttribute' && EVENT_HANDLER.test(attribute.name) && isStringValue(attribute.value)) {
+          handlers.push({ tag: node.name, name: attribute.name, line: attribute.position?.start.line ?? null });
+        }
+      }
+    }
+    node.children?.forEach(visit);
+  };
+  visit(tree);
+  return handlers;
+}
+
 /**
  * Each docs page with its links, its headings in page order with their lines and depths, and its sections in page
  * order, from the docs-content extractor, and the lines of its MDX source and the links it writes as JSX in prose.
@@ -153,6 +180,7 @@ export function pageTargets(content, pageLinks, readPage = readDocPage) {
       headingLines: new Map(headings.map((h) => [h.slug, h.line])),
       links,
       jsxLinks: jsxLinks(tree),
+      stringHandlers: stringHandlers(tree),
       sections,
       lines: source.split('\n'),
     };
