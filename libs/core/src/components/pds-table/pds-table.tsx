@@ -198,38 +198,42 @@ export class PdsTable {
 
     this.teardownFixedLayoutWidths();
 
-    // A disconnect in the same turn as a pending tableLayout/responsive change could be the
+    // A disconnect in the same turn as a pending prop change could be the
     // table being moved rather than removed for good -- there's no way to tell them apart yet
     // here, and dropping the pending sync unconditionally would lose a change that's still
     // coming once a same-turn reconnect's own render flushes. Checked on a microtask instead, by
     // which point a same-turn reconnect has already happened; a disconnect that sticks still
     // won't leave anything queued to leak a listener later.
-    if (this._pendingFixedLayoutInputsSync) {
+    if (this._pendingChildInputsSync) {
       queueMicrotask(() => {
-        if (!this.el.isConnected) this._pendingFixedLayoutInputsSync = false;
+        if (!this.el.isConnected) this._pendingChildInputsSync = false;
       });
     }
   }
 
   /**
-   * `tableLayout` or `responsive` changing at runtime is handled here, deferred to
+   * A runtime change to a prop the head, rows or cells read in their own render is handled here, deferred to
    * `componentDidRender` rather than done directly -- a `@Watch` runs before this component's
    * own re-render, and both the floor's measurement and the responsive scroll setup query
    * `.pds-table-responsive-container`, which that re-render is what creates or removes. Reading
    * it any earlier would still see the old tree.
    */
-  private _pendingFixedLayoutInputsSync = false;
+  private _pendingChildInputsSync = false;
 
   @Watch('tableLayout')
   @Watch('responsive')
-  handleFixedLayoutInputsChange() {
-    this._pendingFixedLayoutInputsSync = true;
+  @Watch('compact')
+  @Watch('fixedColumn')
+  @Watch('selectable')
+  @Watch('disableSelectAll')
+  handleChildInputsChange() {
+    this._pendingChildInputsSync = true;
   }
 
   componentDidRender() {
-    if (!this._pendingFixedLayoutInputsSync) return;
-    this._pendingFixedLayoutInputsSync = false;
-    this.syncFixedLayoutInputs();
+    if (!this._pendingChildInputsSync) return;
+    this._pendingChildInputsSync = false;
+    this.syncChildInputs();
   }
 
   /**
@@ -246,7 +250,7 @@ export class PdsTable {
    * rather than finding out the container moved.
    * @private
    */
-  private syncFixedLayoutInputs() {
+  private syncChildInputs() {
     if (this._teardownResponsive) {
       this._teardownResponsive();
       this._teardownResponsive = null;
@@ -264,8 +268,11 @@ export class PdsTable {
     });
 
     this.allBodyCells().forEach((cell) => {
+      forceUpdate(cell);
       void cell.rebindScrollListener();
     });
+
+    this.el.querySelectorAll('pds-table-row').forEach((row) => forceUpdate(row));
 
     const head = this.el.querySelector('pds-table-head') as HTMLElement | null;
     if (head) forceUpdate(head);

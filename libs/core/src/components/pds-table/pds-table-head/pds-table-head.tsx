@@ -93,10 +93,7 @@ export class PdsTableHead {
   componentWillRender() {
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
-    if (this.tableRef && this.tableRef.fixedColumn) {
-      const tableCell = this.hostElement.querySelector('pds-table-head-cell:first-child');
-      tableCell?.classList.add("is-fixed");
-    }
+    this.hostElement.querySelector('pds-table-head-cell:first-child')?.classList.toggle('is-fixed', Boolean(this.tableRef?.fixedColumn));
   }
 
   render() {
