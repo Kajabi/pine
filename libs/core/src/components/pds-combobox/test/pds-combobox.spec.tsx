@@ -1438,6 +1438,32 @@ describe('pds-combobox', () => {
     expect(options.map(option => option.getAttribute('tabindex'))).toEqual(['-1', '-1']);
   });
 
+  it.each([
+    ['Tab', false, false],
+    ['Shift+Tab', true, true],
+  ])('focuses the trigger on %s from an option and closes the list', async (_key, shiftKey, prevented) => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox" trigger="button"></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    component.filteredItems = [createMockOption('cat', 'Cat')];
+    component.isOpen = true;
+    component.highlightedIndex = 0;
+    await page.waitForChanges();
+
+    const root = page.root!.shadowRoot!;
+    const focus = jest.spyOn(root.querySelector('.pds-combobox__button-trigger') as HTMLElement, 'focus');
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
+    root.querySelector('[role="option"]')!.dispatchEvent(event);
+    await page.waitForChanges();
+
+    expect(focus).toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(prevented);
+    expect(component.isOpen).toBe(false);
+  });
+
   it('renders listbox with proper ARIA attributes', async () => {
     const page = await newSpecPage({
       components: [PdsCombobox],
