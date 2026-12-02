@@ -3792,7 +3792,7 @@ describe('pds-multiselect moved or removed while open', () => {
     expect(stops[1]).not.toHaveBeenCalled();
   });
 
-  it('stops following scroll and resize once when removed', async () => {
+  it('stops following scroll and resize once when removed, and does not start again when put back', async () => {
     const { page, stops } = await openAndPosition();
     const multiselect = page.root!;
 
