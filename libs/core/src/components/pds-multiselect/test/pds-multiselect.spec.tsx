@@ -3676,6 +3676,7 @@ describe('pds-multiselect child observer', () => {
 
   afterEach(() => {
     globalThis.MutationObserver = original;
+    global.fetch = originalFetch;
   });
 
   it('stops observing while out of the page, and observes again with the same observer once back', async () => {
@@ -3716,6 +3717,26 @@ describe('pds-multiselect child observer', () => {
     await page.waitForChanges();
 
     expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(page.rootInstance.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
+  });
+
+  it('keeps a created option once back in the page when the slotted options did not change', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ id: '2', text: 'Webinar' }) }),
+    ) as unknown as typeof fetch;
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="tags" create-url="/api/tags"><option value="1">Bestsellers</option></pds-multiselect>`,
+    });
+    const multiselect = page.body.querySelector('pds-multiselect')!;
+    await page.waitForChanges();
+    await page.rootInstance['createOption']('Webinar');
+    await page.waitForChanges();
+
+    multiselect.remove();
+    page.body.appendChild(multiselect);
+    await page.waitForChanges();
+
     expect(page.rootInstance.internalOptions.map((o: { text: string }) => o.text)).toEqual(['Bestsellers', 'Webinar']);
   });
 });
