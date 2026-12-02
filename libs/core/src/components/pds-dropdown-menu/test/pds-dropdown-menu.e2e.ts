@@ -1604,6 +1604,23 @@ describe('pds-dropdown-menu with slots passed through from a wrapper', () => {
     ]);
   });
 
+  it("emits each item's place in the menu as pdsClick's itemIndex, counting the wrapper's own items after passed-through ones", async () => {
+    const { page } = await setUp(
+      itemsAndTrigger,
+      '<slot name="trigger" slot="trigger"></slot><slot></slot><pds-dropdown-menu-item id="own">Own</pds-dropdown-menu-item>',
+    );
+    await page.click('#trigger');
+    await page.waitForChanges();
+    const clickSpy = await page.spyOnEvent('pdsClick');
+
+    for (const selector of ['#edit', '#delete', 'menu-slot-wrapper >>> #own']) {
+      await (await page.find(selector)).click();
+      await page.waitForChanges();
+    }
+
+    expect(clickSpy.events.map((event) => event.detail.itemIndex)).toEqual([0, 2, 3]);
+  });
+
   it('moves through the passed-through items on Tab, then closes and moves past the trigger after the last', async () => {
     const { page } = await setUp(itemsAndTrigger);
     await openFromKeyboard(page);
