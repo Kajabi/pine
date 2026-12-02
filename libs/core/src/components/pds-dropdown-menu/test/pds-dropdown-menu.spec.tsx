@@ -127,7 +127,7 @@ describe('pds-dropdown-menu', () => {
 
     // Create a mock event with assigned elements
     const mockEvent = {
-      target: triggerSlot,
+      currentTarget: triggerSlot,
       assignedElements: () => [page.body.querySelector('button')]
     };
 
@@ -158,7 +158,7 @@ describe('pds-dropdown-menu', () => {
 
     // Create a mock event with assigned elements
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [
         page.body.querySelector('pds-dropdown-menu-item:first-child'),
         page.body.querySelector('pds-dropdown-menu-separator'),
@@ -189,7 +189,7 @@ describe('pds-dropdown-menu', () => {
 
     // Create a mock event with invalid assigned elements
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [page.body.querySelector('div')]
     };
 
@@ -224,7 +224,7 @@ describe('pds-dropdown-menu', () => {
 
     // Create a mock event with menu item and raw anchor
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [
         page.body.querySelector('pds-dropdown-menu-item'),
         page.body.querySelector('a')
@@ -266,7 +266,7 @@ describe('pds-dropdown-menu', () => {
 
     // Create a mock event with menu item and raw button
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [
         page.body.querySelector('pds-dropdown-menu-item'),
         rawButton
@@ -307,7 +307,7 @@ describe('pds-dropdown-menu', () => {
     // Setup slot change to populate menuItems
     const contentSlot = page.root?.shadowRoot?.querySelector('[role="menu"] > slot');
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => Array.from(page.body.querySelectorAll('pds-dropdown-menu-item'))
     };
     component.handleSlotChange(mockEvent as any);
@@ -339,7 +339,7 @@ describe('pds-dropdown-menu', () => {
 
     const component = page.rootInstance;
     const contentSlot = page.root?.shadowRoot?.querySelector('[role="menu"] > slot');
-    component.handleSlotChange({ target: contentSlot } as any);
+    component.handleSlotChange({ currentTarget: contentSlot } as any);
     component.currentFocusIndex = 0;
     const informational = page.body.querySelectorAll('pds-dropdown-menu-item')[1];
     const focusSpy = jest.spyOn(informational.shadowRoot!.querySelector('[role="menuitem"]') as HTMLElement, 'focus');
@@ -381,7 +381,7 @@ describe('pds-dropdown-menu', () => {
 
     // Setup trigger
     const mockEvent = {
-      target: triggerSlot,
+      currentTarget: triggerSlot,
       assignedElements: () => [page.body.querySelector('button')]
     };
     component.handleTriggerSlotChange(mockEvent as any);
@@ -419,7 +419,7 @@ describe('pds-dropdown-menu', () => {
 
     // Setup trigger
     const mockEvent = {
-      target: triggerSlot,
+      currentTarget: triggerSlot,
       assignedElements: () => [page.body.querySelector('button')]
     };
     component.handleTriggerSlotChange(mockEvent as any);
@@ -506,7 +506,7 @@ describe('pds-dropdown-menu', () => {
     // Mock menuItems and setup slot change
     const contentSlot = page.root?.shadowRoot?.querySelector('[role="menu"] > slot');
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [
         page.body.querySelector('pds-dropdown-menu-item:first-child'),
         page.body.querySelector('pds-dropdown-menu-item:last-child')
@@ -548,7 +548,7 @@ describe('pds-dropdown-menu', () => {
     // Mock menuItems and setup slot change
     const contentSlot = page.root?.shadowRoot?.querySelector('[role="menu"] > slot');
     const mockEvent = {
-      target: contentSlot,
+      currentTarget: contentSlot,
       assignedElements: () => [
         page.body.querySelector('pds-dropdown-menu-item:nth-child(1)'),
         page.body.querySelector('pds-dropdown-menu-item:nth-child(2)'),
@@ -847,7 +847,7 @@ describe('pds-dropdown-menu', () => {
     // Setup Trigger
     const triggerSlot = page.root?.shadowRoot?.querySelector('slot[name="trigger"]');
     const mockEvent = {
-      target: triggerSlot,
+      currentTarget: triggerSlot,
       assignedElements: () => [page.body.querySelector('button')]
     };
     component.handleTriggerSlotChange(mockEvent as any);

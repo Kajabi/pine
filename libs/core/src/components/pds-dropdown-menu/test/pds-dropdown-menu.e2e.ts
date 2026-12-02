@@ -1440,3 +1440,165 @@ describe('pds-dropdown-menu inside a shadow root', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-dropdown-menu with slots passed through from a wrapper', () => {
+  const setUp = async (lightDom: string, menuContent = '<slot name="trigger" slot="trigger"></slot><slot name="header" slot="header"></slot><slot></slot>') => {
+    const page = await newE2EPage();
+    const warnings: string[] = [];
+    page.on('console', (message) => warnings.push(message.text()));
+    await page.setContent('<button type="button" id="before">Before</button><div id="host-here"></div><button type="button" id="after">After</button>');
+    await page.evaluate(
+      (lightDom, menuContent) => {
+        customElements.define(
+          'menu-slot-wrapper',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              this.attachShadow({ mode: 'open' }).innerHTML = `<pds-dropdown-menu>${menuContent}</pds-dropdown-menu>`;
+            }
+          },
+        );
+        const wrapper = document.createElement('menu-slot-wrapper');
+        wrapper.innerHTML = lightDom;
+        document.getElementById('host-here')!.appendChild(wrapper);
+      },
+      lightDom,
+      menuContent,
+    );
+    await page.waitForChanges();
+    return { page, warnings };
+  };
+
+  const itemsAndTrigger = `
+    <pds-button slot="trigger" id="trigger">Actions</pds-button>
+    <pds-dropdown-menu-item id="edit">Edit</pds-dropdown-menu-item>
+    <pds-dropdown-menu-item id="share">Share</pds-dropdown-menu-item>
+    <pds-dropdown-menu-item id="delete">Delete</pds-dropdown-menu-item>
+  `;
+
+  const press = async (page: E2EPage, keys: string[]) => {
+    const visited: string[] = [];
+    for (const key of keys) {
+      const [modifier, main] = key.includes('+') ? key.split('+') : [null, key];
+      if (modifier) await page.keyboard.down(modifier as 'Shift');
+      await page.keyboard.press(main as 'Tab');
+      if (modifier) await page.keyboard.up(modifier as 'Shift');
+      await page.waitForChanges();
+      visited.push(await focused(page));
+    }
+    return visited;
+  };
+
+  const focused = (page: E2EPage) =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      return (active?.tagName === 'MENU-SLOT-WRAPPER' ? active.shadowRoot!.activeElement : active)?.id;
+    });
+
+  const expanded = (page: E2EPage) => page.$eval('#trigger', (el) => el.getAttribute('aria-expanded'));
+
+  const headerHidden = (page: E2EPage) =>
+    page.evaluate(() =>
+      document
+        .querySelector('menu-slot-wrapper')!
+        .shadowRoot!.querySelector('pds-dropdown-menu')!
+        .shadowRoot!.querySelector('.pds-dropdown-menu__header')!
+        .classList.contains('is-hidden'),
+    );
+
+  const openFromKeyboard = async (page: E2EPage) => {
+    await page.focus('#before');
+    expect(await press(page, ['Tab', 'Enter'])).toEqual(['trigger', 'trigger']);
+    expect(await expanded(page)).toBe('true');
+  };
+
+  it('opens from the passed-through trigger and sets its ARIA', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+
+    expect(await page.$eval('#trigger', (el) => el.getAttribute('aria-haspopup'))).toBe('menu');
+
+    await page.click('#trigger');
+    await page.waitForChanges();
+    expect(await expanded(page)).toBe('true');
+
+    await page.click('#trigger');
+    await page.waitForChanges();
+    expect(await expanded(page)).toBe('false');
+  });
+
+  it('moves between the passed-through items with the arrow keys, without warning', async () => {
+    const { page, warnings } = await setUp(itemsAndTrigger);
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp'])).toEqual([
+      'edit',
+      'share',
+      'delete',
+      'edit',
+      'delete',
+    ]);
+    expect(warnings.filter((text) => text.includes('Unexpected element'))).toEqual([]);
+  });
+
+  it('emits pdsClick from a clicked passed-through item and stays open', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await page.click('#trigger');
+    await page.waitForChanges();
+    const clickSpy = await page.spyOnEvent('pdsClick');
+
+    await page.click('#share');
+    await page.waitForChanges();
+
+    expect(clickSpy).toHaveReceivedEventTimes(1);
+    expect(clickSpy.lastEvent.detail).toMatchObject({ itemIndex: 1, content: 'Share' });
+    expect(await expanded(page)).toBe('true');
+  });
+
+  it("doesn't show a header for a passed-through header slot with nothing in it", async () => {
+    const { page } = await setUp(itemsAndTrigger);
+
+    expect(await headerHidden(page)).toBe(true);
+  });
+
+  it('shows content passed through the header slot', async () => {
+    const { page } = await setUp(`<div slot="header">Jane Doe</div>${itemsAndTrigger}`);
+
+    expect(await headerHidden(page)).toBe(false);
+  });
+
+  it("reaches the wrapper's own items and passed-through items added later, in order", async () => {
+    const { page } = await setUp(
+      itemsAndTrigger,
+      '<slot name="trigger" slot="trigger"></slot><slot></slot><pds-dropdown-menu-item id="own">Own</pds-dropdown-menu-item>',
+    );
+    await page.evaluate(() => {
+      const item = document.createElement('pds-dropdown-menu-item');
+      item.id = 'added';
+      item.textContent = 'Added';
+      document.querySelector('menu-slot-wrapper')!.appendChild(item);
+    });
+    await page.waitForChanges();
+    await openFromKeyboard(page);
+
+    expect(await press(page, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'])).toEqual([
+      'edit',
+      'share',
+      'delete',
+      'added',
+      'own',
+    ]);
+  });
+
+  it('has no axe violations while open', async () => {
+    const { page } = await setUp(itemsAndTrigger);
+    await page.click('#trigger');
+    await page.waitForChanges();
+    expect(await expanded(page)).toBe('true');
+
+    // Same exception as the light-DOM check above: slotted items render `role="none"` hosts.
+    const violations = await runAxe(page, {
+      rules: { 'aria-required-children': { enabled: false } },
+    });
+    expect(formatViolations(violations)).toBe('');
+  });
+});
