@@ -447,7 +447,7 @@ export class PdsMultiselect {
     this.syncTruncationTooltips();
     // componentDidLoad runs once, so a moved element restarts here the observer disconnectedCallback
     // stopped, and catches up on option and trigger changes made while it was out of the page.
-    if (this.observer) {
+    if (this.observer !== undefined) {
       this.observeChildren();
       this.syncSlottedTrigger();
       this.updateOptionsFromSlot();
