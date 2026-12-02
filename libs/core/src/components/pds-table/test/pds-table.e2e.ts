@@ -1117,6 +1117,30 @@ describe('pds-table runtime prop changes', () => {
     ).toEqual([true, true]);
   });
 
+  it('leaves the select-all cell it removes when selectable turns off no longer following the scroll', async () => {
+    const { page, toggle } = await load('responsive fixed-column selectable');
+    await page.evaluate(() => {
+      (window as any).removedCell = document.querySelector('pds-table-head').shadowRoot.querySelector('pds-table-head-cell');
+    });
+
+    await toggle('selectable', false);
+
+    await page.evaluate(async () => {
+      const container = document.querySelector('pds-table').shadowRoot.querySelector('.pds-table-responsive-container');
+      container.scrollLeft = 20;
+      container.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(
+      await page.evaluate(() => ({
+        liveCellScrolled: document.querySelector('pds-table-head-cell').classList.contains('has-scrolled'),
+        removedCellConnected: (window as any).removedCell.isConnected,
+        removedCellScrolled: (window as any).removedCell.classList.contains('has-scrolled'),
+      })),
+    ).toEqual({ liveCellScrolled: true, removedCellConnected: false, removedCellScrolled: false });
+  });
+
   it('adds and removes row dividers when row-dividers changes at runtime', async () => {
     const { page, toggle } = await load('');
 
