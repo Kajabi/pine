@@ -454,7 +454,7 @@ export class PdsMultiselect {
       this.updateOptionsFromSlot({ onlyIfChanged: true });
     }
     // autoUpdate listens to the scroll containers around where the trigger was, so it starts again.
-    if (this.cleanupAutoUpdate) this.positionDropdown();
+    if (this.cleanupAutoUpdate !== undefined) this.positionDropdown();
   }
 
   /**
