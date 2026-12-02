@@ -4038,7 +4038,6 @@ describe('pds-combobox Tab out of the open list', () => {
     return page;
   };
 
-  // Tabs from #before onto the combobox's trigger.
   const tabIn = async (page: E2EPage) => {
     await page.focus('#before');
     await page.keyboard.press('Tab');
@@ -4085,12 +4084,54 @@ describe('pds-combobox Tab out of the open list', () => {
     });
 
     it('moves on to the next control from a list long enough to scroll, which has no axe violations', async () => {
-      const page = await setUp('', 40);
+      const page = await setUp('max-height="160px"', 40);
       await openWithArrowDown(page);
+      expect(
+        await page.evaluate(() => {
+          const list = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('[role="listbox"]')!;
+          return list.scrollHeight > list.clientHeight;
+        }),
+      ).toBe(true);
       expect(await axeViolations(page)).toBe('');
 
       expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
       expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('moves on to the next control past a link in a custom layout option', async () => {
+      const page = await load(`
+        <button type="button" id="before">Before</button>
+        <pds-combobox component-id="animal" label="Animal" custom-option-layouts>
+          <option value="cat" data-layout><span>Cat</span> <a href="#cats">About cats</a></option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+        <button type="button" id="after">After</button>
+      `);
+      await tabIn(page);
+      await openWithArrowDown(page);
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
+      expect(await isListOpen(page)).toBe(false);
+    });
+
+    it('moves on to the next control from a drilled-in group long enough to scroll', async () => {
+      const options = Array.from({ length: 30 }, (_, i) => `<option value="${i}">Animal ${i}</option>`).join('');
+      const page = await setUp('group-display="drill-in" max-height="200px"');
+      await page.$eval('pds-combobox', (el, html) => (el.innerHTML = html), `<optgroup label="Mammals">${options}</optgroup><optgroup label="Birds"><option value="owl">Owl</option></optgroup>`);
+      await page.waitForChanges();
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('[role="tree"]'));
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('.pds-combobox__drill-in-options [role="treeitem"]'));
+      await settle(600);
+      expect(
+        await page.evaluate(() => {
+          const list = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__drill-in-options')!;
+          return list.scrollHeight > list.clientHeight;
+        }),
+      ).toBe(true);
+
+      expect(await pressTabs(page, ['Tab'])).toEqual(['after']);
     });
 
     it('moves on from a typed search with no option highlighted', async () => {
@@ -4111,12 +4152,12 @@ describe('pds-combobox Tab out of the open list', () => {
   });
 
   describe('in a pds-popover', () => {
-    const popover = (last: boolean) => `
+    const popover = (last: boolean, attributes = '') => `
       <pds-popover component-id="filters">
         <button type="button" slot="trigger" id="trigger">Filters</button>
         <div>
           <button type="button" id="before">Before</button>
-          ${combobox()}
+          ${combobox(attributes)}
           ${last ? '' : '<button type="button" id="after">After</button>'}
         </div>
       </pds-popover>
@@ -4128,8 +4169,8 @@ describe('pds-combobox Tab out of the open list', () => {
       ['inside a pds-modal', true],
     ] as const) {
       describe(where, () => {
-        const setUpInPanel = async (last = false) => {
-          const page = await load(popover(last), inModal);
+        const setUpInPanel = async (last = false, attributes = '') => {
+          const page = await load(popover(last, attributes), inModal);
           await page.focus('#trigger');
           await page.keyboard.press('Enter');
           await page.waitForFunction(() => document.getElementById('filters-portal')?.style.display === 'block');
@@ -4146,8 +4187,12 @@ describe('pds-combobox Tab out of the open list', () => {
           expect(await axeViolations(page)).toBe('');
         });
 
-        it('leaves the panel on Tab when the combobox is its last control', async () => {
-          const page = await setUpInPanel(true);
+        it.each([
+          ['the input trigger', '', 'animal'],
+          ['an option the keyboard focused', 'trigger="button"', 'animal-option-0'],
+        ])('leaves the panel on Tab from %s when the combobox is its last control', async (_from, attributes, focused) => {
+          const page = await setUpInPanel(true, attributes);
+          expect(await focusedId(page)).toBe(focused);
 
           expect(await pressTabs(page, ['Tab'])).toEqual(['next']);
           expect(await isListOpen(page)).toBe(false);
@@ -4186,8 +4231,12 @@ describe('pds-combobox Tab out of the open list', () => {
       expect(await isListOpen(page)).toBe(false);
     });
 
-    it('wraps to the first control on Tab when the combobox is the last one', async () => {
-      const page = await setUpInModal(`<button type="button" id="before">Before</button>${combobox()}`);
+    it.each([
+      ['the input trigger', '', 'animal'],
+      ['an option the keyboard focused', 'trigger="button"', 'animal-option-0'],
+    ])('wraps to the first control on Tab from %s when the combobox is the last one', async (_from, attributes, focused) => {
+      const page = await setUpInModal(`<button type="button" id="before">Before</button>${combobox(attributes)}`);
+      expect(await focusedId(page)).toBe(focused);
 
       expect(await pressTabs(page, ['Tab'])).toEqual(['before']);
       expect(await isListOpen(page)).toBe(false);
