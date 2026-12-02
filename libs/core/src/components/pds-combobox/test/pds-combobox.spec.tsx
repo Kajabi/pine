@@ -5504,4 +5504,31 @@ describe('pds-combobox form reset', () => {
     expect(component.isOpen).toBe(false);
     expect(page.root.shadowRoot.querySelector('.pds-combobox__listbox')).toBeNull();
   });
+
+  it('resets pagination along with the async search results it drops', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    try {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="people" name="person" label="Person" async-url="/api/people"></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      component.internalOptions = [{ id: 'grace', text: 'Grace Hopper' }];
+      component['lastFetchedQuery'] = 'gr';
+      component.hasMore = true;
+      component.currentPage = 2;
+      await page.waitForChanges();
+
+      component.formResetCallback();
+      await page.waitForChanges();
+
+      expect(component.internalOptions).toEqual([]);
+      expect(component.hasMore).toBe(false);
+      expect(component.currentPage).toBe(1);
+      component['clearAsyncFetchState']();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });
