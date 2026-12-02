@@ -181,6 +181,8 @@ export class PdsTable {
   }
 
   private attachLifecycleBoundSetup() {
+    this.detachLifecycleBoundSetup();
+
     if (this.responsive) {
       this.setupResponsiveScrolling();
     }
@@ -190,13 +192,17 @@ export class PdsTable {
     }
   }
 
-  disconnectedCallback() {
+  private detachLifecycleBoundSetup() {
     if (this._teardownResponsive) {
       this._teardownResponsive();
       this._teardownResponsive = null;
     }
 
     this.teardownFixedLayoutWidths();
+  }
+
+  disconnectedCallback() {
+    this.detachLifecycleBoundSetup();
 
     // A disconnect in the same turn as a pending prop change could be the
     // table being moved rather than removed for good -- there's no way to tell them apart yet
@@ -251,15 +257,8 @@ export class PdsTable {
    * @private
    */
   private syncChildInputs() {
-    if (this._teardownResponsive) {
-      this._teardownResponsive();
-      this._teardownResponsive = null;
-    }
-    if (this.responsive) this.setupResponsiveScrolling();
-
-    this.teardownFixedLayoutWidths();
+    this.attachLifecycleBoundSetup();
     const floorActive = this.tableLayout === 'fixed' && this.responsive;
-    if (floorActive) this.setupFixedLayoutWidths();
 
     this.allHeadCells().forEach((cell) => {
       if (!floorActive) cell.style.removeProperty('--pds-table-head-cell-auto-floor-width');
