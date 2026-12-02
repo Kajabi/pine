@@ -1213,6 +1213,42 @@ describe('pds-table runtime prop changes', () => {
     expect(removed - added).toBe(3);
   });
 
+  it('sets up its responsive scrolling once when a prop it watches changes before it has loaded', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div id="host"></div>');
+
+    await page.evaluate((markup) => {
+      const host = document.getElementById('host');
+      host.innerHTML = markup;
+      const table = host.querySelector('pds-table');
+      const handlers = new Set();
+      (window as any).tableScrollHandlers = handlers;
+
+      // Fires once the table's first render has filled its shadow root, while it still waits on the
+      // head, rows and cells to load.
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        const container = table.shadowRoot.querySelector('.pds-table-responsive-container');
+        const { addEventListener, removeEventListener } = container;
+        container.addEventListener = function (type, handler, ...rest) {
+          if (type === 'scroll') handlers.add(handler);
+          return addEventListener.call(this, type, handler, ...rest);
+        };
+        container.removeEventListener = function (type, handler, ...rest) {
+          if (type === 'scroll') handlers.delete(handler);
+          return removeEventListener.call(this, type, handler, ...rest);
+        };
+        table.compact = true;
+      });
+      observer.observe(table.shadowRoot, { childList: true });
+    }, peopleTable('responsive'));
+
+    await page.waitForChanges();
+    await page.waitForFunction(() => document.querySelector('pds-table').classList.contains('hydrated'));
+
+    expect(await page.evaluate(() => (window as any).tableScrollHandlers.size)).toBe(1);
+  });
+
   it('adds and removes row dividers when row-dividers changes at runtime', async () => {
     const { page, toggle } = await load('');
 
