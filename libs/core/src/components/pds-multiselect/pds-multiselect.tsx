@@ -600,7 +600,9 @@ export class PdsMultiselect {
   private closeKeepingFocus() {
     if (!this.isOpen) return;
 
-    const focusInside = this.el.contains((this.el.getRootNode() as Document | ShadowRoot).activeElement);
+    const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
+    // A slotted trigger stays rendered when the panel closes, so focus on it or inside it stays put.
+    const focusInside = this.el.contains(activeElement) && !this.slottedTriggerEl?.contains(activeElement);
     this.closeDropdown();
     // A disabled built-in trigger can't take focus back (falls to <body>, as natively); a slotted
     // trigger without its own disabled property only gets aria-disabled and stays focusable, so
