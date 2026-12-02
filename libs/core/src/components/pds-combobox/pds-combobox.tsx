@@ -524,6 +524,8 @@ export class PdsCombobox implements BasePdsProps {
     if (fetchesOptions && this.lastFetchedQuery !== '') {
       // Dropped rather than kept until the reload lands, so if it fails the next open fetches again.
       this.internalOptions = [];
+      this.hasMore = false;
+      this.currentPage = 1;
       this.updateOptionsFromAsync();
       this.debouncedFetchAsyncOptions('', 1);
     }
