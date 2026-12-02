@@ -618,20 +618,57 @@ describe('pds-dropdown-menu header slot', () => {
     expect(await page.$eval('#header', (el) => getComputedStyle(el).textAlign)).toBe('start');
   });
 
-  it('keeps raw item styles off header elements', async () => {
+  it('keeps raw item styles off header and trigger elements', async () => {
     const page = await newE2EPage();
     await page.setContent(`
       <pds-dropdown-menu>
-        <button slot="trigger" id="trigger">Account</button>
+        <button slot="trigger" id="trigger" style="padding: 0">Account</button>
         <a slot="header" id="header" href="#profile">Jane Doe</a>
         <a href="#settings" id="item">Account settings</a>
       </pds-dropdown-menu>
     `);
-    const display = (selector: string) => page.$eval(selector, (el) => getComputedStyle(el).display);
+    const box = (selector: string) =>
+      page.$eval(selector, (el) => {
+        const { display, padding, margin } = getComputedStyle(el);
+        return { display, padding, margin };
+      });
 
-    expect(await display('#header')).toBe('inline');
-    expect(await display('#item')).toBe('flex');
-    expect(await display('#trigger')).toBe('flex');
+    expect((await box('#header')).display).toBe('inline');
+    expect(await box('#item')).toEqual({ display: 'flex', padding: '8px', margin: '3px' });
+    expect(await box('#trigger')).toEqual({ display: 'inline-block', padding: '0px', margin: '0px' });
+  });
+
+  it('keeps the destructive item color off the trigger, but still dims a disabled trigger and ignores clicks on it', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-dropdown-menu>
+        <button slot="trigger" class="destructive" id="destructive-trigger">Actions</button>
+        <a href="#delete" class="destructive" id="destructive-item">Delete</a>
+      </pds-dropdown-menu>
+      <pds-dropdown-menu>
+        <pds-box slot="trigger" role="button" aria-disabled="true" id="disabled-trigger">Unavailable</pds-box>
+        <pds-dropdown-menu-item>Item 1</pds-dropdown-menu-item>
+      </pds-dropdown-menu>
+    `);
+    const style = (selector: string, property: 'color' | 'opacity') =>
+      page.$eval(selector, (el, property) => getComputedStyle(el)[property], property);
+
+    const danger = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--pine-color-danger)';
+      document.body.appendChild(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+
+    expect(await style('#destructive-item', 'color')).toBe(danger);
+    expect(await style('#destructive-trigger', 'color')).not.toBe(danger);
+    expect(await style('#disabled-trigger', 'opacity')).toBe('0.5');
+
+    await page.click('#disabled-trigger');
+    await page.waitForChanges();
+    expect(await page.$eval('#disabled-trigger', (el) => el.getAttribute('aria-expanded'))).toBe('false');
   });
 
   it('has no axe violations', async () => {
