@@ -255,6 +255,86 @@ describe('prose-link', () => {
   });
 });
 
+describe('string-event-handler', () => {
+  const found = (line, name, tag) =>
+    `string-event-handler:${line}: ${name} on <${tag}> has a string value. React never runs a string event handler, so it does nothing on the live page.`;
+
+  it('fails a string handler in a DocCanvas preview, a Canvas and prose, at the line of the attribute', () => {
+    const body = [
+      '## Examples',
+      '',
+      '<DocCanvas mdxSource={{ webComponent: `<pds-button>Close</pds-button>`, react: `<PdsButton>Close</PdsButton>` }}>',
+      '  <pds-button',
+      '    variant="secondary"',
+      '    onclick="document.querySelector(\'#modal\').open = false"',
+      '  >Close</pds-button>',
+      '  <button type="button" onClick="close()">Close</button>',
+      '</DocCanvas>',
+      '',
+      '<Canvas>',
+      "  <pds-button onclick={'close()'}>Close</pds-button>",
+      '</Canvas>',
+      '',
+      'Close it with <button onClick={`close()`}>this button</button>.',
+      '',
+      'Or with <pds-button onclick={`${action}()`}>this one</pds-button>.',
+    ].join('\n');
+    const result = check(body);
+    assert.deepEqual(messages(result), [
+      found(13, 'onclick', 'pds-button'),
+      found(15, 'onClick', 'button'),
+      found(19, 'onclick', 'pds-button'),
+      found(22, 'onClick', 'button'),
+      found(24, 'onclick', 'pds-button'),
+    ]);
+    assert.equal(result.findings[0].hint, 'Pass a function, such as onClick={() => …}. The webComponent code in mdxSource is HTML that is only shown, so it can keep the string.');
+  });
+
+  it('fails a string handler on JSX inside an expression, an attribute value and an export', () => {
+    const body = [
+      '## Examples',
+      '',
+      '<DocCanvas mdxSource={{ webComponent: `<pds-button>Close</pds-button>`, react: `<PdsButton>Close</PdsButton>` }}>',
+      '  <pds-box>',
+      '    {[1, 2].map((i) => (',
+      '      <pds-button key={i} onclick="close()">Close</pds-button>',
+      '    ))}',
+      '  </pds-box>',
+      "  <pds-tooltip content={<button onClick={'close()'}>Close</button>}></pds-tooltip>",
+      '</DocCanvas>',
+      '',
+      'Inline {<Ui.Button onclick={`close()`} />} too.',
+      '',
+      'export const Closer = () => <button onClick="close()">Close</button>;',
+    ].join('\n');
+    assert.deepEqual(messages(check(body)), [
+      found(13, 'onclick', 'pds-button'),
+      found(16, 'onClick', 'button'),
+      found(19, 'onclick', 'Ui.Button'),
+      found(21, 'onClick', 'button'),
+    ]);
+  });
+
+  it('passes string handlers in mdxSource, code fences and inline code, function handlers, spreads, and attributes that only contain "on"', () => {
+    const body = [
+      '## Examples',
+      '',
+      '<DocCanvas mdxSource={{ webComponent: `<pds-button onclick="close()">Close</pds-button>`, react: `<PdsButton onClick={() => close()}>Close</PdsButton>` }}>',
+      '  <pds-button {...props} onClick={() => close()} icon-only="true">Close</pds-button>',
+      '  <pds-popover open-on="hover" onPdsPopoverOpen={handleOpen}></pds-popover>',
+      '  {[1].map((i) => <pds-button key={i} onClick={() => close(i)}>Close</pds-button>)}',
+      '</DocCanvas>',
+      '',
+      '```html',
+      '<button onclick="close()">Close</button>',
+      '```',
+      '',
+      'Write `<button onclick="close()">` in code.',
+    ].join('\n');
+    assert.deepEqual(messages(check(body)), []);
+  });
+});
+
 describe('oversize-section', () => {
   const atBudget = (heading) => `## ${heading}\n\n${'x'.repeat(SECTION_BUDGET - `## ${heading}\n\n`.length)}`;
 

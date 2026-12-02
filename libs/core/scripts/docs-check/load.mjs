@@ -17,6 +17,7 @@ const require = createRequire(import.meta.url);
 const STORIES_FILE = /\.stories\.(js|jsx|ts|tsx)$/;
 const UNTITLED = '\u0000untitled';
 const LINK_ELEMENTS = new Set(['a', 'pds-link', 'PdsLink']);
+const EVENT_HANDLER = /^on[A-Za-z]/;
 
 const isInside = (dir, target) => {
   const relative = path.relative(dir, target);
@@ -129,6 +130,50 @@ function jsxLinks(tree) {
   return links;
 }
 
+const isStringExpression = (expression) => (expression?.type === 'Literal' && typeof expression.value === 'string') || expression?.type === 'TemplateLiteral';
+const isStringValue = (value) => typeof value === 'string' || isStringExpression(value?.data?.estree?.body?.[0]?.expression);
+const isStringJsxValue = (value) => isStringExpression(value?.type === 'JSXExpressionContainer' ? value.expression : value);
+
+const jsxName = (name) => {
+  if (name.type === 'JSXMemberExpression') return `${jsxName(name.object)}.${name.property.name}`;
+  if (name.type === 'JSXNamespacedName') return `${name.namespace.name}:${name.name.name}`;
+  return name.name;
+};
+
+/**
+ * Each `on*` attribute whose value is a string, on any JSX the page renders: DocCanvas previews, `{…}` expressions,
+ * attribute values and exports. `mdxSource` code is a template string rather than JSX, so its handlers never appear here.
+ */
+function stringHandlers(tree) {
+  const handlers = [];
+  const visitEstree = (node) => {
+    if (Array.isArray(node)) return node.forEach(visitEstree);
+    if (typeof node?.type !== 'string') return;
+    if (node.type === 'JSXOpeningElement') {
+      for (const attribute of node.attributes) {
+        if (attribute.type === 'JSXAttribute' && attribute.name.type === 'JSXIdentifier' && EVENT_HANDLER.test(attribute.name.name) && isStringJsxValue(attribute.value)) {
+          handlers.push({ tag: jsxName(node.name), name: attribute.name.name, line: attribute.loc?.start.line ?? null });
+        }
+      }
+    }
+    Object.values(node).forEach((value) => value && typeof value === 'object' && visitEstree(value));
+  };
+  const visit = (node) => {
+    if (isJsx(node)) {
+      for (const attribute of node.attributes) {
+        if (attribute.type === 'mdxJsxAttribute' && EVENT_HANDLER.test(attribute.name) && isStringValue(attribute.value)) {
+          handlers.push({ tag: node.name, name: attribute.name, line: attribute.position?.start.line ?? null });
+        }
+        visitEstree(attribute.value?.data?.estree ?? attribute.data?.estree);
+      }
+    }
+    visitEstree(node.data?.estree);
+    node.children?.forEach(visit);
+  };
+  visit(tree);
+  return handlers;
+}
+
 /**
  * Each docs page with its links, its headings in page order with their lines and depths, and its sections in page
  * order, from the docs-content extractor, and the lines of its MDX source and the links it writes as JSX in prose.
@@ -153,6 +198,7 @@ export function pageTargets(content, pageLinks, readPage = readDocPage) {
       headingLines: new Map(headings.map((h) => [h.slug, h.line])),
       links,
       jsxLinks: jsxLinks(tree),
+      stringHandlers: stringHandlers(tree),
       sections,
       lines: source.split('\n'),
     };
