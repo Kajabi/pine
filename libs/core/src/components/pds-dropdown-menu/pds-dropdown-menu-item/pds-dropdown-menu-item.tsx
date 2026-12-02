@@ -94,11 +94,19 @@ export class PdsDropdownMenuItem implements BasePdsProps {
   };
 
 
+  // Read from the menu's own slot, flattened, so an item a wrapper passes through its slot counts in its place in the
+  // menu. An item that isn't slotted, such as one inside another element, counts among its DOM siblings.
+  private menuSiblings(): Element[] {
+    let slot = this.host.assignedSlot;
+    while (slot?.assignedSlot != null) slot = slot.assignedSlot;
+    return slot != null ? slot.assignedElements({ flatten: true }) : Array.from(this.host.parentElement?.children ?? []);
+  }
+
   private handleClick = () => {
     if (this.disabled || this.informational) return;
 
     // Filter only pds-dropdown-menu-item elements and find the index of the current item
-    const menuItems = Array.from(this.host.parentElement?.children ?? []).filter(
+    const menuItems = this.menuSiblings().filter(
       (child) => child.tagName.toLowerCase() === 'pds-dropdown-menu-item'
     );
     const itemIndex = menuItems.indexOf(this.host);
