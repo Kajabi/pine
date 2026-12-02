@@ -3058,7 +3058,9 @@ export class PdsCombobox implements BasePdsProps {
             ? option.getAttribute('aria-label') || this.getOptionLabel(option)
             : badge && `${this.getOptionLabel(option)}, ${badge.label}`
         }
-        tabindex={this.usesBodyPortal || this.usesPanelSearch || tree ? '-1' : isHighlighted ? '0' : '-1'}
+        // Not a Tab stop while focus is on the trigger, or Tab would land on an option the close
+        // removes. updateOptionFocus makes the option it focuses one, so Tab moves on from there.
+        tabindex="-1"
         class={{
           'pds-combobox__option': true,
           'pds-combobox__option--highlighted': isHighlighted,
