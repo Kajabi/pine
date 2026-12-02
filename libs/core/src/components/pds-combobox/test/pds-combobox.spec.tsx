@@ -5438,3 +5438,97 @@ describe('pds-combobox truncate', () => {
     expect(text.hasAttribute('title')).toBe(false);
   });
 });
+
+describe('pds-combobox form reset', () => {
+  const setUp = async (attributes = '') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="animal" name="animal" label="Animal" ${attributes}></pds-combobox>`,
+    });
+    page.root.options = [
+      { id: 'cat', text: 'Cat' },
+      { id: 'dog', text: 'Dog' },
+    ];
+    await page.waitForChanges();
+    const changes = jest.fn();
+    page.root.addEventListener('pdsComboboxChange', changes);
+    return { page, component: page.rootInstance, changes };
+  };
+
+  it.each([
+    { extra: '', state: 'enabled' },
+    { extra: ' disabled', state: 'disabled, as a native control does' },
+  ])('empties a value it started with, without emitting pdsComboboxChange, while $state', async ({ extra }) => {
+    const { page, component, changes } = await setUp(`value="dog"${extra}`);
+    expect(component.displayText).toBe('Dog');
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.value).toBe('');
+    expect(component.displayText).toBe('');
+    expect(component.selectedOption).toBeNull();
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it('submits an empty value after a reset', async () => {
+    const { component } = await setUp('value="dog"');
+    const setFormValue = jest.fn();
+    component.internals = { setFormValue };
+
+    await withFormAssociationEnabled(() => component.formResetCallback());
+
+    expect(setFormValue).toHaveBeenLastCalledWith('');
+  });
+
+  it('empties text typed without a pick', async () => {
+    const { page, component } = await setUp();
+    component.displayText = 'do';
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.displayText).toBe('');
+    expect(page.root.shadowRoot.querySelector('input').value).toBe('');
+  });
+
+  it('closes an open dropdown', async () => {
+    const { page, component } = await setUp('value="cat"');
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    component.formResetCallback();
+    await page.waitForChanges();
+
+    expect(component.isOpen).toBe(false);
+    expect(page.root.shadowRoot.querySelector('.pds-combobox__listbox')).toBeNull();
+  });
+
+  it('resets pagination along with the async search results it drops', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    try {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="people" name="person" label="Person" async-url="/api/people"></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      component.internalOptions = [{ id: 'grace', text: 'Grace Hopper' }];
+      component['lastFetchedQuery'] = 'gr';
+      component.hasMore = true;
+      component.currentPage = 2;
+      await page.waitForChanges();
+
+      component.formResetCallback();
+      await page.waitForChanges();
+
+      expect(component.internalOptions).toEqual([]);
+      expect(component.hasMore).toBe(false);
+      expect(component.currentPage).toBe(1);
+      component['clearAsyncFetchState']();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});

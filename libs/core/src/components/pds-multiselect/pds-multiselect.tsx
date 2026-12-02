@@ -366,6 +366,8 @@ export class PdsMultiselect {
   private initialAsyncFetchTriggered: boolean = false;
   // Flag to track if value changed during loading and needs resolution after fetch completes
   private pendingUnresolvedFetch: boolean = false;
+  // Counts resets and clear() calls, so an option created after one of them doesn't refill the field
+  private selectionClears = 0;
 
   /**
    * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or
@@ -455,6 +457,12 @@ export class PdsMultiselect {
     // fieldset ancestor confirms this is genuinely that, not this element's own attribute.
     if (disabled && !this.el.closest('fieldset[disabled]')) return;
     this.disabled = disabled;
+  }
+
+  // Emits no pdsMultiselectChange, as a native control fires no change event on a form reset.
+  formResetCallback() {
+    this.closeKeepingFocus();
+    this.clearSelection();
   }
 
   componentWillLoad() {
@@ -586,10 +594,15 @@ export class PdsMultiselect {
   protected disabledChanged(disabled: boolean) {
     this.syncSlottedTrigger();
     // A disabled control can't stay open, or its options could still be toggled.
-    if (!disabled || !this.isOpen) return;
+    if (disabled) this.closeKeepingFocus();
+  }
 
-    const activeElement = document.activeElement;
-    const focusInside = !!(this.el.shadowRoot?.contains(activeElement) || this.el.contains(activeElement));
+  private closeKeepingFocus() {
+    if (!this.isOpen) return;
+
+    const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
+    // A slotted trigger stays rendered when the panel closes, so focus on it or inside it stays put.
+    const focusInside = this.el.contains(activeElement) && !this.slottedTriggerEl?.contains(activeElement);
     this.closeDropdown();
     // A disabled built-in trigger can't take focus back (falls to <body>, as natively); a slotted
     // trigger without its own disabled property only gets aria-disabled and stays focusable, so
@@ -619,13 +632,18 @@ export class PdsMultiselect {
   async clear() {
     const hadValues = this.value.length > 0 || this.searchQuery !== '';
     const removed = this.ensureValueArray();
+    this.clearSelection();
+    if (hadValues) {
+      this.emitChange({ removed });
+    }
+  }
+
+  private clearSelection() {
+    this.selectionClears++;
     this.value = [];
     this.searchQuery = '';
     this.syncSelectedItems();
     this.updateFormValue();
-    if (hadValues) {
-      this.emitChange({ removed });
-    }
   }
 
   /**
@@ -1053,6 +1071,7 @@ export class PdsMultiselect {
     if (this.creating) return;
 
     this.creating = true;
+    const clearsBefore = this.selectionClears;
 
     try {
       const url = new URL(this.createUrl, window.location.origin);
@@ -1087,8 +1106,10 @@ export class PdsMultiselect {
       // Add to internal options first
       this.internalOptions = [...this.internalOptions, newOption];
 
+      const selects = this.selectionClears === clearsBefore;
+
       // Select the new option
-      this.value = [...this.value, String(newOption.id)];
+      if (selects) this.value = [...this.value, String(newOption.id)];
 
       // Sync selected items to update display with new option
       this.syncSelectedItems();
@@ -1100,7 +1121,7 @@ export class PdsMultiselect {
       });
 
       // Emit change event with synced items
-      this.emitChange({ added: [String(newOption.id)] });
+      if (selects) this.emitChange({ added: [String(newOption.id)] });
 
       // Clear search and keep dropdown open
       this.searchQuery = '';

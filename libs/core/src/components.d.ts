@@ -5132,7 +5132,7 @@ declare namespace LocalJSX {
          */
         "onPdsComboboxLoadOptions"?: (event: PdsComboboxCustomEvent<ComboboxLoadOptionsEventDetail>) => void;
         /**
-          * Emitted when the search text changes, in the `input` trigger or in the `panel-search` field, once `debounce` milliseconds (300 by default) have passed since the last change. `detail` has `query`, the text as typed. With `panel-search`, it's also emitted with an empty `query` when the dropdown closes with text in the search field, which is cleared. Use it to load `options` yourself; with `async-url`, the combobox fetches on its own.
+          * Emitted when the search text changes, in the `input` trigger or in the `panel-search` field, once `debounce` milliseconds (300 by default) have passed since the last change. `detail` has `query`, the text as typed. With `panel-search`, it's also emitted with an empty `query` when the dropdown closes with text in the search field, which is cleared. A form reset also emits it with an empty `query` when the last search had text. Use it to load `options` yourself; with `async-url`, the combobox fetches on its own.
          */
         "onPdsComboboxSearch"?: (event: PdsComboboxCustomEvent<ComboboxSearchEventDetail>) => void;
         /**

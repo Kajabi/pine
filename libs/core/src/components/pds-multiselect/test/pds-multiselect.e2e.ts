@@ -1520,3 +1520,228 @@ describe('pds-multiselect truncation', () => {
     });
   });
 });
+
+describe('pds-multiselect form reset', () => {
+  const EMPTY = { value: [], shown: 'Select...', submitted: [], valid: true };
+
+  const setUp = async (attributes = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-multiselect component-id="tags" label="Tags" name="tags" ${attributes}>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+        </pds-multiselect>
+      </form>
+    `);
+    await page.waitForChanges();
+    const changes = await page.spyOnEvent('pdsMultiselectChange');
+    return { page, changes };
+  };
+
+  const state = (page: Page) =>
+    page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+      const form = el.closest('form')!;
+      return {
+        value: el.value,
+        shown: el.shadowRoot!.querySelector('.pds-multiselect__trigger-text')!.textContent!.trim(),
+        submitted: new FormData(form).getAll('tags'),
+        valid: form.checkValidity(),
+      };
+    });
+
+  const reset = async (page: Page) => {
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+  };
+
+  it('empties the selection after a pick, without emitting pdsMultiselectChange', async () => {
+    const { page, changes } = await setUp();
+    expect(await state(page)).toEqual(EMPTY);
+
+    await openBuiltInTrigger(page);
+    await (await page.findAll('pds-multiselect >>> .pds-multiselect__option'))[1].click();
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await state(page)).toEqual({ value: ['2'], shown: 'Webinar', submitted: ['2'], valid: true });
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('empties a selection it started with, rather than restoring it', async () => {
+    const { page, changes } = await setUp(`value='["1","2"]'`);
+    expect(await state(page)).toEqual({ value: ['1', '2'], shown: '2 items', submitted: ['1', '2'], valid: true });
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it("fires the form's reset event while it still holds the old selection", async () => {
+    const { page } = await setUp(`value='["1"]'`);
+
+    const valueAtReset = await page.$eval('form', (form: HTMLFormElement) => {
+      let seen: string[] = [];
+      form.addEventListener('reset', () => (seen = [...form.querySelector('pds-multiselect')!.value]), { once: true });
+      form.reset();
+      return seen;
+    });
+    await page.waitForChanges();
+
+    expect(valueAtReset).toEqual(['1']);
+    expect((await state(page)).value).toEqual([]);
+  });
+
+  it('stays empty when reset after clear()', async () => {
+    const { page, changes } = await setUp(`value='["1"]'`);
+    await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => el.clear());
+    await page.waitForChanges();
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('leaves a field that was never picked from as it was', async () => {
+    const { page, changes } = await setUp();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('is invalid after a reset when required, even if it started with a selection', async () => {
+    const { page } = await setUp(`required value='["1"]'`);
+    expect((await state(page)).valid).toBe(true);
+
+    await reset(page);
+    expect(await state(page)).toEqual({ ...EMPTY, valid: false });
+  });
+
+  it('closes an open panel, clears its search and gives focus back to the trigger', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    const closes = await page.spyOnEvent('pdsMultiselectClose');
+    await openBuiltInTrigger(page);
+    await page.keyboard.type('web');
+    await page.waitForChanges();
+
+    await reset(page);
+
+    expect(await isPanelOpen(page)).toBe(false);
+    expect(closes).toHaveReceivedEventTimes(1);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(
+      await page.$eval('pds-multiselect', el => {
+        const trigger = el.shadowRoot!.querySelector('.pds-multiselect__trigger')!;
+        return { focused: el.shadowRoot!.activeElement === trigger, expanded: trigger.getAttribute('aria-expanded') };
+      }),
+    ).toEqual({ focused: true, expanded: 'false' });
+    expect(await axeViolations(page)).toBe('');
+
+    await openBuiltInTrigger(page);
+    expect(
+      await page.$eval('pds-multiselect', el => ({
+        search: el.shadowRoot!.querySelector<HTMLInputElement>('.pds-multiselect__search-input')!.value,
+        options: el.shadowRoot!.querySelectorAll('.pds-multiselect__option').length,
+      })),
+    ).toEqual({ search: '', options: 2 });
+  });
+
+  it('gives focus back to the trigger when it sits in another shadow root', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<main></main>');
+    await page.evaluate(() => {
+      customElements.define(
+        'reset-host',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <form>
+                <pds-multiselect component-id="tags" label="Tags" name="tags" value='["1"]'>
+                  <option value="1">Bestsellers</option>
+                  <option value="2">Webinar</option>
+                </pds-multiselect>
+              </form>`;
+          }
+        },
+      );
+      document.querySelector('main')!.appendChild(document.createElement('reset-host'));
+    });
+    const multiselect = await page.waitForFunction(() => {
+      const el = document.querySelector('reset-host')?.shadowRoot?.querySelector('pds-multiselect');
+      return el?.shadowRoot?.querySelector('.pds-multiselect__trigger') ? el : null;
+    });
+    const trigger = await multiselect.evaluateHandle(el => el!.shadowRoot!.querySelector('.pds-multiselect__trigger'));
+    await trigger.asElement()!.click();
+    await page.waitForFunction(
+      el => el!.shadowRoot!.activeElement?.classList.contains('pds-multiselect__search-input'),
+      {},
+      multiselect,
+    );
+
+    await multiselect.evaluate(el => el!.closest('form')!.reset());
+    await page.waitForChanges();
+
+    expect(
+      await multiselect.evaluate(el => ({
+        open: !!el!.shadowRoot!.querySelector('.pds-multiselect__panel'),
+        trigger: !!el!.shadowRoot!.activeElement?.classList.contains('pds-multiselect__trigger'),
+        value: (el as HTMLPdsMultiselectElement).value,
+      })),
+    ).toEqual({ open: false, trigger: true, value: [] });
+  });
+
+  it("leaves focus on a control inside the slotted trigger", async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-multiselect component-id="tags" label="Tags" name="tags" hide-label value='["1"]'>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+          <div slot="trigger" id="trigger" tabindex="0"><button type="button" id="inner">Pick tags</button></div>
+        </pds-multiselect>
+      </form>
+    `);
+    await page.waitForChanges();
+    await page.click('#inner');
+    await waitForSearchFocus(page);
+
+    await page.evaluate(() => document.getElementById('inner')!.focus());
+    await page.waitForChanges();
+    await settle();
+    expect(await isPanelOpen(page)).toBe(true);
+
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+
+    expect(await isPanelOpen(page)).toBe(false);
+    expect(await activeId(page)).toBe('inner');
+  });
+
+  it('leaves focus where it is when it was outside the open panel', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
+    await openBuiltInTrigger(page);
+
+    await page.evaluate(() => {
+      document.getElementById('outside')!.focus();
+      document.querySelector('form')!.reset();
+    });
+    await page.waitForChanges();
+    await settle();
+
+    expect(await activeId(page)).toBe('outside');
+  });
+
+  it('has no axe violations after a reset', async () => {
+    const { page } = await setUp(`value='["1"]'`);
+    await reset(page);
+
+    expect(await axeViolations(page)).toBe('');
+  });
+});

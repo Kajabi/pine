@@ -3665,3 +3665,311 @@ describe('pds-combobox with async-url and the input trigger', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-combobox form reset', () => {
+  const EMPTY = { value: '', shown: '', submitted: [''], valid: true };
+
+  const setUp = async (attributes = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-combobox component-id="animal" label="Animal" name="animal" ${attributes}>
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      </form>
+    `);
+    await page.waitForChanges();
+    const changes = await page.spyOnEvent('pdsComboboxChange');
+    return { page, changes };
+  };
+
+  const state = (page: E2EPage) =>
+    page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
+      const form = el.closest('form')!;
+      return {
+        value: el.value,
+        shown: el.shadowRoot!.querySelector('input')!.value,
+        submitted: new FormData(form).getAll('animal'),
+        valid: form.checkValidity(),
+      };
+    });
+
+  const pickDog = async (page: E2EPage) => {
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
+    await page.waitForChanges();
+  };
+
+  const reset = async (page: E2EPage) => {
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+  };
+
+  it('empties the field after a pick, without emitting pdsComboboxChange', async () => {
+    const { page, changes } = await setUp();
+    expect(await state(page)).toEqual(EMPTY);
+
+    await pickDog(page);
+    expect(await state(page)).toEqual({ value: 'dog', shown: 'Dog', submitted: ['dog'], valid: true });
+    expect(changes).toHaveReceivedEventTimes(1);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(1);
+  });
+
+  it('empties a value it started with, rather than restoring it', async () => {
+    const { page, changes } = await setUp('value="cat"');
+    expect(await state(page)).toEqual({ value: 'cat', shown: 'Cat', submitted: ['cat'], valid: true });
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it("fires the form's reset event while it still holds the old value", async () => {
+    const { page } = await setUp('value="cat"');
+
+    const valueAtReset = await page.$eval('form', (form: HTMLFormElement) => {
+      let seen = '';
+      form.addEventListener('reset', () => (seen = form.querySelector('pds-combobox')!.value), { once: true });
+      form.reset();
+      return seen;
+    });
+    await page.waitForChanges();
+
+    expect(valueAtReset).toBe('cat');
+    expect((await state(page)).value).toBe('');
+  });
+
+  it('empties text typed without a pick', async () => {
+    const { page } = await setUp();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    await page.waitForChanges();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+  });
+
+  it('stays empty when reset after clear()', async () => {
+    const { page, changes } = await setUp();
+    await pickDog(page);
+    await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.clear());
+    await page.waitForChanges();
+    expect(changes).toHaveReceivedEventTimes(2);
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(2);
+  });
+
+  it('leaves a field that was never picked from as it was', async () => {
+    const { page, changes } = await setUp();
+
+    await reset(page);
+    expect(await state(page)).toEqual(EMPTY);
+    expect(changes).toHaveReceivedEventTimes(0);
+  });
+
+  it('closes an open panel and gives focus back to the trigger', async () => {
+    const { page } = await setUp('trigger="button" panel-search placeholder="Pick an animal" value="cat"');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+
+    await reset(page);
+    await page.waitForFunction(() =>
+      document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.classList.contains('pds-combobox__button-trigger'),
+    );
+
+    const after = await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
+      const root = el.shadowRoot!;
+      return {
+        value: el.value,
+        submitted: new FormData(el.closest('form')!).getAll('animal'),
+        listbox: !!root.querySelector('.pds-combobox__listbox'),
+        expanded: root.querySelector('.pds-combobox__button-trigger')!.getAttribute('aria-expanded'),
+        placeholder: !!root.querySelector('.pds-combobox__button-trigger-label--placeholder'),
+      };
+    });
+    expect(after).toEqual({ value: '', submitted: [''], listbox: false, expanded: 'false', placeholder: true });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('leaves focus where it is when it was outside the open panel', async () => {
+    const { page } = await setUp('trigger="button" panel-search value="cat"');
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+
+    await page.evaluate(() => {
+      document.getElementById('outside')!.focus();
+      document.querySelector('form')!.reset();
+    });
+    await page.waitForChanges();
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('outside');
+  });
+
+  it('closes a body-mounted panel and gives focus back to the trigger', async () => {
+    const { page } = await setUp('trigger="button" panel-search dropdown-mount="body" value="cat"');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(
+      () => document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.activeElement?.tagName === 'INPUT',
+    );
+
+    await reset(page);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.classList.contains('pds-combobox__button-trigger') &&
+        !document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox'),
+    );
+    expect((await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.value))).toBe('');
+  });
+
+  it('sends an empty search after a reset that follows a search', async () => {
+    const { page } = await setUp();
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    const typed = searchEvents.next();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    expect((await typed).value.detail).toEqual({ query: 'do' });
+
+    const cleared = searchEvents.next();
+    await reset(page);
+    expect((await cleared).value.detail).toEqual({ query: '' });
+  });
+
+  it('replaces a search still waiting on its debounce with an empty one', async () => {
+    const { page } = await setUp();
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    const first = searchEvents.next();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    await reset(page);
+
+    expect((await first).value.detail).toEqual({ query: '' });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(searchEvents.length).toBe(1);
+  });
+
+  it('sends no search on a reset when nothing was searched', async () => {
+    const { page } = await setUp('value="cat"');
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+
+    await reset(page);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(searchEvents).not.toHaveReceivedEvent();
+  });
+
+  const people = [
+    { id: 'ada', text: 'Ada Lovelace' },
+    { id: 'grace', text: 'Grace Hopper' },
+    { id: 'katherine', text: 'Katherine Johnson' },
+  ];
+
+  const withPeople = async (attributes: string) => {
+    const page = await newE2EPage();
+    await page.setContent(
+      `<form><pds-combobox component-id="people" label="Person" name="person" async-url="/api/people" ${attributes}></pds-combobox></form>`,
+    );
+    await page.waitForChanges();
+
+    const searches: string[] = [];
+    let failures = 0;
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/people') {
+        void request.continue();
+        return;
+      }
+      const search = url.searchParams.get('search') ?? '';
+      searches.push(search);
+      if (failures > 0) {
+        failures--;
+        void request.respond({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      const results = people.filter(person => person.text.toLowerCase().includes(search.toLowerCase()));
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: results.length }) });
+    });
+    const failNextSearch = () => {
+      failures++;
+    };
+    return { page, searches, failNextSearch };
+  };
+
+  const optionCount = (page: E2EPage, count: number) =>
+    page.waitForFunction(
+      expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
+      {},
+      count,
+    );
+
+  it('reopens an async-url field on the unsearched list after a reset', async () => {
+    const { page, searches } = await withPeople('debounce="0"');
+    const input = await page.find('pds-combobox >>> input');
+    await input.click();
+    await optionCount(page, 3);
+    await input.type('gr');
+    await optionCount(page, 1);
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    await reset(page);
+    await input.click();
+    await optionCount(page, 3);
+
+    expect(searches[searches.length - 1]).toBe('');
+    expect((await state(page)).value).toBe('');
+  });
+
+  it('loads the unsearched list on the next open when the reload after a reset fails', async () => {
+    const { page, searches, failNextSearch } = await withPeople('debounce="0"');
+    const input = await page.find('pds-combobox >>> input');
+    await input.click();
+    await optionCount(page, 3);
+    await input.type('gr');
+    await optionCount(page, 1);
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    const before = searches.length;
+    failNextSearch();
+    await reset(page);
+    await page.waitForFunction(() => !document.querySelector('pds-combobox')!.loading);
+    await page.waitForChanges();
+    expect(searches.slice(before)).toEqual(['']);
+
+    await input.click();
+    await optionCount(page, 3);
+    expect(searches.slice(before)).toEqual(['', '']);
+  });
+
+  it('tells search listeners the panel search is empty again after a reset', async () => {
+    const { page } = await withPeople('trigger="button" panel-search');
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+    await optionCount(page, 3);
+    const typed = searchEvents.next();
+    await page.keyboard.type('gr');
+    expect((await typed).value.detail).toEqual({ query: 'gr' });
+
+    const cleared = searchEvents.next();
+    await reset(page);
+
+    expect((await cleared).value.detail).toEqual({ query: '' });
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await optionCount(page, 3);
+  });
+
+  it('has no axe violations after a reset', async () => {
+    const { page } = await setUp('value="cat"');
+    await reset(page);
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+});
