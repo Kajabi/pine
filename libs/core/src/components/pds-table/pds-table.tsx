@@ -181,6 +181,7 @@ export class PdsTable {
   }
 
   private attachLifecycleBoundSetup() {
+    if (!this.el.isConnected) return;
     this.detachLifecycleBoundSetup();
 
     if (this.responsive) {
