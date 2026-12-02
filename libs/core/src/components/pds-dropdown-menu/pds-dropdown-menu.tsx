@@ -295,20 +295,25 @@ export class PdsDropdownMenu implements BasePdsProps {
   }
 
   // Inside another component's shadow root, document.activeElement is that component's host, not the focused item.
-  private focusedElement(): Element | null {
-    return (this.host.getRootNode() as Document | ShadowRoot).activeElement;
+  // A trigger or item passed through a wrapper's slot sits in another tree from the menu, so focus is read from its own.
+  private focusedElement(node: Node): Element | null {
+    return (node.getRootNode() as Document | ShadowRoot).activeElement;
+  }
+
+  private isTriggerFocused(): boolean {
+    return this.triggerEl != null && this.focusedElement(this.triggerEl) === this.triggerEl;
   }
 
   // Outside clicks and scripted closes leave focus where it is; only focus in the menu or on its trigger returns.
   private isFocusInMenu(): boolean {
-    const focused = this.focusedElement();
-    return focused != null && this.host.contains(focused);
+    const focused = this.focusedElement(this.host);
+    return (focused != null && this.host.contains(focused)) || this.isTriggerFocused() || this.getFocusedItemIndex() !== -1;
   }
 
   // A trigger whose host can't take focus itself, such as pds-chip, passes it to the control inside.
   private focusTrigger(preventScroll = false) {
     this.triggerEl.focus({ preventScroll });
-    if (this.focusedElement() === this.triggerEl) return;
+    if (this.isTriggerFocused()) return;
     this.triggerEl.shadowRoot?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')?.focus({ preventScroll });
   }
 
@@ -333,12 +338,10 @@ export class PdsDropdownMenu implements BasePdsProps {
 
   // Get the index of the currently focused menu item
   private getFocusedItemIndex(): number {
-    const activeElement = this.focusedElement() as MenuItemElement | null;
-    if (!activeElement) return -1;
-
     // For raw elements, check direct match
     // For pds-dropdown-menu-item, also check if the active element is inside the shadow root
     return this.menuItems.findIndex(item => {
+      const activeElement = this.focusedElement(item);
       if (item === activeElement) return true;
 
       // Check if activeElement is inside the item's shadow root (for pds-dropdown-menu-item)
@@ -455,7 +458,7 @@ export class PdsDropdownMenu implements BasePdsProps {
     if (currentIndex === -1) {
       // The menu sits after the trigger, so Shift+Tab from the trigger leaves it behind. So does Shift+Tab
       // from outside the menu, where focus stays after a mouse open in Safari.
-      if (event.shiftKey && (this.focusedElement() === this.triggerEl || !this.isFocusInMenu())) this.closeDropdown();
+      if (event.shiftKey && (this.isTriggerFocused() || !this.isFocusInMenu())) this.closeDropdown();
       return;
     }
 
