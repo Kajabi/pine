@@ -3829,6 +3829,39 @@ describe('pds-combobox form reset', () => {
     expect((await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.value))).toBe('');
   });
 
+  it('sends an empty search after a reset that follows a search', async () => {
+    const { page } = await setUp();
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    const typed = searchEvents.next();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    expect((await typed).value.detail).toEqual({ query: 'do' });
+
+    const cleared = searchEvents.next();
+    await reset(page);
+    expect((await cleared).value.detail).toEqual({ query: '' });
+  });
+
+  it('replaces a search still waiting on its debounce with an empty one', async () => {
+    const { page } = await setUp();
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    const first = searchEvents.next();
+    await (await page.find('pds-combobox >>> input')).type('do');
+    await reset(page);
+
+    expect((await first).value.detail).toEqual({ query: '' });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(searchEvents.length).toBe(1);
+  });
+
+  it('sends no search on a reset when nothing was searched', async () => {
+    const { page } = await setUp('value="cat"');
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+
+    await reset(page);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(searchEvents).not.toHaveReceivedEvent();
+  });
+
   const people = [
     { id: 'ada', text: 'Ada Lovelace' },
     { id: 'grace', text: 'Grace Hopper' },
