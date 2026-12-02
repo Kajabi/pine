@@ -43,8 +43,6 @@ Your assistant picks these tools itself; you don't call them by hand. Knowing th
 - `validate_pine_layout` - checks markup against Pine's layout rules and returns each violation with a fix
 - `validate_ui_generation` - runs the full validation workflow on generated UI and auto-fixes mobile-first violations
 
-**Deprecated** (still available, to be removed in a future release): `review_generated_layout` (use `validate_pine_layout`), `fix_layout_issues` (use `validate_pine_layout` or `validate_ui_generation`) and `should_engage_pine_workflow` (call `get_pine_context_for_generation` before generating and `validate_ui_generation` after).
-
 Clients that support MCP resources can also read `pine://components`, `pine://components/{componentName}`, `pine://tokens/semantic`, `pine://tokens/core` and `pine://icons`.
 
 ## Connect Your Assistant

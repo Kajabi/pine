@@ -84,8 +84,6 @@ Full loop details and how to read validator output: `reference/validation.md`.
   are silently dropped) — see `reference/components.md`.
 - **Never** guess an icon name (it's `remove`, not `x`) — see `reference/icons.md`.
 - **Never** skip step 4. Unvalidated Pine is not done Pine.
-- **Never** call the deprecated tools `should_engage_pine_workflow`,
-  `review_generated_layout`, or `fix_layout_issues` — see `reference/validation.md`.
 - **Never** fall back to trained memory when the MCP is unavailable — stop instead.
 
 ## Reference files (load lazily, only when the step applies)
