@@ -3829,15 +3829,16 @@ describe('pds-combobox form reset', () => {
     expect((await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.value))).toBe('');
   });
 
-  it('reopens an async-url field on the unsearched list after a reset', async () => {
-    const people = [
-      { id: 'ada', text: 'Ada Lovelace' },
-      { id: 'grace', text: 'Grace Hopper' },
-      { id: 'katherine', text: 'Katherine Johnson' },
-    ];
+  const people = [
+    { id: 'ada', text: 'Ada Lovelace' },
+    { id: 'grace', text: 'Grace Hopper' },
+    { id: 'katherine', text: 'Katherine Johnson' },
+  ];
+
+  const withPeople = async (attributes: string) => {
     const page = await newE2EPage();
     await page.setContent(
-      '<form><pds-combobox component-id="people" label="Person" name="person" async-url="/api/people" debounce="0"></pds-combobox></form>',
+      `<form><pds-combobox component-id="people" label="Person" name="person" async-url="/api/people" ${attributes}></pds-combobox></form>`,
     );
     await page.waitForChanges();
 
@@ -3854,27 +3855,50 @@ describe('pds-combobox form reset', () => {
       const results = people.filter(person => person.text.toLowerCase().includes(search.toLowerCase()));
       void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: results.length }) });
     });
-    const optionCount = (count: number) =>
-      page.waitForFunction(
-        expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
-        {},
-        count,
-      );
+    return { page, searches };
+  };
 
+  const optionCount = (page: E2EPage, count: number) =>
+    page.waitForFunction(
+      expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
+      {},
+      count,
+    );
+
+  it('reopens an async-url field on the unsearched list after a reset', async () => {
+    const { page, searches } = await withPeople('debounce="0"');
     const input = await page.find('pds-combobox >>> input');
     await input.click();
-    await optionCount(3);
+    await optionCount(page, 3);
     await input.type('gr');
-    await optionCount(1);
+    await optionCount(page, 1);
     await page.keyboard.press('Escape');
     await page.waitForChanges();
 
     await reset(page);
     await input.click();
-    await optionCount(3);
+    await optionCount(page, 3);
 
     expect(searches[searches.length - 1]).toBe('');
     expect((await state(page)).value).toBe('');
+  });
+
+  it('tells search listeners the panel search is empty again after a reset', async () => {
+    const { page } = await withPeople('trigger="button" panel-search');
+    const searchEvents = await page.spyOnEvent('pdsComboboxSearch');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.tagName === 'INPUT');
+    await optionCount(page, 3);
+    const typed = searchEvents.next();
+    await page.keyboard.type('gr');
+    expect((await typed).value.detail).toEqual({ query: 'gr' });
+
+    const cleared = searchEvents.next();
+    await reset(page);
+
+    expect((await cleared).value.detail).toEqual({ query: '' });
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await optionCount(page, 3);
   });
 
   it('has no axe violations after a reset', async () => {
