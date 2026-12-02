@@ -3641,7 +3641,10 @@ describe('pds-multiselect form reset', () => {
             respond = () => resolve({ ok: true, json: () => Promise.resolve({ id: '3', text: 'Launch' }) });
           }),
       ) as unknown as typeof fetch;
-      const { page, component, changes } = await setUp(`value='["1"]' create-url="/api/tags"`);
+      const { page, component } = await setUp(`value='["1"]' create-url="/api/tags"`);
+      const events: string[] = [];
+      page.root.addEventListener('pdsMultiselectCreate', () => events.push('create'));
+      page.root.addEventListener('pdsMultiselectChange', () => events.push('change'));
 
       const creating = component['createOption']('Launch');
       respond();
@@ -3649,7 +3652,7 @@ describe('pds-multiselect form reset', () => {
       await page.waitForChanges();
 
       expect(component.value).toEqual(['1', '3']);
-      expect(changes).toHaveBeenCalledTimes(1);
+      expect(events).toEqual(['create', 'change']);
     });
   });
 });

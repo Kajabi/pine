@@ -1636,6 +1636,33 @@ describe('pds-multiselect form reset', () => {
     ).toEqual({ open: false, trigger: true, value: [] });
   });
 
+  it("leaves focus on a control inside the slotted trigger", async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-multiselect component-id="tags" label="Tags" name="tags" hide-label value='["1"]'>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+          <div slot="trigger" id="trigger" tabindex="0"><button type="button" id="inner">Pick tags</button></div>
+        </pds-multiselect>
+      </form>
+    `);
+    await page.waitForChanges();
+    await page.click('#inner');
+    await waitForSearchFocus(page);
+
+    await page.evaluate(() => document.getElementById('inner')!.focus());
+    await page.waitForChanges();
+    await settle();
+    expect(await isPanelOpen(page)).toBe(true);
+
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+
+    expect(await isPanelOpen(page)).toBe(false);
+    expect(await activeId(page)).toBe('inner');
+  });
+
   it('leaves focus where it is when it was outside the open panel', async () => {
     const { page } = await setUp(`value='["1"]'`);
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button type="button" id="outside">Outside</button>'));
