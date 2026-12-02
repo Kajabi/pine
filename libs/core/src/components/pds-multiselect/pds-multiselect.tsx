@@ -1985,7 +1985,6 @@ export class PdsMultiselect {
                   aria-expanded={this.isOpen ? 'true' : 'false'}
                   aria-haspopup="listbox"
                   aria-labelledby={this.label ? `${this.componentId}-label` : undefined}
-                  aria-required={this.required ? 'true' : undefined}
                   aria-describedby={assignDescription(
                     this.componentId,
                     this.invalid || !!this.errorMessage,
@@ -2012,7 +2011,6 @@ export class PdsMultiselect {
                 }}
                 id={this.componentId}
                 disabled={this.disabled}
-                aria-required={this.required ? 'true' : undefined}
                 aria-expanded={this.isOpen ? 'true' : 'false'}
                 aria-haspopup="listbox"
                 aria-describedby={assignDescription(

@@ -1095,9 +1095,7 @@ describe('pds-multiselect', () => {
 
       expect(await validity(page)).toEqual({ valueMissing: true, message: DEFAULT_MESSAGE });
       expect(errors).toEqual([]);
-      // `required` puts aria-required on the trigger button, which axe reports as aria-allowed-attr.
-      // That predates the required message, so the rule is off here.
-      expect(formatViolations(await runAxe(page, { rules: { 'aria-allowed-attr': { enabled: false } } }))).toBe('');
+      expect(formatViolations(await runAxe(page))).toBe('');
     });
 
     it('reports required-message, and its new text when it changes', async () => {
@@ -1144,6 +1142,68 @@ describe('pds-multiselect', () => {
 
       expect(await validity(page)).toEqual({ valueMissing: false, message: '' });
     });
+  });
+
+  describe('required trigger', () => {
+    const render = async (attributes: string) => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-multiselect component-id="tags" label="Tags" ${attributes}>
+          <option value="1">Bestsellers</option>
+          <option value="2">Webinar</option>
+        </pds-multiselect>
+      `);
+      await page.waitForChanges();
+      return page;
+    };
+
+    for (const [variant, attributes, selector] of [
+      ['built-in trigger', '', '.pds-multiselect__trigger'],
+      ['inline-pill toggle', 'selected-display="pill" pill-position="inline"', '.pds-multiselect__pill-toggle'],
+    ]) {
+      const trigger = `pds-multiselect >>> ${selector}`;
+
+      describe(`with the ${variant}`, () => {
+        it('exposes the same trigger, with no axe violations, whether or not it is required', async () => {
+          const page = await render(`${attributes} required`);
+          const exposed = async () => {
+            const root = (await page.$(trigger)) ?? undefined;
+            const { role, name, expanded, haspopup, required } =
+              (await page.accessibility.snapshot({ root, interestingOnly: false })) ?? {};
+            return { role, name, expanded, haspopup, required };
+          };
+          const button = { role: 'button', name: 'Tags', expanded: false, haspopup: 'listbox' };
+
+          expect(await exposed()).toEqual(button);
+          expect(formatViolations(await runAxe(page))).toBe('');
+
+          await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+            el.required = false;
+          });
+          await page.waitForChanges();
+
+          expect(await exposed()).toEqual(button);
+          expect(formatViolations(await runAxe(page))).toBe('');
+        });
+
+        it('opens, selects and closes from the keyboard when required', async () => {
+          const page = await render(`${attributes} required`);
+          await page.focus(trigger);
+
+          await page.keyboard.press('ArrowDown');
+          await waitForSearchFocus(page);
+          await page.keyboard.press('ArrowDown');
+          await page.keyboard.press('Enter');
+          await page.waitForChanges();
+          expect(await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => el.value)).toEqual(['1']);
+
+          await page.keyboard.press('Escape');
+          await page.waitForChanges();
+          expect(await isPanelOpen(page)).toBe(false);
+          expect(await page.$eval(trigger, el => (el.getRootNode() as ShadowRoot).activeElement === el)).toBe(true);
+        });
+      });
+    }
   });
 
   describe('axe', () => {

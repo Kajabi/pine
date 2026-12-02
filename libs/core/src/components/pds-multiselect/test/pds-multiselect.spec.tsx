@@ -760,24 +760,18 @@ describe('pds-multiselect', () => {
   });
 
   describe('required validation', () => {
-    it('renders with required attribute', async () => {
+    it.each([
+      ['built-in trigger', '', '.pds-multiselect__trigger'],
+      ['inline-pill toggle', 'selected-display="pill" pill-position="inline"', '.pds-multiselect__pill-toggle'],
+    ])('keeps aria-required off the %s, which the button role does not support', async (_name, attributes, selector) => {
       const page = await newSpecPage({
         components: [PdsMultiselect],
-        html: `<pds-multiselect component-id="test" required></pds-multiselect>`,
+        html: `<pds-multiselect component-id="test" label="Tags" required ${attributes}></pds-multiselect>`,
       });
 
-      const trigger = page.root.shadowRoot.querySelector('.pds-multiselect__trigger') as HTMLButtonElement;
-      expect(trigger.getAttribute('aria-required')).toBe('true');
-    });
-
-    it('does not have required attribute when not set', async () => {
-      const page = await newSpecPage({
-        components: [PdsMultiselect],
-        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
-      });
-
-      const trigger = page.root.shadowRoot.querySelector('.pds-multiselect__trigger') as HTMLButtonElement;
-      expect(trigger.getAttribute('aria-required')).toBeNull();
+      const trigger = page.root.shadowRoot.querySelector(selector);
+      expect(trigger).not.toBeNull();
+      expect(trigger.hasAttribute('aria-required')).toBe(false);
     });
 
     it('is valid when required and has selections', async () => {
