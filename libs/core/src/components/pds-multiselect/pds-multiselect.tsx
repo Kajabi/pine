@@ -1356,13 +1356,8 @@ export class PdsMultiselect {
 
       const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
 
-      // Check if focus is within our component's shadow root
-      const isInShadowRoot = this.el.shadowRoot?.contains(activeElement);
-
-      // Also check the host itself and its light DOM, where slotted trigger and footer content live
-      const isInHost = this.el.contains(activeElement);
-
-      if (!isInShadowRoot && !isInHost) {
+      // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
+      if (!this.el.contains(activeElement)) {
         this.pdsMultiselectDismiss.emit();
         this.closeDropdown();
       }
