@@ -28,7 +28,6 @@ type MenuItemElement = HTMLPdsDropdownMenuItemElement | HTMLAnchorElement | HTML
   shadow: true,
 })
 export class PdsDropdownMenu implements BasePdsProps {
-  private slotEl: HTMLSlotElement;
   private triggerEl: HTMLElement;
   private panelEl: HTMLPdsBoxElement;
   private isOpen: boolean = false;
@@ -86,11 +85,15 @@ export class PdsDropdownMenu implements BasePdsProps {
     this.openCount++;
   }
 
-  private handleTriggerSlotChange = (event: Event) => {
-    this.slotEl = event.target as HTMLSlotElement;
+  // Flattened, so content a wrapper passes through its own slot counts. Read from currentTarget, as a slotchange
+  // from that wrapper's slot bubbles here with the wrapper's slot as its target.
+  private slottedElements(event: Event): Element[] {
+    return (event.currentTarget as HTMLSlotElement).assignedElements({ flatten: true });
+  }
 
+  private handleTriggerSlotChange = (event: Event) => {
     // Get all elements assigned to this slot
-    const assignedElements = this.slotEl.assignedElements();
+    const assignedElements = this.slottedElements(event);
 
     this.triggerEl = assignedElements[0] as HTMLElement;
     if (this.triggerEl) {
@@ -129,14 +132,12 @@ export class PdsDropdownMenu implements BasePdsProps {
   }
 
   private handleHeaderSlotChange = (event: Event) => {
-    this.hasHeader = (event.target as HTMLSlotElement).assignedElements().length > 0;
+    this.hasHeader = this.slottedElements(event).length > 0;
   }
 
   private handleSlotChange = (event: Event) => {
-    this.slotEl = event.target as HTMLSlotElement;
-
     // Get all elements assigned to this slot
-    const assignedElements = this.slotEl.assignedElements();
+    const assignedElements = this.slottedElements(event);
 
     // Allowed elements: pds-dropdown-menu-item, pds-dropdown-menu-separator, <a>, <button>
     // Raw <a> and <button> elements are allowed for edge cases requiring native browser/framework
