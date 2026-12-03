@@ -4,9 +4,14 @@ import { formatViolations, runAxe } from '../../../utils/test/axe';
 describe('pds-toast', () => {
   // The toast slides in when it first renders, so a click aimed at the moving dismiss button can land beside it.
   const waitForSlideIn = (page: E2EPage) =>
-    page.waitForFunction(() => document.querySelector('pds-toast')!.shadowRoot!.getAnimations().length === 0, {
-      timeout: 3000,
-    });
+    page.waitForFunction(
+      () =>
+        !document
+          .querySelector('pds-toast')!
+          .shadowRoot!.getAnimations()
+          .some((animation) => (animation as CSSAnimation).animationName === 'pds-toast-animate-in'),
+      { timeout: 3000 },
+    );
 
   it('renders', async () => {
     const page = await newE2EPage();
