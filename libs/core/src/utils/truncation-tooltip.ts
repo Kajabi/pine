@@ -47,6 +47,41 @@ export interface TruncationTooltipOptions {
 export const FOCUSABLE_WRAPPER =
   'a[href], button, summary, pds-button, pds-link, pds-tab, pds-dropdown-menu-item, [role="option"], [role="treeitem"]';
 
+// Re-runs setup for each clipped label bound to its wrapping control, keyed by host, so a clipped label
+// that joins the same control later can take that control's focus away from it.
+const labelsUsingWrapper = new WeakMap<HTMLElement, () => void>();
+
+type ClippedLabel = HTMLElement & { truncate?: boolean; maxWidth?: string };
+
+/**
+ * The control around `hostEl` whose focus shows its tooltip, or `null` when `hostEl` keeps a tab stop of its own.
+ *
+ * One focus on a shared control would open every clipped label's tooltip at once, so a `pds-text` or `pds-chip`
+ * whose control holds another clipped one gets `null`, and one bound to that control before lets go: its `rebind`
+ * runs again. Call `releaseWrapperFocus` with the same host when its tooltip is torn down.
+ */
+export function claimWrapperFocus(hostEl: HTMLElement, rebind: () => void): HTMLElement | null {
+  const wrapper = hostEl.closest<HTMLElement>(FOCUSABLE_WRAPPER);
+  if (wrapper === null) return null;
+
+  let shared = false;
+  wrapper.querySelectorAll<ClippedLabel>('pds-text, pds-chip').forEach((other) => {
+    // The property counts too: setting it runs setup before the next render reflects the attribute.
+    if (other !== hostEl && (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width'))) {
+      shared = true;
+      labelsUsingWrapper.get(other)?.();
+    }
+  });
+  if (shared) return null;
+
+  labelsUsingWrapper.set(hostEl, rebind);
+  return wrapper;
+}
+
+export function releaseWrapperFocus(hostEl: HTMLElement): void {
+  labelsUsingWrapper.delete(hostEl);
+}
+
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 const DOCUMENT_FRAGMENT_NODE = 11;

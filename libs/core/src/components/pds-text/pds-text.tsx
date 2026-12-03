@@ -1,11 +1,7 @@
 import { Component, h, Prop, Element, Watch } from '@stencil/core';
 import { setColor } from '../../utils/utils';
-import { FOCUSABLE_WRAPPER, setupTruncationTooltip } from '../../utils/truncation-tooltip';
+import { claimWrapperFocus, releaseWrapperFocus, setupTruncationTooltip } from '../../utils/truncation-tooltip';
 import { TEXT_SIZES, TextSizeType } from '../../utils/types';
-
-// Re-runs setup for each text bound to its wrapping control, keyed by host, so a truncated
-// text that joins the same control later can take that control's focus away from it.
-const textsUsingWrapper = new WeakMap<HTMLElement, () => void>();
 
 /**
  * @part content - The text content container
@@ -147,34 +143,19 @@ export class PdsText {
     this.destroyTruncationTooltip();
 
     if (this.contentEl) {
-      const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
-      // A pds-chip with a max width binds its tooltip to the wrapper too.
-      const others = wrapper === null ? [] : wrapper.querySelectorAll<HTMLPdsTextElement & HTMLPdsChipElement>('pds-text, pds-chip');
-      // One focus on a shared wrapper would open every clipped text's tooltip at once, so texts sharing one each keep
-      // their own stop, and a text bound before this one joined lets go: this one's focus bubbles to the wrapper too.
-      let sharesWrapper = false;
-      for (let i = 0; i < others.length; i++) {
-        const other = others[i];
-        // The property counts too: setting `truncate` runs setup before the next render reflects the attribute.
-        if (other !== this.el && (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width'))) {
-          sharesWrapper = true;
-          textsUsingWrapper.get(other)?.();
-        }
-      }
-      const usesWrapper = wrapper !== null && !sharesWrapper;
+      const wrapper = claimWrapperFocus(this.el, () => this.initTruncationTooltip());
       this.truncationCleanup = setupTruncationTooltip({
         hostEl: this.el,
         contentEl: this.contentEl,
         // A wrapping link or button already takes focus, so its focus reveals the text instead of a nested tab stop.
-        manageTabIndex: !usesWrapper,
-        focusEl: usesWrapper ? wrapper : this.el,
+        manageTabIndex: wrapper === null,
+        focusEl: wrapper ?? this.el,
       });
-      if (usesWrapper) textsUsingWrapper.set(this.el, () => this.initTruncationTooltip());
     }
   }
 
   private destroyTruncationTooltip() {
-    textsUsingWrapper.delete(this.el);
+    releaseWrapperFocus(this.el);
     if (this.truncationCleanup) {
       this.truncationCleanup();
       this.truncationCleanup = null;
