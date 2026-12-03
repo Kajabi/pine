@@ -240,22 +240,32 @@ describe('pds-text inside a focusable control', () => {
 
   it('keeps its own tab stop beside a clipped chip in the same control, so their tooltips never stack', async () => {
     const page = await newE2EPage();
-    await page.setContent(`<a href="#">${CLIPPED_TEXT}<pds-chip max-width="60px">${LONG_TEXT}</pds-chip></a>`);
+    const chipLabel = 'A long chip label that cannot fit';
+    await page.setContent(`<a href="#">${CLIPPED_TEXT}<pds-chip max-width="60px">${chipLabel}</pds-chip></a>`);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('pds-text, pds-chip')).every((el) => el.classList.contains('hydrated')),
+    );
+
+    const tooltipTexts = () =>
+      page.$$eval('.pds-truncation-tooltip', (els) => els.map((el) => el.textContent.trim()));
 
     expect(await contentTabindex(page)).toBe('0');
 
     await page.keyboard.press('Tab');
-    await page.waitForChanges();
+    await waitOutHideDelay();
 
-    expect(await page.$$eval('.pds-truncation-tooltip', (els) => els.length)).toBe(1);
+    expect(await tooltipTexts()).toEqual([]);
 
     await page.keyboard.press('Tab');
     await waitOutHideDelay();
 
     expect(await contentHasFocus(page)).toBe(true);
-    expect(await page.$$eval('.pds-truncation-tooltip', (els) => els.map((el) => el.textContent.trim()))).toEqual([
-      LONG_TEXT,
-    ]);
+    expect(await tooltipTexts()).toEqual([LONG_TEXT]);
+
+    await page.keyboard.press('Tab');
+    await waitOutHideDelay();
+
+    expect(await tooltipTexts()).toEqual([chipLabel]);
   });
 
   it.each(['added to', 'switched on inside'])(
