@@ -4,6 +4,7 @@ import { basename, dirname, join, relative, resolve } from 'path';
 const SRC_DIR = resolve(__dirname, '../..');
 const STYLES_DIR = join(dirname(require.resolve('@kajabi-ui/styles/package.json')), 'dist/pine');
 const COMPONENT_TOKENS_DIR = join(STYLES_DIR, 'components');
+const GLOBAL_DIR = join(SRC_DIR, 'global');
 
 // Undefined today; drop an entry once its reference points at a real token.
 const KNOWN_UNDEFINED = [
@@ -41,10 +42,15 @@ const declaredNames = (source: string) => Array.from(source.matchAll(/(--pine-[\
 // Whole names only: one followed by `#{`, `${` or `*` is built at runtime or is a wildcard in prose.
 const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*(--pine-[\w-]+)\s*[,)]/g), (match) => match[1]);
 
+// The file names a folder loads through `styleUrls` or `@use`, so a sheet named only in prose doesn't count.
+const loadedNames = (source: string) => new Set(Array.from(source.matchAll(/['"]([^'"\n]+?)(?:\.s?css)?['"]/g), (match) => basename(match[1])));
+
+const isScss = ({ file }: { file: string }) => file.endsWith('.scss');
+
 describe('--pine-* token references', () => {
   it('references only tokens that @kajabi-ui/styles or Pine declares where they are used', () => {
     const sources = listFiles(SRC_DIR, ['.scss', '.ts', '.tsx']).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
-    // A component's token sheet declares on its :host, so it only reaches components whose folder loads it.
+    // A component's token sheet or stylesheet declares on its own :host, so it only reaches the folder that loads it.
     const sheets = listFiles(STYLES_DIR, ['.css']).map((file) => ({
       name: basename(file, '.css'),
       scoped: file.startsWith(COMPONENT_TOKENS_DIR),
@@ -52,16 +58,17 @@ describe('--pine-* token references', () => {
     }));
     const declaredEverywhere = new Set([
       ...sheets.filter((sheet) => !sheet.scoped).flatMap((sheet) => sheet.tokens),
-      ...sources.filter(({ file }) => file.endsWith('.scss')).flatMap(({ text }) => declaredNames(text)),
+      ...sources.filter((source) => isScss(source) && source.file.startsWith(GLOBAL_DIR)).flatMap(({ text }) => declaredNames(text)),
     ]);
     const folders = new Map<string, typeof sources>();
     for (const source of sources) folders.set(dirname(source.file), [...(folders.get(dirname(source.file)) ?? []), source]);
 
     const undeclared = Array.from(folders.values()).flatMap((folderSources) => {
-      const folderText = folderSources.map(({ text }) => text).join('\n');
+      const loaded = loadedNames(folderSources.map(({ text }) => text).join('\n'));
       const declared = new Set([
         ...declaredEverywhere,
-        ...sheets.filter((sheet) => sheet.scoped && folderText.includes(sheet.name)).flatMap((sheet) => sheet.tokens),
+        ...folderSources.filter(isScss).flatMap(({ text }) => declaredNames(text)),
+        ...sheets.filter((sheet) => sheet.scoped && loaded.has(sheet.name)).flatMap((sheet) => sheet.tokens),
       ]);
       return folderSources.flatMap(({ file, text }) =>
         referencedNames(text)
