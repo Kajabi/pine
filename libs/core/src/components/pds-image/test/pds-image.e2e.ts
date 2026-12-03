@@ -333,6 +333,21 @@ describe('pds-image events', () => {
       expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
     });
 
+    it.each([
+      ['a srcset', `${svg(30, 30)} 1x`],
+      ['an empty srcset', ''],
+    ])('loads again once %s is added to an image that only had a src', async (_label, srcset) => {
+      const page = await newE2EPage();
+      await renderImage(page, svg(30, 30));
+      await imageEvents(page, 1);
+
+      await page.evaluate((value) => document.querySelector('pds-image').setAttribute('srcset', value), srcset);
+      const events = await imageEvents(page, 2);
+
+      expect(events[1].type).toBe('pdsImageLoad');
+      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
     it('matches a style keyed on its state attribute', async () => {
       const page = await newE2EPage();
       await renderImage(page, broken);
