@@ -507,7 +507,7 @@ Hovering a clipped label shows the full text in a tooltip. What keyboard focus d
 
 - **On its own**: the clipped label of a `text` or `tag` chip gets its own tab stop, and keyboard focus on it shows the tooltip.
 - **`dropdown` variant**: the chip's button is the tab stop, and keyboard focus on it shows the tooltip. The label adds no tab stop.
-- **Inside a control that takes focus**, such as a `pds-button`, a link or a focusable listbox option: the chip adds no tab stop, and keyboard focus on the control shows the tooltip. When the control also holds another chip with a `max-width` or a truncated `pds-text`, each keeps its own tab stop and focus on the control shows neither tooltip; in a menu item, listbox option or tree item, they show on hover only.
+- **Inside a control that takes focus**, such as a `pds-button`, a link or a focusable listbox option: the chip adds no tab stop, and keyboard focus on the control shows the tooltip. When the control also holds another chip with a `max-width` or a truncated `pds-text`, each keeps its own tab stop and focus on the control shows neither tooltip, arrow-key focus on a menu item, listbox option or tree item included.
 - **In a listbox that uses `aria-activedescendant`**: the options never take focus, so the tooltip shows on hover only.
 - **Inside an `aria-hidden="true"` element**: the chip adds no tab stop, and the tooltip shows on hover only.
 
