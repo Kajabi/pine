@@ -965,10 +965,7 @@ describe('truncation-tooltip', () => {
     };
 
     it('gives no control to a label outside one', () => {
-      const chip = document.createElement('pds-chip');
-      document.body.appendChild(chip);
-
-      expect(claimWrapperFocus(chip, jest.fn())).toBeNull();
+      expect(claimWrapperFocus(document.createElement('pds-chip'), null, jest.fn())).toBe(false);
     });
 
     it('gives the control to the only clipped label inside it', () => {
@@ -976,7 +973,7 @@ describe('truncation-tooltip', () => {
       add('<pds-chip></pds-chip>');
       add('<pds-text></pds-text>');
 
-      expect(claimWrapperFocus(chip, jest.fn())).toBe(link);
+      expect(claimWrapperFocus(chip, link, jest.fn())).toBe(true);
     });
 
     it.each([
@@ -985,27 +982,27 @@ describe('truncation-tooltip', () => {
     ])('keeps the control from a label beside %s, and has the label bound to it before let go', (_name, markup) => {
       const first = add('<pds-chip max-width="60px"></pds-chip>');
       const rebindFirst = jest.fn();
-      expect(claimWrapperFocus(first, rebindFirst)).toBe(link);
+      expect(claimWrapperFocus(first, link, rebindFirst)).toBe(true);
 
-      expect(claimWrapperFocus(add(markup), jest.fn())).toBeNull();
+      expect(claimWrapperFocus(add(markup), link, jest.fn())).toBe(false);
       expect(rebindFirst).toHaveBeenCalledTimes(1);
     });
 
     it('counts a max-width set as a property before the attribute reflects it', () => {
       const text = add('<pds-text truncate></pds-text>');
-      const chip = add('<pds-chip></pds-chip>') as HTMLElement & { maxWidth?: string };
+      const chip = add('<pds-chip></pds-chip>') as HTMLPdsChipElement;
       chip.maxWidth = '60px';
 
-      expect(claimWrapperFocus(text, jest.fn())).toBeNull();
+      expect(claimWrapperFocus(text, link, jest.fn())).toBe(false);
     });
 
     it('no longer has a released label let go', () => {
       const first = add('<pds-chip max-width="60px"></pds-chip>');
       const rebindFirst = jest.fn();
-      claimWrapperFocus(first, rebindFirst);
+      claimWrapperFocus(first, link, rebindFirst);
       releaseWrapperFocus(first);
 
-      claimWrapperFocus(add('<pds-chip max-width="60px"></pds-chip>'), jest.fn());
+      claimWrapperFocus(add('<pds-chip max-width="60px"></pds-chip>'), link, jest.fn());
       expect(rebindFirst).not.toHaveBeenCalled();
     });
   });
