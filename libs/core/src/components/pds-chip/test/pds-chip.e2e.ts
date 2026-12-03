@@ -3,6 +3,7 @@ import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 const LONG_LABEL = 'A very long label that would otherwise overflow the chip';
+const LONG_TEXT = 'A very long title that would otherwise overflow the text';
 
 const truncationTooltipText = (page: E2EPage) =>
   page.evaluate(() => document.querySelector('.pds-truncation-tooltip')?.textContent.trim() ?? null);
@@ -392,8 +393,6 @@ describe('pds-chip', () => {
   });
 
   describe('beside a clipped text inside the wrapping control', () => {
-    const LONG_TEXT = 'A very long title that would otherwise overflow the text';
-
     const WRAPPERS = [
       ['link', '<a href="#">', '</a>'],
       ['button', '<button type="button">', '</button>'],
@@ -412,6 +411,7 @@ describe('pds-chip', () => {
       await page.setContent(
         `${open}<pds-text truncate style="width: 60px;">${LONG_TEXT}</pds-text><pds-chip max-width="60px">${LONG_LABEL}</pds-chip>${close}`,
       );
+      await waitForHydration(page);
       return page;
     };
 
@@ -420,7 +420,6 @@ describe('pds-chip', () => {
       'keeps a tab stop on each inside a %s, and shows only the tooltip of the stop that has focus',
       async (_name, open, close) => {
         const page = await setContent(open, close);
-        await waitForHydration(page);
 
         await page.keyboard.press('Tab');
         await waitOutHideDelay();
@@ -491,8 +490,6 @@ describe('pds-chip', () => {
 
   describe('beside another clipped chip inside the wrapping control', () => {
     const OTHER_LABEL = 'Another long label that would also overflow the chip';
-    const LONG_TEXT = 'A very long title that would otherwise overflow the text';
-
     it.each([
       ['link', '<a href="#">', '</a>'],
       ['pds-button', '<pds-button variant="unstyled">', '</pds-button>'],
@@ -536,71 +533,10 @@ describe('pds-chip', () => {
       expect(formatViolations(violations)).toBe('');
     });
 
-    it.each(['added to', 'given a max-width inside'])(
-      'takes the control focus back from the first chip when a second clipped chip is %s the control later',
-      async (change) => {
-        const page = await newE2EPage();
-        const plainChip = change === 'added to' ? '' : `<pds-chip>${OTHER_LABEL}</pds-chip>`;
-        await page.setContent(`<a href="#"><pds-chip max-width="60px">${LONG_LABEL}</pds-chip>${plainChip}</a>`);
-        await waitForHydration(page);
+    const CLIPPED_CHIP = `<pds-chip max-width="60px">${LONG_LABEL}</pds-chip>`;
+    const CLIPPED_TEXT = `<pds-text truncate style="width: 60px;">${LONG_TEXT}</pds-text>`;
 
-        expect((await labelTabindexes(page))[0]).toBeNull();
-
-        await page.evaluate((label) => {
-          const link = document.querySelector('a');
-          const second = link.querySelectorAll('pds-chip')[1];
-          if (second) {
-            second.maxWidth = '60px';
-          } else {
-            const chip = document.createElement('pds-chip');
-            chip.setAttribute('max-width', '60px');
-            chip.textContent = label;
-            link.append(chip);
-          }
-        }, OTHER_LABEL);
-        await page.waitForChanges();
-        await waitForHydration(page);
-        await waitOutHideDelay();
-
-        expect(await labelTabindexes(page)).toEqual(['0', '0']);
-
-        await page.keyboard.press('Tab');
-        await waitOutHideDelay();
-        expect(await truncationTooltipTexts(page)).toEqual([]);
-      },
-    );
-
-    it.each([
-      ['clipped chip', `<pds-text truncate style="width: 60px;">${LONG_TEXT}</pds-text>`],
-      ['clipped text', `<pds-chip max-width="60px">${LONG_LABEL}</pds-chip>`],
-    ])('lets go of the control when a %s joins it later', async (joiner, bound) => {
-      const page = await newE2EPage();
-      await page.setContent(`<a href="#">${bound}</a>`);
-      await waitForHydration(page);
-
-      expect(await labelTabindexes(page)).toEqual([null]);
-
-      await page.evaluate(
-        (joinsChip, text, label) => {
-          const el = document.createElement(joinsChip ? 'pds-chip' : 'pds-text');
-          if (joinsChip) {
-            el.setAttribute('max-width', '60px');
-            el.textContent = label;
-          } else {
-            el.setAttribute('truncate', '');
-            el.style.width = '60px';
-            el.textContent = text;
-          }
-          document.querySelector('a').append(el);
-        },
-        joiner === 'clipped chip',
-        LONG_TEXT,
-        LONG_LABEL,
-      );
-      await page.waitForChanges();
-      await waitForHydration(page);
-      await waitOutHideDelay();
-
+    const expectOneTooltipPerStop = async (page: E2EPage) => {
       expect(await labelTabindexes(page)).toEqual(['0', '0']);
 
       await page.keyboard.press('Tab');
@@ -611,6 +547,41 @@ describe('pds-chip', () => {
       await page.keyboard.press('Tab');
       await waitOutHideDelay();
       expect(await truncationTooltipTexts(page)).toHaveLength(1);
+    };
+
+    it.each([
+      ['a second clipped chip', CLIPPED_CHIP, `<pds-chip max-width="60px">${OTHER_LABEL}</pds-chip>`],
+      ['a clipped chip beside a clipped text', CLIPPED_TEXT, CLIPPED_CHIP],
+      ['a clipped text beside a clipped chip', CLIPPED_CHIP, CLIPPED_TEXT],
+    ])('lets go of the control when %s joins it later', async (_name, bound, joiner) => {
+      const page = await newE2EPage();
+      await page.setContent(`<a href="#">${bound}</a>`);
+      await waitForHydration(page);
+
+      expect(await labelTabindexes(page)).toEqual([null]);
+
+      await page.$eval('a', (link, markup) => link.insertAdjacentHTML('beforeend', markup), joiner);
+      await page.waitForChanges();
+      await waitForHydration(page);
+      await waitOutHideDelay();
+
+      await expectOneTooltipPerStop(page);
+    });
+
+    it('lets go of the control when a second chip in it is given a max-width later', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<a href="#">${CLIPPED_CHIP}<pds-chip>${OTHER_LABEL}</pds-chip></a>`);
+      await waitForHydration(page);
+
+      expect(await labelTabindexes(page)).toEqual([null, null]);
+
+      await page.$$eval('pds-chip', (chips) => {
+        chips[1].maxWidth = '60px';
+      });
+      await page.waitForChanges();
+      await waitOutHideDelay();
+
+      await expectOneTooltipPerStop(page);
     });
   });
 
