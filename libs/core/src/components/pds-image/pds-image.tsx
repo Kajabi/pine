@@ -1,4 +1,4 @@
-import { Component, Element, Event, EventEmitter, Host, forceUpdate, h, Prop, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, forceUpdate, h, Prop } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import type { ImageRatioType } from '@utils/types';
 import type { ImageErrorEventDetail, ImageLoadEventDetail } from './image-interface';
@@ -89,7 +89,7 @@ export class PdsImage {
   @Prop({ reflect: true })
   get state(): 'loading' | 'loaded' | 'error' | undefined {
     if (this.src == null && this.srcset == null) return undefined;
-    if (this.settled == null) return 'loading';
+    if (this.settled == null || this.changesSource()) return 'loading';
     return this.settled.type === 'load' ? 'loaded' : 'error';
   }
 
@@ -136,12 +136,22 @@ export class PdsImage {
     forceUpdate(this);
   }
 
-  @Watch('src')
-  @Watch('srcset')
-  handleSourceChange(newValue: string, oldValue: string, propName: string) {
-    // Stencil skips writing a `src` the image already resolves to, so no new load or error follows.
-    if (propName === 'src' && oldValue != null && this.imageEl?.src === newValue) return;
-    this.settled = null;
+  private renderedSource?: { src?: string; srcset?: string };
+
+  // Mirrors when Stencil writes `src` or `srcset` to the image, which starts a new load. It skips
+  // a value the last render already gave it, and a `src` the image already resolves to.
+  private changesSource() {
+    const rendered = this.renderedSource;
+    return rendered != null && (['src', 'srcset'] as const).some((prop) => {
+      const value = this[prop] ?? null;
+      const last = rendered[prop] ?? null;
+      return value !== last && (last == null || value == null || this.imageEl[prop] !== value);
+    });
+  }
+
+  componentWillRender() {
+    if (this.changesSource()) this.settled = null;
+    this.renderedSource = { src: this.src, srcset: this.srcset };
   }
 
   componentDidLoad() {
