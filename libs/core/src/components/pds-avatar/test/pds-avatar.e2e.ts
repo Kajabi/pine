@@ -243,12 +243,15 @@ describe('pds-avatar image fallback', () => {
     expect(formatViolations(await runAxe(page))).toBe('');
   });
 
-  it('keeps the dropdown trigger, badge and status working around the fallback', async () => {
+  it.each([
+    ['initials', 'initials="JD"'],
+    ['default icon', ''],
+  ])('keeps the dropdown trigger, badge and status working around the %s fallback', async (_, initials) => {
     const page = await newE2EPage();
     await page.setContent(`
-      <pds-avatar id="dropdown" alt="Jane Doe" badge="true" dropdown="true" image="${broken}" initials="JD" trigger-label="Account menu"></pds-avatar>
-      <pds-avatar id="badge" alt="Jane Doe" badge="true" image="${broken}" initials="JD"></pds-avatar>
-      <pds-avatar id="status" alt="Jane Doe" image="${broken}" initials="JD" status="online" status-ring="true"></pds-avatar>
+      <pds-avatar id="dropdown" alt="Jane Doe" badge="true" dropdown="true" image="${broken}" ${initials} trigger-label="Account menu"></pds-avatar>
+      <pds-avatar id="badge" alt="Jane Doe" badge="true" image="${broken}" ${initials}></pds-avatar>
+      <pds-avatar id="status" alt="Jane Doe" image="${broken}" ${initials} status="online" status-ring="true"></pds-avatar>
     `);
     await settle(page);
 
