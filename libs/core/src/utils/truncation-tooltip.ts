@@ -49,6 +49,12 @@ export const FOCUSABLE_WRAPPER =
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
+const DOCUMENT_FRAGMENT_NODE = 11;
+
+const isInShadowRoot = (node: Node): boolean => {
+  const root = node.getRootNode();
+  return root.nodeType === DOCUMENT_FRAGMENT_NODE && Boolean((root as ShadowRoot).host);
+};
 
 /**
  * The text `el` actually shows, with every `<slot>` it holds replaced by the
@@ -68,11 +74,10 @@ export function flattenedText(el: Element): string {
 
   const add = (node: Node) => {
     const slot = node as HTMLSlotElement;
-    // `flatten` returns the slot's own children when nothing is assigned, which is what renders then.
-    // Outside a shadow root it returns nothing though the slot still renders them, so they're read as any element's.
-    const assigned = node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function' ? slot.assignedNodes({ flatten: true }) : [];
-    if (assigned.length > 0) {
-      assigned.forEach(add);
+    // Inside a shadow root `flatten` gives exactly what renders, fallback included, even when that's nothing.
+    // Outside one it returns nothing though the slot still renders its children, so they're read as any element's.
+    if (node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function' && isInShadowRoot(slot)) {
+      slot.assignedNodes({ flatten: true }).forEach(add);
     } else if (node.nodeType === ELEMENT_NODE) {
       text += flattenedText(node as Element);
     } else if (node.nodeType === TEXT_NODE) {
