@@ -269,7 +269,7 @@ export class PdsChip {
     // which is already focusable and bubbles focusin to the host, so
     // initTruncationTooltip passes `manageTabIndex: false` there to avoid
     // nesting a second tab stop inside the button. The same goes for a chip
-    // inside a consumer's own focusable control (FOCUSABLE_WRAPPER).
+    // that is the only clipped label in a consumer's own focusable control (FOCUSABLE_WRAPPER).
     const chipContent = isDropdown ? (
       <button class="pds-chip__button" type="button" part="button">
         {this.icon && <pds-icon class="pds-chip__icon" part="icon" icon={this.icon} size={this.iconSize} aria-hidden="true"></pds-icon>}
