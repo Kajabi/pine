@@ -495,232 +495,170 @@ describe('pds-image', () => {
       expect(loadSpy).toHaveBeenCalledTimes(2);
       expect(errorSpy).toHaveBeenCalledTimes(1);
     });
-  });
 
-  describe('state', () => {
-    const setImageState = (img: HTMLImageElement, state: Record<string, unknown>) => {
-      Object.entries(state).forEach(([key, value]) => Object.defineProperty(img, key, { configurable: true, value }));
-    };
+    describe('state', () => {
+      const stateOf = (host: HTMLPdsImageElement) => ({ attribute: host.getAttribute('state'), property: host.state });
 
-    const stateOf = (host: HTMLPdsImageElement) => ({ attribute: host.getAttribute('state'), property: host.state });
+      const renderLoaded = async (html: string) => {
+        const page = await newSpecPage({ components: [PdsImage], html });
+        const img = page.root.shadowRoot.querySelector('img');
+        setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+        img.dispatchEvent(new Event('load'));
+        await page.waitForChanges();
+        return { page, img };
+      };
 
-    // A `decode()` result arrives in a microtask, so the render it queues comes after that.
-    const runDidLoad = async (page: SpecPage) => {
-      page.rootInstance.componentDidLoad();
-      await Promise.resolve();
-      await page.waitForChanges();
-    };
+      // A `decode()` result arrives in a microtask, so the render it queues comes after that.
+      const runDidLoad = async (page: SpecPage) => {
+        page.rootInstance.componentDidLoad();
+        await Promise.resolve();
+        await page.waitForChanges();
+      };
 
-    it('is loading until the image loads, then loaded', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png"></pds-image>`,
-      });
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      it('is loading until the image loads, and loaded by the time pdsImageLoad is emitted', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/a.png"></pds-image>`,
+        });
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+        let stateAtEvent: string | undefined;
+        page.root.addEventListener('pdsImageLoad', () => (stateAtEvent = page.root.state));
+        const img = page.root.shadowRoot.querySelector('img');
+        setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
 
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
-      img.dispatchEvent(new Event('load'));
-      await page.waitForChanges();
+        img.dispatchEvent(new Event('load'));
+        expect(stateAtEvent).toBe('loaded');
+        await page.waitForChanges();
 
-      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
-    });
-
-    it('is error once the image fails', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/missing.png"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/missing.png' });
-
-      img.dispatchEvent(new Event('error'));
-      await page.waitForChanges();
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'error', property: 'error' });
-    });
-
-    it('is already set when the event is emitted', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png"></pds-image>`,
-      });
-      let stateAtEvent: string | undefined;
-      page.root.addEventListener('pdsImageLoad', () => (stateAtEvent = page.root.state));
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
-
-      img.dispatchEvent(new Event('load'));
-
-      expect(stateAtEvent).toBe('loaded');
-    });
-
-    it('has no state without a src or srcset', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image></pds-image>`,
+        expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
       });
 
-      expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
-    });
+      it('is error once the image fails', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/missing.png"></pds-image>`,
+        });
+        const img = page.root.shadowRoot.querySelector('img');
+        setImageState(img, { currentSrc: '/missing.png' });
 
-    it('is error for an empty src that already failed on first render', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src=""></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, {
-        complete: true,
-        currentSrc: '',
-        decode: () => Promise.reject(new Error('EncodingError')),
-        naturalWidth: 0,
+        img.dispatchEvent(new Event('error'));
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'error', property: 'error' });
       });
 
-      await runDidLoad(page);
+      it('has no state without a src or srcset', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image></pds-image>`,
+        });
 
-      expect(stateOf(page.root)).toEqual({ attribute: 'error', property: 'error' });
-    });
-
-    it('is loaded for an image that was already complete on first render', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/cached.png"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { complete: true, currentSrc: '/cached.png', naturalHeight: 20, naturalWidth: 40 });
-
-      await runDidLoad(page);
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
-    });
-
-    it.each([
-      ['loaded', () => Promise.resolve()],
-      ['error', () => Promise.reject(new Error('EncodingError'))],
-    ])('is %s once an already-complete image with no natural width decodes', async (expected, decode) => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/sizeless.svg"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { complete: true, currentSrc: '/sizeless.svg', decode, naturalHeight: 0, naturalWidth: 0 });
-
-      await runDidLoad(page);
-
-      expect(stateOf(page.root)).toEqual({ attribute: expected, property: expected });
-    });
-
-    it('moves from error to loaded when a load follows an error for the same source', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/sizeless.svg"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, {
-        complete: true,
-        currentSrc: '/sizeless.svg',
-        decode: () => Promise.reject(new Error('EncodingError')),
-        naturalHeight: 0,
-        naturalWidth: 0,
-      });
-      await runDidLoad(page);
-      expect(page.root.state).toBe('error');
-
-      img.dispatchEvent(new Event('load'));
-      img.dispatchEvent(new Event('error'));
-      await page.waitForChanges();
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
-    });
-
-    it('resets to loading when src changes, in the same render that applies the new src', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
-      img.dispatchEvent(new Event('load'));
-      await page.waitForChanges();
-
-      page.root.setAttribute('src', '/b.png');
-      expect(page.root.state).toBe('loading');
-      await page.waitForChanges();
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
-      expect(img.getAttribute('src')).toBe('/b.png');
-    });
-
-    it('resets to loading when srcset changes', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
-      img.dispatchEvent(new Event('load'));
-      await page.waitForChanges();
-
-      page.root.setAttribute('srcset', '/a.png 1x, /a-2x.png 2x');
-      await page.waitForChanges();
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
-    });
-
-    it('drops the state when src is removed, and is loading again when one is set', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
-      img.dispatchEvent(new Event('load'));
-      await page.waitForChanges();
-
-      page.root.removeAttribute('src');
-      await page.waitForChanges();
-      expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
-
-      page.root.setAttribute('src', '/a.png');
-      await page.waitForChanges();
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
-    });
-
-    it('stays loading when an event for the old source arrives before the new src renders', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/old.png"></pds-image>`,
-      });
-      const img = page.root.shadowRoot.querySelector('img');
-      setImageState(img, { currentSrc: '/old.png', naturalHeight: 1, naturalWidth: 1 });
-
-      page.root.src = '/new.png';
-      img.dispatchEvent(new Event('load'));
-      await page.waitForChanges();
-
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
-    });
-
-    it('ignores a value written to the state property', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png"></pds-image>`,
+        expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
       });
 
-      page.root.state = 'error';
-      await page.waitForChanges();
+      const failDecode = () => Promise.reject(new Error('EncodingError'));
 
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
-    });
+      it.each([
+        ['loaded', 'an image already complete on first render', '/cached.png', { naturalHeight: 20, naturalWidth: 40 }],
+        ['loaded', 'an already-complete image with no natural width that decodes', '/sizeless.svg', { decode: () => Promise.resolve(), naturalHeight: 0, naturalWidth: 0 }],
+        ['error', 'an already-complete image with no natural width that fails to decode', '/sizeless.svg', { decode: failDecode, naturalWidth: 0 }],
+        ['error', 'an empty src that already failed on first render', '', { decode: failDecode, naturalWidth: 0 }],
+      ])('is %s for %s', async (expected, _label, src, imgState) => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="${src}"></pds-image>`,
+        });
+        setImageState(page.root.shadowRoot.querySelector('img'), { complete: true, currentSrc: src, ...imgState });
 
-    it('replaces a state attribute in the markup with its own on first render', async () => {
-      const page = await newSpecPage({
-        components: [PdsImage],
-        html: `<pds-image src="/a.png" state="loaded"></pds-image>`,
+        await runDidLoad(page);
+
+        expect(stateOf(page.root)).toEqual({ attribute: expected, property: expected });
       });
 
-      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      it('moves from error to loaded when a load follows an error for the same source', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/sizeless.svg"></pds-image>`,
+        });
+        const img = page.root.shadowRoot.querySelector('img');
+        setImageState(img, { complete: true, currentSrc: '/sizeless.svg', decode: failDecode, naturalHeight: 0, naturalWidth: 0 });
+        await runDidLoad(page);
+        expect(page.root.state).toBe('error');
+
+        img.dispatchEvent(new Event('load'));
+        img.dispatchEvent(new Event('error'));
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+      });
+
+      it('resets to loading when src changes, in the same render that applies the new src', async () => {
+        const { page, img } = await renderLoaded(`<pds-image src="/a.png"></pds-image>`);
+
+        page.root.setAttribute('src', '/b.png');
+        expect(page.root.state).toBe('loading');
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+        expect(img.getAttribute('src')).toBe('/b.png');
+      });
+
+      it('resets to loading when srcset changes', async () => {
+        const { page } = await renderLoaded(`<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`);
+
+        page.root.setAttribute('srcset', '/a.png 1x, /a-2x.png 2x');
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      });
+
+      it('drops the state when src is removed, and is loading again when one is set', async () => {
+        const { page } = await renderLoaded(`<pds-image src="/a.png"></pds-image>`);
+
+        page.root.removeAttribute('src');
+        await page.waitForChanges();
+        expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
+
+        page.root.setAttribute('src', '/a.png');
+        await page.waitForChanges();
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      });
+
+      it('stays loading when an event for the old source arrives before the new src renders', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/old.png"></pds-image>`,
+        });
+        const img = page.root.shadowRoot.querySelector('img');
+        setImageState(img, { currentSrc: '/old.png', naturalHeight: 1, naturalWidth: 1 });
+
+        page.root.src = '/new.png';
+        img.dispatchEvent(new Event('load'));
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      });
+
+      it('ignores a value written to the state property', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/a.png"></pds-image>`,
+        });
+
+        page.root.state = 'error';
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      });
+
+      it('replaces a state attribute in the markup with its own on first render', async () => {
+        const page = await newSpecPage({
+          components: [PdsImage],
+          html: `<pds-image src="/a.png" state="loaded"></pds-image>`,
+        });
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      });
     });
   });
 });

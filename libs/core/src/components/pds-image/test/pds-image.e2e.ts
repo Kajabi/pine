@@ -250,31 +250,26 @@ describe('pds-image events', () => {
         return { attribute: image.getAttribute('state'), property: image.state };
       });
 
-    it('is loaded once the image loads', async () => {
+    it.each([
+      ['loaded', 'an image that loads', svg(120, 80), {}],
+      ['error', 'a broken image', broken, {}],
+      ['error', 'an empty src', '', {}],
+      ['loaded', 'a cached image that is complete on first render', svg(40, 20), { preload: true }],
+      ['loaded', 'a cached SVG with no intrinsic size', sizeless, { preload: true }],
+    ])('is %s for %s', async (expected, _label, src, options) => {
       const page = await newE2EPage();
 
-      await renderImage(page, svg(120, 80));
-      await imageEvents(page, 1);
+      await renderImage(page, src, options);
+      const [event] = await imageEvents(page, 1);
 
-      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
+      expect(event.type).toBe(expected === 'loaded' ? 'pdsImageLoad' : 'pdsImageError');
+      expect(await stateOf(page)).toEqual({ attribute: expected, property: expected });
     });
 
-    it('is error once the image fails', async () => {
+    it('tells a listener that attaches after the image loaded that it loaded', async () => {
       const page = await newE2EPage();
-
-      await renderImage(page, broken);
+      await renderImage(page, svg(20, 20));
       await imageEvents(page, 1);
-
-      expect(await stateOf(page)).toEqual({ attribute: 'error', property: 'error' });
-    });
-
-    it('tells a listener that attaches after the image settled that it loaded', async () => {
-      const page = await newE2EPage();
-      await page.setContent(`<pds-image alt="A shape" src="${svg(20, 20)}"></pds-image>`);
-      await page.waitForFunction(() => {
-        const image = document.querySelector('pds-image');
-        return image?.classList.contains('hydrated') && image.shadowRoot?.querySelector('img')?.complete;
-      });
 
       await page.evaluate(() => {
         const events: string[] = [];
@@ -314,10 +309,8 @@ describe('pds-image events', () => {
 
       await setSrc(page, broken);
       await imageEvents(page, 2);
-      expect(await stateOf(page)).toEqual({ attribute: 'error', property: 'error' });
       await setSrc(page, svg(30, 10));
       await imageEvents(page, 3);
-      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
 
       expect(await page.evaluate(() => (window as unknown as StateWindow).stateBatches)).toEqual([
         ['src', 'state=loading'],
@@ -325,25 +318,6 @@ describe('pds-image events', () => {
         ['src', 'state=loading'],
         ['state=loaded'],
       ]);
-    });
-
-    it('is loaded for a cached image that is complete on first render', async () => {
-      const page = await newE2EPage();
-
-      await renderImage(page, svg(40, 20), { preload: true });
-      await imageEvents(page, 1);
-
-      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
-    });
-
-    it('is loaded for a cached SVG with no intrinsic size', async () => {
-      const page = await newE2EPage();
-
-      await renderImage(page, sizeless, { preload: true });
-      const [event] = await imageEvents(page, 1);
-
-      expect(event.type).toBe('pdsImageLoad');
-      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
     });
 
     it('has no state without a src or srcset, and loads once one is set', async () => {
@@ -357,15 +331,6 @@ describe('pds-image events', () => {
       await imageEvents(page, 1);
 
       expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
-    });
-
-    it('is error for an empty src', async () => {
-      const page = await newE2EPage();
-
-      await renderImage(page, '');
-      await imageEvents(page, 1);
-
-      expect(await stateOf(page)).toEqual({ attribute: 'error', property: 'error' });
     });
 
     it('matches a style keyed on its state attribute', async () => {
