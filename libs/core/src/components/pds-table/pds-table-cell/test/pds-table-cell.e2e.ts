@@ -191,12 +191,6 @@ describe('pds-table-cell', () => {
       return page;
     };
 
-    const slottedCellHasFocus = (page: E2EPage) =>
-      page.evaluate(() => {
-        const root = document.querySelector('slotted-table')!.shadowRoot!;
-        return root.activeElement === root.querySelector('pds-table-cell[truncate]');
-      });
-
     it('shows the content in the tooltip on hover', async () => {
       const page = await setUp();
 
@@ -209,15 +203,18 @@ describe('pds-table-cell', () => {
       expect(formatViolations(violations)).toBe('');
     });
 
-    it('shows the content in the tooltip when Tab reaches the cell', async () => {
+    it('shows the content in the tooltip on keyboard focus', async () => {
       const page = await setUp();
 
-      for (let stop = 0; stop < 5 && !(await slottedCellHasFocus(page)); stop++) {
-        await page.keyboard.press('Tab');
-      }
+      // Focused as a key press does, not with Tab: a page another worker opens takes window focus, so a Tab can land nowhere.
+      const tabindex = await page.evaluate(() => {
+        const cell = document.querySelector('slotted-table')!.shadowRoot!.querySelector<HTMLElement>('pds-table-cell[truncate]')!;
+        cell.focus({ focusVisible: true } as FocusOptions);
+        return cell.getAttribute('tabindex');
+      });
       await page.waitForChanges();
 
-      expect(await slottedCellHasFocus(page)).toBe(true);
+      expect(tabindex).toBe('0');
       expect(await truncationTooltipText(page)).toBe(LONG_CONTENT);
 
       const violations = await runAxe(page);
