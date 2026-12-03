@@ -229,7 +229,7 @@ image.addEventListener('pdsImageError', () => {
 
 ### Load state
 
-`state` says whether the image is `loading`, has `loaded` or failed to load (`error`). The events report each change once, as it happens, but `state` can be read at any time, so a script that starts after the image loaded or failed can still find out which. Read `image.state`, or the `state` attribute, when the script starts, then listen for the events to hear about later changes.
+`state` says whether the image is `loading`, has `loaded` or failed to load (`error`). Unlike the events, it can be read at any time: read `image.state`, or the `state` attribute, when a script starts, then listen for the events to hear about later changes.
 
 - It's read-only: the component sets it, and it goes back to `loading` when `src` or `srcset` changes.
 - An image with no `src` or `srcset` has no `state`, since it has nothing to load. An empty `src` counts as a failed load, so its state is `error`.
