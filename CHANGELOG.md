@@ -1,3 +1,35 @@
+## 5.3.0 (2026-12-03)
+
+### Features 🚀
+
+- **pds-multiselect:** add required-message to localize the required validation message ([#1030](https://github.com/Kajabi/pine/pull/1030))
+
+### Bug Fixes 🐛
+
+- **core:** pass the host aria-label to the pds-copytext and pds-filter buttons ([#1032](https://github.com/Kajabi/pine/pull/1032))
+- **core:** use defined dimension tokens for radio-group gaps and micro button padding ([#1043](https://github.com/Kajabi/pine/pull/1043))
+- **core:** show slotted text in the truncation tooltip of pds-chip and pds-table-cell ([#1044](https://github.com/Kajabi/pine/pull/1044))
+- **pds-combobox:** fetch async options when the keyboard opens the input trigger ([#1029](https://github.com/Kajabi/pine/pull/1029))
+- **pds-combobox:** move tab out of an open list to the next control ([#1039](https://github.com/Kajabi/pine/pull/1039))
+- **pds-combobox, pds-multiselect:** empty the selection on form reset ([#1033](https://github.com/Kajabi/pine/pull/1033))
+- **pds-dropdown-menu:** keep the menu working inside another component's shadow root ([#1031](https://github.com/Kajabi/pine/pull/1031))
+- **pds-dropdown-menu:** keep item styles off raw triggers and read slots passed through a wrapper ([#1041](https://github.com/Kajabi/pine/pull/1041))
+- **pds-multiselect:** drop aria-required from the trigger button ([#1034](https://github.com/Kajabi/pine/pull/1034))
+- **pds-multiselect:** keep the panel open inside another shadow root and see changes after a move ([#1037](https://github.com/Kajabi/pine/pull/1037))
+- **pds-multiselect:** keep positioning, loading and a pending search going when moved ([#1042](https://github.com/Kajabi/pine/pull/1042))
+- **pds-table:** re-render the head, rows and cells when a table prop changes at runtime ([#1040](https://github.com/Kajabi/pine/pull/1040))
+- **pds-textarea:** hide the label wrapper's margin along with its label ([#1046](https://github.com/Kajabi/pine/pull/1046))
+
+### Documentation 📄
+
+- drop the three MCP tools pine-mcp already removed ([#1035](https://github.com/Kajabi/pine/pull/1035))
+- **pds-modal:** make the close buttons in the live examples close the modal ([#1036](https://github.com/Kajabi/pine/pull/1036))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.2.2 (2026-12-01)
 
 ### Documentation 📄
