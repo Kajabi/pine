@@ -6,6 +6,7 @@ import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/d
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
 import { closest } from '@utils/closest';
 import DOMPurify from 'dompurify';
+import { downSmall } from '@pine-ds/icons/icons';
 import {
   FlyoutController,
   buildPanelEntries,
@@ -3309,6 +3310,10 @@ export class PdsCombobox implements BasePdsProps {
     return <pds-icon icon="caret-down" aria-hidden="true" class="pds-combobox__button-trigger-chevron" />;
   }
 
+  private renderChipTriggerCaret() {
+    return <pds-icon icon={downSmall} size={this.selectedChipLarge ? '14px' : '12px'} aria-hidden="true" class="pds-combobox__chip-trigger-chevron" />;
+  }
+
   // Helper method to render layout content
   private renderLayoutContent() {
     return (
@@ -3423,9 +3428,10 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     // Case 4: Standard mode with default text content
+    // pds-chip has no brand dropdown to match, so a brand trigger keeps the button caret.
     return [
       this.renderChipTriggerDefaultContent(),
-      this.renderCaretIcon()
+      this.selectedChipSentiment === 'brand' ? this.renderCaretIcon() : this.renderChipTriggerCaret()
     ];
   }
 

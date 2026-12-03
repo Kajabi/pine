@@ -373,7 +373,7 @@
 
 .pds-combobox__chip-trigger-chevron {
   color: currentColor;
-  margin-inline-start: var(--pine-dimension-150);
+  margin-inline-start: var(--pine-dimension-2xs);
 }
 
 .pds-combobox__chip-trigger-icon {
@@ -519,8 +519,16 @@
 .pds-combobox__chip-trigger--dropdown:not(.pds-combobox__chip-trigger--brand) {
   padding: var(--pine-dimension-none);
 
-  .pds-combobox__chip-trigger-label {
-    padding: var(--pine-dimension-025) var(--pine-dimension-150);
+  &:has(> .pds-combobox__chip-trigger-label) {
+    padding: var(--pine-dimension-025) var(--pine-dimension-100);
+  }
+
+  &.pds-combobox__chip-trigger--large:has(> .pds-combobox__chip-trigger-label) {
+    padding-inline: var(--pine-dimension-150);
+  }
+
+  .pds-combobox__chip-trigger-chevron {
+    margin-inline-end: calc(var(--pine-dimension-025) * -1);
   }
 }
 
