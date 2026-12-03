@@ -363,6 +363,10 @@ export class PdsMultiselect {
   private isClosingViaSelection: boolean = false;
   // Set from open until pdsMultiselectOpen fires, so a close before the first position still emits it first
   private openEventPending: boolean = false;
+  private finishOpeningPending: boolean = false;
+  // Safari doesn't focus a clicked button, so focus found outside while opening only counts as leaving when it
+  // was inside at open: then the search input isn't focused and the panel closes when the opening window ends
+  private openedWithFocusInside: boolean = false;
   // Flag to track if initial async fetch has been triggered (prevents double fetch)
   private initialAsyncFetchTriggered: boolean = false;
   // Flag to track if value changed during loading and needs resolution after fetch completes
@@ -516,6 +520,7 @@ export class PdsMultiselect {
 
   componentDidRender() {
     this.syncTruncationTooltips();
+    this.finishOpening();
   }
 
   private syncTruncationTooltips() {
@@ -1363,22 +1368,26 @@ export class PdsMultiselect {
       // or closing due to a selection (not a user dismissal)
       if (!this.isOpen || this.isOpening || this.isClosingViaSelection) return;
 
-      const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
-
-      // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
-      if (!this.el.contains(activeElement)) {
+      if (!this.hasFocusWithin()) {
         this.pdsMultiselectDismiss.emit();
         this.closeDropdown();
       }
     }, 0);
   };
 
+  // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
+  private hasFocusWithin(): boolean {
+    return this.el.contains((this.el.getRootNode() as Document | ShadowRoot).activeElement);
+  }
+
   private openDropdown() {
     if (this.disabled || this.isOpen) return;
 
+    this.openedWithFocusInside = this.hasFocusWithin();
     this.isOpening = true;
     this.isOpen = true;
     this.openEventPending = true;
+    this.finishOpeningPending = true;
     this.highlightedIndex = -1;
 
     // Trigger initial fetch if async (skip if already fetching from componentDidLoad)
@@ -1389,15 +1398,28 @@ export class PdsMultiselect {
     this.initialAsyncFetchTriggered = false;
 
     requestAnimationFrame(() => {
-      const emitOpenEvent = () => this.emitOpenEvent();
-      this.positionDropdown().then(emitOpenEvent, emitOpenEvent);
-      // Focus the search input after the panel is positioned
-      this.searchInputEl?.focus();
-      // Clear the opening flag after focus has moved
+      this.finishOpening();
+      // Cleared on this schedule even while the panel's render is held, so focus moving away still dismisses it
       setTimeout(() => {
         this.isOpening = false;
+        if (this.isOpen && this.openedWithFocusInside && !this.hasFocusWithin()) {
+          this.pdsMultiselectDismiss.emit();
+          this.closeDropdown();
+        }
       }, 50);
     });
+  }
+
+  // Child components still loading can hold the render that adds the panel past the next frame, or hold
+  // componentDidRender after it, so both call this and the first to find the panel runs it.
+  private finishOpening() {
+    if (!this.finishOpeningPending || !this.panelEl) return;
+    this.finishOpeningPending = false;
+
+    const emitOpenEvent = () => this.emitOpenEvent();
+    this.positionDropdown().then(emitOpenEvent, emitOpenEvent);
+    // Focus the search input after the panel is positioned
+    if (!this.openedWithFocusInside || this.hasFocusWithin()) this.searchInputEl?.focus();
   }
 
   private emitOpenEvent() {
@@ -1409,6 +1431,7 @@ export class PdsMultiselect {
   private closeDropdown() {
     const wasOpen = this.isOpen;
     this.isOpen = false;
+    this.finishOpeningPending = false;
     this.highlightedIndex = -1;
     this.searchQuery = '';
 

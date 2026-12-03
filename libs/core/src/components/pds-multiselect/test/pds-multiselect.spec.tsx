@@ -1159,6 +1159,25 @@ describe('pds-multiselect', () => {
       expect(events).toEqual(['open']);
     });
 
+    it('positions the panel, focuses the search and then emits pdsMultiselectOpen when the panel renders after the next frame', async () => {
+      const { page, events, resolvePositions } = await setUp();
+      const focused: EventTarget[] = [];
+      page.root.addEventListener('focus', event => focused.push(event.target));
+
+      page.rootInstance.handleTriggerClick();
+      await nextFrame();
+      expect(floatingUI.computePosition).not.toHaveBeenCalled();
+      expect(events).toEqual([]);
+
+      await page.waitForChanges();
+      const root = page.root.shadowRoot;
+      expect(floatingUI.computePosition).toHaveBeenCalledWith(expect.anything(), root.querySelector('.pds-multiselect__panel'), expect.anything());
+      expect(focused).toEqual([root.querySelector('.pds-multiselect__search-input')]);
+
+      await resolvePositions();
+      expect(events).toEqual(['open']);
+    });
+
     it('emits pdsMultiselectOpen before pdsMultiselectClose when the panel closes before it is positioned', async () => {
       const { page, events, resolvePositions } = await setUp();
 

@@ -1747,9 +1747,10 @@ describe('pds-multiselect form reset', () => {
 });
 
 describe('pds-multiselect inside another shadow root', () => {
-  const setUp = async ({ slottedTrigger = false } = {}) => {
+  const setUp = async ({ slottedTrigger = false, latency = 0 } = {}) => {
     const page = await newE2EPage();
     await page.setContent('<button type="button" id="page-outside">Page outside</button><main></main>');
+    if (latency > 0) await page.emulateNetworkConditions({ download: 10_000_000, upload: 10_000_000, latency });
     await page.evaluate(slottedTrigger => {
       customElements.define(
         'multiselect-shadow-host',
@@ -1884,6 +1885,107 @@ describe('pds-multiselect inside another shadow root', () => {
     expect(await focused(page)).toBe('page-outside');
     expect(dismiss).toHaveReceivedEventTimes(2);
     expect(close).toHaveReceivedEventTimes(2);
+  });
+
+  // The page's styles hide a multiselect until it loads, but not in another shadow root. Latency keeps
+  // pds-icon loading after the first render, and Stencil holds the next render, adding the panel, until it loads.
+  it('focuses the search input when the trigger is clicked before its child components have loaded', async () => {
+    const page = await setUp({ latency: 800 });
+    expect((await find(page, 'pds-multiselect'))!.classList.contains('hydrated')).toBe(false);
+
+    await open(page);
+    expect(await focused(page)).toBe('search');
+  });
+
+  it('closes with a dismiss when focus leaves the search input while the panel is still opening', async () => {
+    const page = await setUp();
+    await page.waitForFunction(() => document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!.classList.contains('hydrated'));
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const focusedSearchFirst = await page.evaluate(async () => {
+      const root = document.querySelector('multiselect-shadow-host')!.shadowRoot!;
+      const multiselectRoot = root.querySelector('pds-multiselect')!.shadowRoot!;
+      const trigger = multiselectRoot.querySelector<HTMLButtonElement>('.pds-multiselect__trigger')!;
+      trigger.focus();
+      trigger.click();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const searchFocused = !!multiselectRoot.activeElement?.classList.contains('pds-multiselect__search-input');
+      root.querySelector<HTMLInputElement>('#after')!.focus();
+      return searchFocused;
+    });
+    expect(focusedSearchFirst).toBe(true);
+
+    await settle(100);
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('after');
+    expect(dismiss).toHaveReceivedEventTimes(1);
+  });
+
+  describe('before the panel has finished opening', () => {
+    const builtInTrigger = 'multiselect-shadow-host >>> .pds-multiselect__trigger';
+
+    const hydrated = (page: Page, selector: string) =>
+      page.evaluate(
+        selector =>
+          Array.from(
+            document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll(selector),
+          ).map(el => el.classList.contains('hydrated')),
+        selector,
+      );
+
+    const settleLoads = async (page: Page) => {
+      await page.waitForFunction(() =>
+        document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!.classList.contains('hydrated'),
+      );
+      await page.waitForChanges();
+      await settle();
+    };
+
+    it('stays closed with focus where it moved when focus leaves before the panel renders', async () => {
+      const page = await setUp({ latency: 800 });
+      const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+      await page.click(builtInTrigger);
+      await settle(100);
+      expect(await hydrated(page, '.pds-multiselect__icon')).toEqual([false]);
+
+      await page.click('#page-outside');
+      await settleLoads(page);
+      expect(await isOpen(page)).toBe(false);
+      expect(await focused(page)).toBe('page-outside');
+      expect(dismiss).toHaveReceivedEventTimes(1);
+    });
+
+    it('closes with focus where it moved when focus leaves the trigger while opening, before the panel renders', async () => {
+      const page = await setUp({ latency: 800 });
+      const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+      await page.evaluate(() => {
+        const root = document.querySelector('multiselect-shadow-host')!.shadowRoot!;
+        const trigger = root.querySelector('pds-multiselect')!.shadowRoot!.querySelector<HTMLButtonElement>('.pds-multiselect__trigger')!;
+        trigger.focus();
+        trigger.click();
+        root.querySelector<HTMLInputElement>('#after')!.focus();
+      });
+      expect(await hydrated(page, '.pds-multiselect__icon')).toEqual([false]);
+
+      await settleLoads(page);
+      expect(await isOpen(page)).toBe(false);
+      expect(await focused(page)).toBe('after');
+      expect(dismiss).toHaveReceivedEventTimes(1);
+    });
+
+    it('keeps focus on the trigger when Escape closes it before its options load', async () => {
+      const page = await setUp({ latency: 800 });
+      await page.click(builtInTrigger);
+      await page.waitForFunction(
+        () =>
+          !!document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__panel'),
+      );
+      expect(await hydrated(page, 'pds-checkbox')).toEqual([false, false]);
+
+      await page.keyboard.press('Escape');
+      await settleLoads(page);
+      expect(await isOpen(page)).toBe(false);
+      expect(await focused(page)).toBe('trigger');
+    });
   });
 });
 
