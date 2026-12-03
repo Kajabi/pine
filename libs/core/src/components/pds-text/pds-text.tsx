@@ -1,6 +1,6 @@
 import { Component, h, Prop, Element, Watch } from '@stencil/core';
 import { setColor } from '../../utils/utils';
-import { claimWrapperFocus, releaseWrapperFocus, setupTruncationTooltip } from '../../utils/truncation-tooltip';
+import { claimWrapperFocus, FOCUSABLE_WRAPPER, releaseWrapperFocus, setupTruncationTooltip } from '../../utils/truncation-tooltip';
 import { TEXT_SIZES, TextSizeType } from '../../utils/types';
 
 /**
@@ -143,13 +143,14 @@ export class PdsText {
     this.destroyTruncationTooltip();
 
     if (this.contentEl) {
-      const wrapper = claimWrapperFocus(this.el, () => this.initTruncationTooltip());
+      const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
+      const usesWrapper = claimWrapperFocus(this.el, wrapper, () => this.initTruncationTooltip());
       this.truncationCleanup = setupTruncationTooltip({
         hostEl: this.el,
         contentEl: this.contentEl,
         // A wrapping link or button already takes focus, so its focus reveals the text instead of a nested tab stop.
-        manageTabIndex: wrapper === null,
-        focusEl: wrapper ?? this.el,
+        manageTabIndex: !usesWrapper,
+        focusEl: usesWrapper ? wrapper : this.el,
       });
     }
   }

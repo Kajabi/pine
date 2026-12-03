@@ -180,7 +180,8 @@ export class PdsChip {
     this.destroyTruncationTooltip();
 
     if (this.labelTextEl) {
-      const wrapper = claimWrapperFocus(this.el, () => this.initTruncationTooltip());
+      const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
+      const usesWrapper = claimWrapperFocus(this.el, wrapper, () => this.initTruncationTooltip());
       // Hidden from assistive tech, a tab stop would be focusable with no name; hover still reveals it.
       const hidden = this.el.closest('[aria-hidden="true"]') !== null;
       this.truncationCleanup = setupTruncationTooltip({
@@ -190,10 +191,10 @@ export class PdsChip {
         // `<button class="pds-chip__button">`, which is already focusable and
         // bubbles focusin to the host — a tabindex on the span too would nest
         // a second tab stop inside the button.
-        manageTabIndex: this.effectiveVariant !== 'dropdown' && !wrapper && !hidden,
+        manageTabIndex: this.effectiveVariant !== 'dropdown' && !usesWrapper && !hidden,
         // A wrapping control sits outside the host, so its focus never reaches the host's listener.
-        focusEl: wrapper ?? this.el,
-        ...besideListbox(this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER)),
+        focusEl: usesWrapper ? wrapper : this.el,
+        ...besideListbox(wrapper),
       });
       this.tooltipBoundEl = this.labelTextEl;
     }

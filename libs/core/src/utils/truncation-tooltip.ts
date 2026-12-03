@@ -51,31 +51,26 @@ export const FOCUSABLE_WRAPPER =
 // that joins the same control later can take that control's focus away from it.
 const labelsUsingWrapper = new WeakMap<HTMLElement, () => void>();
 
-type ClippedLabel = HTMLElement & { truncate?: boolean; maxWidth?: string };
-
 /**
- * The control around `hostEl` whose focus shows its tooltip, or `null` when `hostEl` keeps a tab stop of its own.
+ * Whether `hostEl` shows its tooltip on `wrapper`'s focus, the `FOCUSABLE_WRAPPER` around it, rather than keeping a
+ * tab stop of its own.
  *
  * One focus on a shared control would open every clipped label's tooltip at once, so a `pds-text` or `pds-chip`
- * whose control holds another clipped one gets `null`, and one bound to that control before lets go: its `rebind`
- * runs again. Call `releaseWrapperFocus` with the same host when its tooltip is torn down.
+ * whose control holds another clipped one keeps its own stop, and one bound to that control before lets go: its
+ * `rebind` runs again. Call `releaseWrapperFocus` with the same host when its tooltip is torn down.
  */
-export function claimWrapperFocus(hostEl: HTMLElement, rebind: () => void): HTMLElement | null {
-  const wrapper = hostEl.closest<HTMLElement>(FOCUSABLE_WRAPPER);
-  if (wrapper === null) return null;
+export function claimWrapperFocus(hostEl: HTMLElement, wrapper: HTMLElement | null, rebind: () => void): boolean {
+  if (wrapper === null) return false;
 
-  let shared = false;
-  wrapper.querySelectorAll<ClippedLabel>('pds-text, pds-chip').forEach((other) => {
+  const others = Array.from(wrapper.querySelectorAll<HTMLPdsTextElement & HTMLPdsChipElement>('pds-text, pds-chip')).filter(
     // The property counts too: setting it runs setup before the next render reflects the attribute.
-    if (other !== hostEl && (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width'))) {
-      shared = true;
-      labelsUsingWrapper.get(other)?.();
-    }
-  });
-  if (shared) return null;
+    (other) => other !== hostEl && (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width')),
+  );
+  others.forEach((other) => labelsUsingWrapper.get(other)?.());
+  if (others.length > 0) return false;
 
   labelsUsingWrapper.set(hostEl, rebind);
-  return wrapper;
+  return true;
 }
 
 export function releaseWrapperFocus(hostEl: HTMLElement): void {
