@@ -233,6 +233,7 @@ image.addEventListener('pdsImageError', () => {
 
 - It's read-only: the component sets it, and it goes back to `loading` when `src` or `srcset` changes.
 - An image with no `src` or `srcset` has no `state`, since it has nothing to load. An empty `src` counts as a failed load, so its state is `error`.
+- `state` is also unset until the component itself has loaded, so a script that may run first should `await image.componentOnReady()` before reading it.
 - Inside a `pdsImageLoad` or `pdsImageError` listener, read the `state` property. The attribute catches up on the next render.
 - The attribute lets CSS select on the state, such as `pds-image[state="error"]`. Below, the image that fails to load gets a muted background behind its alt text.
 
