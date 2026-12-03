@@ -474,6 +474,55 @@ describe('pds-chip', () => {
     });
   });
 
+  describe('with a label passed in through a slot', () => {
+    const setUp = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<slotted-chip>${LONG_LABEL}</slotted-chip>`);
+      await page.evaluate(() => {
+        customElements.define(
+          'slotted-chip',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              this.attachShadow({ mode: 'open' }).innerHTML = '<pds-chip max-width="80px"><slot></slot></pds-chip>';
+            }
+          },
+        );
+      });
+      await page.waitForFunction(() => document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!.classList.contains('hydrated'));
+      await page.waitForChanges();
+      return page;
+    };
+
+    it('shows the label in the tooltip on hover', async () => {
+      const page = await setUp();
+
+      await page.hover('slotted-chip >>> pds-chip');
+      await page.waitForChanges();
+
+      expect(await truncationTooltipText(page)).toBe(LONG_LABEL);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
+
+    it('shows the label in the tooltip when Tab reaches it', async () => {
+      const page = await setUp();
+
+      await page.keyboard.press('Tab');
+      await page.waitForChanges();
+
+      const focusedClass = await page.evaluate(
+        () => document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!.shadowRoot!.activeElement?.className,
+      );
+      expect(focusedClass).toContain('pds-chip__label-text');
+      expect(await truncationTooltipText(page)).toBe(LONG_LABEL);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
+  });
+
   it('shows the tooltip when Tab reaches the clipped label', async () => {
     const page = await newE2EPage();
     await page.setContent(`<pds-chip max-width="80px">${LONG_LABEL}</pds-chip>`);
