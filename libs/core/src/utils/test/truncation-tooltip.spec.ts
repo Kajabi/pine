@@ -988,6 +988,15 @@ describe('truncation-tooltip', () => {
       expect(rebindFirst).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores a clipped label that belongs to a control nested inside this one', () => {
+      const tree = document.createElement('li');
+      tree.setAttribute('role', 'treeitem');
+      tree.innerHTML = `<pds-chip max-width="50%"></pds-chip><ul role="group"><li role="treeitem"><pds-chip max-width="50%"></pds-chip></li></ul>`;
+      document.body.appendChild(tree);
+
+      expect(claimWrapperFocus(tree.querySelector('pds-chip'), tree, jest.fn())).toBe(true);
+    });
+
     it('counts a max-width set as a property before the attribute reflects it', () => {
       const text = add('<pds-text truncate></pds-text>');
       const chip = add('<pds-chip></pds-chip>') as HTMLPdsChipElement;
