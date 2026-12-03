@@ -3,19 +3,21 @@ import { formatViolations, runAxe } from '../../../../utils/test/axe';
 
 const LONG_CONTENT = 'Very long content that cannot possibly fit in this narrow column';
 
-const CLIPPED_CELL_TABLE = `
+const clippedCellTable = (clippedContent: string) => `
   <div style="width: 240px;">
     <pds-table>
       <pds-table-body>
         <pds-table-row>
           <pds-table-cell>Short</pds-table-cell>
-          <pds-table-cell truncate>${LONG_CONTENT}</pds-table-cell>
+          <pds-table-cell truncate>${clippedContent}</pds-table-cell>
           <pds-table-cell>${LONG_CONTENT}</pds-table-cell>
         </pds-table-row>
       </pds-table-body>
     </pds-table>
   </div>
 `;
+
+const CLIPPED_CELL_TABLE = clippedCellTable(LONG_CONTENT);
 
 const truncationTooltipText = (page: E2EPage) =>
   page.evaluate(() => document.querySelector('.pds-truncation-tooltip')?.textContent.trim() ?? null);
@@ -171,28 +173,17 @@ describe('pds-table-cell', () => {
     const setUp = async () => {
       const page = await newE2EPage();
       await page.setContent(`<slotted-table>${LONG_CONTENT}</slotted-table>`);
-      await page.evaluate(() => {
+      await page.evaluate((markup) => {
         customElements.define(
           'slotted-table',
           class extends HTMLElement {
             constructor() {
               super();
-              this.attachShadow({ mode: 'open' }).innerHTML = `
-                <div style="width: 240px;">
-                  <pds-table>
-                    <pds-table-body>
-                      <pds-table-row>
-                        <pds-table-cell>Short</pds-table-cell>
-                        <pds-table-cell truncate><slot></slot></pds-table-cell>
-                      </pds-table-row>
-                    </pds-table-body>
-                  </pds-table>
-                </div>
-              `;
+              this.attachShadow({ mode: 'open' }).innerHTML = markup;
             }
           },
         );
-      });
+      }, clippedCellTable('<slot></slot>'));
       await page.waitForFunction(
         () => document.querySelector('slotted-table')!.shadowRoot!.querySelector('pds-table-cell[truncate]')!.classList.contains('hydrated'),
       );
