@@ -8,7 +8,6 @@ const GLOBAL_DIR = join(SRC_DIR, 'global');
 
 // Undefined today; drop an entry once its reference points at a real token.
 const KNOWN_UNDEFINED = [
-  'components/pds-avatar/pds-avatar.scss: --pine-border-radius-round',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent-hover',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger',
