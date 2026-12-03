@@ -153,7 +153,7 @@ describe('truncation-tooltip', () => {
       Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
     });
 
-    it('shows the text the host holds', () => {
+    it('shows the text the clipped element holds', () => {
       contentEl.textContent = 'Full text content here';
       const cleanup = setupTruncationTooltip({ hostEl, contentEl });
 
@@ -164,17 +164,32 @@ describe('truncation-tooltip', () => {
       cleanup();
     });
 
-    it('shows text passed in through a slot the host holds', () => {
+    it('leaves out text the host holds beside the clipped element', () => {
+      contentEl.textContent = 'Full text content here';
+      const sizer = document.createElement('span');
+      sizer.setAttribute('aria-hidden', 'true');
+      sizer.textContent = 'Widest label';
+      hostEl.appendChild(sizer);
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+
+      expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('Full text content here');
+
+      cleanup();
+    });
+
+    it('shows text passed in through a slot the clipped element holds', () => {
       const wrapper = document.createElement('slotted-text');
       wrapper.attachShadow({ mode: 'open' }).appendChild(hostEl);
-      hostEl.appendChild(document.createElement('slot'));
+      contentEl.appendChild(document.createElement('slot'));
       wrapper.textContent = 'Full text content here';
       document.body.appendChild(wrapper);
       const cleanup = setupTruncationTooltip({ hostEl, contentEl });
 
       hostEl.dispatchEvent(new MouseEvent('mouseenter'));
 
-      expect(hostEl.textContent).toBe('');
+      expect(contentEl.textContent).toBe('');
       expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('Full text content here');
 
       cleanup();
