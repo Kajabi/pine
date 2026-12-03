@@ -13,7 +13,7 @@ export interface TruncationTooltipOptions {
   hostEl: HTMLElement;
   /** The inner element where overflow actually occurs (inside shadow root) */
   contentEl: HTMLElement;
-  /** Function that returns the full text to display in the tooltip (default: the text `hostEl` shows, read through any `<slot>` it holds) */
+  /** Function that returns the full text to display in the tooltip (default: the text `contentEl` shows, read through any `<slot>` it holds) */
   getTooltipText?: () => string;
   /** Tooltip placement preference (default: 'top') */
   placement?: PlacementType;
@@ -181,7 +181,7 @@ function isFocusVisible(el: Element): boolean {
  * @returns A cleanup function that removes all listeners, observers, and DOM elements.
  */
 export function setupTruncationTooltip(options: TruncationTooltipOptions): () => void {
-  const { hostEl, contentEl, getTooltipText = () => flattenedText(hostEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
+  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
 
   injectStyles();
 
