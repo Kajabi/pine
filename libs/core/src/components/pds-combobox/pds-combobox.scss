@@ -338,8 +338,9 @@
   outline: none;
   padding-block: var(--pine-dimension-025);
   padding-inline: var(--pine-dimension-150);
+  // Eased visibility would keep the trigger hidden and unfocusable just after its host shows, and shown after it hides.
   /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- 0.15s off-grid micro-transition; no exact motion token */
-  transition: all 0.15s ease;
+  transition: all 0.15s ease, visibility 0s;
   width: fit-content;
 
   .pds-combobox__chip-trigger-layout-wrapper {
