@@ -69,8 +69,10 @@ export function flattenedText(el: Element): string {
   const add = (node: Node) => {
     const slot = node as HTMLSlotElement;
     // `flatten` returns the slot's own children when nothing is assigned, which is what renders then.
-    if (node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function') {
-      slot.assignedNodes({ flatten: true }).forEach(add);
+    // Outside a shadow root it returns nothing though the slot still renders them, so they're read as any element's.
+    const assigned = node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function' ? slot.assignedNodes({ flatten: true }) : [];
+    if (assigned.length > 0) {
+      assigned.forEach(add);
     } else if (node.nodeType === ELEMENT_NODE) {
       text += flattenedText(node as Element);
     } else if (node.nodeType === TEXT_NODE) {
