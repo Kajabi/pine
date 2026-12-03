@@ -52,12 +52,8 @@ export const FOCUSABLE_WRAPPER =
 const labelsUsingWrapper = new WeakMap<HTMLElement, () => void>();
 
 /**
- * Whether `hostEl` shows its tooltip on `wrapper`'s focus, the `FOCUSABLE_WRAPPER` around it, rather than keeping a
- * tab stop of its own.
- *
- * One focus on a shared control would open every clipped label's tooltip at once, so a `pds-text` or `pds-chip`
- * whose control holds another clipped one keeps its own stop, and one bound to that control before lets go: its
- * `rebind` runs again. Call `releaseWrapperFocus` with the same host when its tooltip is torn down.
+ * Whether `hostEl` shows its tooltip on `wrapper`'s focus: only while no other clipped label shares that control, and
+ * then a label bound to it earlier lets go by running its `rebind`. Pair with `releaseWrapperFocus` on teardown.
  */
 export function claimWrapperFocus(hostEl: HTMLElement, wrapper: HTMLElement | null, rebind: () => void): boolean {
   if (wrapper === null) return false;
