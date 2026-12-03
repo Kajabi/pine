@@ -474,6 +474,58 @@ describe('pds-chip', () => {
     });
   });
 
+  describe('with a label passed in through a slot', () => {
+    const setUp = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<slotted-chip>${LONG_LABEL}</slotted-chip>`);
+      await page.evaluate(() => {
+        customElements.define(
+          'slotted-chip',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              this.attachShadow({ mode: 'open' }).innerHTML = '<pds-chip max-width="80px"><slot></slot></pds-chip>';
+            }
+          },
+        );
+      });
+      await page.waitForFunction(() => document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!.classList.contains('hydrated'));
+      await page.waitForChanges();
+      return page;
+    };
+
+    it('shows the label in the tooltip on hover', async () => {
+      const page = await setUp();
+
+      await page.hover('slotted-chip >>> pds-chip');
+      await page.waitForChanges();
+
+      expect(await truncationTooltipText(page)).toBe(LONG_LABEL);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
+
+    it('shows the label in the tooltip on keyboard focus', async () => {
+      const page = await setUp();
+
+      // Focused as a key press does, not with Tab: a page another worker opens takes window focus, so a Tab can land nowhere.
+      const tabindex = await page.evaluate(() => {
+        const chip = document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!;
+        const label = chip.shadowRoot!.querySelector<HTMLElement>('.pds-chip__label-text')!;
+        label.focus({ focusVisible: true } as FocusOptions);
+        return label.getAttribute('tabindex');
+      });
+      await page.waitForChanges();
+
+      expect(tabindex).toBe('0');
+      expect(await truncationTooltipText(page)).toBe(LONG_LABEL);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
+  });
+
   it('shows the tooltip when Tab reaches the clipped label', async () => {
     const page = await newE2EPage();
     await page.setContent(`<pds-chip max-width="80px">${LONG_LABEL}</pds-chip>`);

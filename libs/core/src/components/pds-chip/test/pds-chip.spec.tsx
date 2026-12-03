@@ -445,6 +445,50 @@ describe('pds-chip', () => {
       const chip = page.body.querySelector('pds-chip');
       expect(chip?.shadowRoot?.querySelector('.pds-chip__button > .pds-chip__label-text')).toBeTruthy();
     });
+
+    it('shows a label passed in through a slot in its tooltip', async () => {
+      const page = await newSpecPage({
+        components: [PdsChip],
+        html: `<div></div>`,
+      });
+      const wrapper = page.doc.createElement('slotted-chip');
+      wrapper.attachShadow({ mode: 'open' }).innerHTML = `<pds-chip max-width="80px"><slot></slot></pds-chip>`;
+      wrapper.textContent = 'A very long label that would otherwise overflow the chip';
+      page.body.appendChild(wrapper);
+      await page.waitForChanges();
+
+      const chip = wrapper.shadowRoot!.querySelector('pds-chip') as HTMLElement;
+      const label = chip.shadowRoot!.querySelector('.pds-chip__label-text') as HTMLElement;
+      Object.defineProperty(label, 'scrollWidth', { value: 500, configurable: true });
+      Object.defineProperty(label, 'clientWidth', { value: 80, configurable: true });
+
+      chip.dispatchEvent(new MouseEvent('mouseenter'));
+      await page.waitForChanges();
+
+      expect(chip.textContent).toBe('');
+      expect(page.doc.querySelector('.pds-truncation-tooltip')?.textContent).toBe('A very long label that would otherwise overflow the chip');
+
+      chip.dispatchEvent(new MouseEvent('mouseleave'));
+    });
+
+    it('shows a label held in a slot outside any shadow root in its tooltip', async () => {
+      const page = await newSpecPage({
+        components: [PdsChip],
+        html: `<pds-chip max-width="80px"><slot>A very long label that would otherwise overflow the chip</slot></pds-chip>`,
+      });
+
+      const chip = page.root as HTMLElement;
+      const label = chip.shadowRoot!.querySelector('.pds-chip__label-text') as HTMLElement;
+      Object.defineProperty(label, 'scrollWidth', { value: 500, configurable: true });
+      Object.defineProperty(label, 'clientWidth', { value: 80, configurable: true });
+
+      chip.dispatchEvent(new MouseEvent('mouseenter'));
+      await page.waitForChanges();
+
+      expect(page.doc.querySelector('.pds-truncation-tooltip')?.textContent).toBe('A very long label that would otherwise overflow the chip');
+
+      chip.dispatchEvent(new MouseEvent('mouseleave'));
+    });
   });
 
   describe('dotColor prop', () => {

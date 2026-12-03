@@ -13,8 +13,8 @@ export interface TruncationTooltipOptions {
   hostEl: HTMLElement;
   /** The inner element where overflow actually occurs (inside shadow root) */
   contentEl: HTMLElement;
-  /** Function that returns the full text to display in the tooltip */
-  getTooltipText: () => string;
+  /** Function that returns the full text to display in the tooltip (default: the text `contentEl` shows, read through any `<slot>` it holds) */
+  getTooltipText?: () => string;
   /** Tooltip placement preference (default: 'top') */
   placement?: PlacementType;
   /**
@@ -49,10 +49,16 @@ export const FOCUSABLE_WRAPPER =
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
+const DOCUMENT_FRAGMENT_NODE = 11;
+
+const isInShadowRoot = (node: Node): boolean => {
+  const root = node.getRootNode();
+  return root.nodeType === DOCUMENT_FRAGMENT_NODE && Boolean((root as ShadowRoot).host);
+};
 
 /**
  * The text `el` actually shows, with every `<slot>` it holds replaced by the
- * nodes assigned to it.
+ * nodes it shows.
  *
  * `textContent` counts a slot as empty, so a component that renders a clipped
  * text around a slot of its own — `pds-alert` renders `<pds-text truncate><slot/></pds-text>` —
@@ -68,8 +74,9 @@ export function flattenedText(el: Element): string {
 
   const add = (node: Node) => {
     const slot = node as HTMLSlotElement;
-    // `flatten` returns the slot's own children when nothing is assigned, which is what renders then.
-    if (node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function') {
+    // Inside a shadow root `flatten` gives exactly what renders, fallback included, even when that's nothing.
+    // Outside one it returns nothing though the slot still renders its children, so they're read as any element's.
+    if (node.nodeName === 'SLOT' && typeof slot.assignedNodes === 'function' && isInShadowRoot(slot)) {
       slot.assignedNodes({ flatten: true }).forEach(add);
     } else if (node.nodeType === ELEMENT_NODE) {
       text += flattenedText(node as Element);
@@ -179,7 +186,7 @@ function isFocusVisible(el: Element): boolean {
  * @returns A cleanup function that removes all listeners, observers, and DOM elements.
  */
 export function setupTruncationTooltip(options: TruncationTooltipOptions): () => void {
-  const { hostEl, contentEl, getTooltipText, placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
+  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
 
   injectStyles();
 

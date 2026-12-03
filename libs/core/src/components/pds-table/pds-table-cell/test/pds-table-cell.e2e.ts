@@ -3,19 +3,21 @@ import { formatViolations, runAxe } from '../../../../utils/test/axe';
 
 const LONG_CONTENT = 'Very long content that cannot possibly fit in this narrow column';
 
-const CLIPPED_CELL_TABLE = `
+const clippedCellTable = (clippedContent: string) => `
   <div style="width: 240px;">
     <pds-table>
       <pds-table-body>
         <pds-table-row>
           <pds-table-cell>Short</pds-table-cell>
-          <pds-table-cell truncate>${LONG_CONTENT}</pds-table-cell>
+          <pds-table-cell truncate>${clippedContent}</pds-table-cell>
           <pds-table-cell>${LONG_CONTENT}</pds-table-cell>
         </pds-table-row>
       </pds-table-body>
     </pds-table>
   </div>
 `;
+
+const CLIPPED_CELL_TABLE = clippedCellTable(LONG_CONTENT);
 
 const truncationTooltipText = (page: E2EPage) =>
   page.evaluate(() => document.querySelector('.pds-truncation-tooltip')?.textContent.trim() ?? null);
@@ -165,6 +167,59 @@ describe('pds-table-cell', () => {
 
     expect(await clippedCellHasFocus(page)).toBe(true);
     expect(await truncationTooltipText(page)).toBe(LONG_CONTENT);
+  });
+
+  describe('with content passed in through a slot', () => {
+    const setUp = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<slotted-table>${LONG_CONTENT}</slotted-table>`);
+      await page.evaluate((markup) => {
+        customElements.define(
+          'slotted-table',
+          class extends HTMLElement {
+            constructor() {
+              super();
+              this.attachShadow({ mode: 'open' }).innerHTML = markup;
+            }
+          },
+        );
+      }, clippedCellTable('<slot></slot>'));
+      await page.waitForFunction(
+        () => document.querySelector('slotted-table')!.shadowRoot!.querySelector('pds-table-cell[truncate]')!.classList.contains('hydrated'),
+      );
+      await page.waitForChanges();
+      return page;
+    };
+
+    it('shows the content in the tooltip on hover', async () => {
+      const page = await setUp();
+
+      await page.hover('slotted-table >>> pds-table-cell[truncate]');
+      await page.waitForChanges();
+
+      expect(await truncationTooltipText(page)).toBe(LONG_CONTENT);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
+
+    it('shows the content in the tooltip on keyboard focus', async () => {
+      const page = await setUp();
+
+      // Focused as a key press does, not with Tab: a page another worker opens takes window focus, so a Tab can land nowhere.
+      const tabindex = await page.evaluate(() => {
+        const cell = document.querySelector('slotted-table')!.shadowRoot!.querySelector<HTMLElement>('pds-table-cell[truncate]')!;
+        cell.focus({ focusVisible: true } as FocusOptions);
+        return cell.getAttribute('tabindex');
+      });
+      await page.waitForChanges();
+
+      expect(tabindex).toBe('0');
+      expect(await truncationTooltipText(page)).toBe(LONG_CONTENT);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
+    });
   });
 
   // Clicking focuses the cell too, but only keyboard focus holds the tooltip open.

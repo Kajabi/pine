@@ -147,6 +147,55 @@ describe('truncation-tooltip', () => {
     cleanup();
   });
 
+  describe('without getTooltipText', () => {
+    beforeEach(() => {
+      Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
+    });
+
+    it('shows the text the clipped element holds', () => {
+      contentEl.textContent = 'Full text content here';
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+
+      expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('Full text content here');
+
+      cleanup();
+    });
+
+    it('leaves out text the host holds beside the clipped element', () => {
+      contentEl.textContent = 'Full text content here';
+      const sizer = document.createElement('span');
+      sizer.setAttribute('aria-hidden', 'true');
+      sizer.textContent = 'Widest label';
+      hostEl.appendChild(sizer);
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+
+      expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('Full text content here');
+
+      cleanup();
+    });
+
+    it('shows text passed in through a slot the clipped element holds', () => {
+      const wrapper = document.createElement('slotted-text');
+      wrapper.attachShadow({ mode: 'open' }).appendChild(hostEl);
+      contentEl.appendChild(document.createElement('slot'));
+      wrapper.textContent = 'Full text content here';
+      document.body.appendChild(wrapper);
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+
+      expect(contentEl.textContent).toBe('');
+      expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('Full text content here');
+
+      cleanup();
+    });
+  });
+
   it('removes tooltip portal on mouseleave after delay', async () => {
     Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
     Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
@@ -1034,6 +1083,14 @@ describe('flattenedText', () => {
     expect(flattenedText(inner)).toBe('A payment failed');
   });
 
+  it('reads a slot outside any shadow root as textContent does, since it renders its own content', () => {
+    const el = document.createElement('p');
+    el.innerHTML = '<slot>A payment failed</slot>';
+
+    expect(flattenedText(el)).toBe(el.textContent);
+    expect(flattenedText(el)).toBe('A payment failed');
+  });
+
   it('reads a slot’s own content when nothing is assigned to it, which is what renders then', () => {
     const outer = document.createElement('div');
     const shadow = outer.attachShadow({ mode: 'open' });
@@ -1044,5 +1101,20 @@ describe('flattenedText', () => {
     shadow.appendChild(inner);
 
     expect(flattenedText(inner)).toBe('Nothing selected');
+  });
+
+  // A browser flattens a slot that was passed an empty slot to no nodes, and its own content stays hidden.
+  // Mock-doc doesn't flatten a slot passed into a slot, so that result is stubbed.
+  it('reads a slot that flattens to nothing as empty, though it holds content of its own', () => {
+    const outer = document.createElement('div');
+    const shadow = outer.attachShadow({ mode: 'open' });
+    const inner = document.createElement('span');
+    const slot = document.createElement('slot');
+    slot.textContent = 'Nothing selected';
+    inner.appendChild(slot);
+    shadow.appendChild(inner);
+    slot.assignedNodes = () => [];
+
+    expect(flattenedText(inner)).toBe('');
   });
 });

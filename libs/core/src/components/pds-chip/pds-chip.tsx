@@ -170,7 +170,6 @@ export class PdsChip {
   }
 
   // Reveal the clipped label on hover/focus, matching pds-text / pds-table-cell.
-  // getTooltipText reads the host's textContent — the slotted label.
   private initTruncationTooltip() {
     this.destroyTruncationTooltip();
 
@@ -181,7 +180,6 @@ export class PdsChip {
       this.truncationCleanup = setupTruncationTooltip({
         hostEl: this.el,
         contentEl: this.labelTextEl,
-        getTooltipText: () => this.el.textContent || '',
         // The dropdown variant's label span already sits inside
         // `<button class="pds-chip__button">`, which is already focusable and
         // bubbles focusin to the host — a tabindex on the span too would nest
