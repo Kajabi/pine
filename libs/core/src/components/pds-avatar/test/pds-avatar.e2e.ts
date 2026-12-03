@@ -26,6 +26,18 @@ describe('pds-avatar', () => {
     expect(div).toEqualAttribute('style', 'height: 64px; width: 64px;');
   });
 
+  it('rounds the badge fully', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-avatar badge="true"></pds-avatar>');
+    await page.waitForSelector('pds-avatar.hydrated');
+
+    const radius = await page.$eval('pds-avatar', (el) =>
+      getComputedStyle(el.shadowRoot.querySelector('.pds-avatar__badge')).borderRadius,
+    );
+
+    expect(radius).toBe('9999px');
+  });
+
   it('should render image when prop is set and not render default icon', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-avatar image="https://placehold.co/64x64"></pds-avatar>');
