@@ -1,4 +1,10 @@
-import { bindTruncationTooltips, flattenedText, setupTruncationTooltip } from '../truncation-tooltip';
+import {
+  bindTruncationTooltips,
+  claimWrapperFocus,
+  flattenedText,
+  releaseWrapperFocus,
+  setupTruncationTooltip,
+} from '../truncation-tooltip';
 
 // Mock ResizeObserver
 class MockResizeObserver {
@@ -941,6 +947,66 @@ describe('truncation-tooltip', () => {
       binding.sync([first, second]);
 
       expect(getOptions).toHaveBeenCalledTimes(4);
+    });
+  });
+
+  describe('claimWrapperFocus', () => {
+    let link: HTMLElement;
+
+    beforeEach(() => {
+      link = document.createElement('a');
+      link.setAttribute('href', '#');
+      document.body.appendChild(link);
+    });
+
+    const add = (markup: string) => {
+      link.insertAdjacentHTML('beforeend', markup);
+      return link.lastElementChild as HTMLElement;
+    };
+
+    it('gives no control to a label outside one', () => {
+      const chip = document.createElement('pds-chip');
+      document.body.appendChild(chip);
+
+      expect(claimWrapperFocus(chip, jest.fn())).toBeNull();
+    });
+
+    it('gives the control to the only clipped label inside it', () => {
+      const chip = add('<pds-chip max-width="60px"></pds-chip>');
+      add('<pds-chip></pds-chip>');
+      add('<pds-text></pds-text>');
+
+      expect(claimWrapperFocus(chip, jest.fn())).toBe(link);
+    });
+
+    it.each([
+      ['a clipped chip', '<pds-chip max-width="60px"></pds-chip>'],
+      ['a truncated text', '<pds-text truncate></pds-text>'],
+    ])('keeps the control from a label beside %s, and has the label bound to it before let go', (_name, markup) => {
+      const first = add('<pds-chip max-width="60px"></pds-chip>');
+      const rebindFirst = jest.fn();
+      expect(claimWrapperFocus(first, rebindFirst)).toBe(link);
+
+      expect(claimWrapperFocus(add(markup), jest.fn())).toBeNull();
+      expect(rebindFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a max-width set as a property before the attribute reflects it', () => {
+      const text = add('<pds-text truncate></pds-text>');
+      const chip = add('<pds-chip></pds-chip>') as HTMLElement & { maxWidth?: string };
+      chip.maxWidth = '60px';
+
+      expect(claimWrapperFocus(text, jest.fn())).toBeNull();
+    });
+
+    it('no longer has a released label let go', () => {
+      const first = add('<pds-chip max-width="60px"></pds-chip>');
+      const rebindFirst = jest.fn();
+      claimWrapperFocus(first, rebindFirst);
+      releaseWrapperFocus(first);
+
+      claimWrapperFocus(add('<pds-chip max-width="60px"></pds-chip>'), jest.fn());
+      expect(rebindFirst).not.toHaveBeenCalled();
     });
   });
 
