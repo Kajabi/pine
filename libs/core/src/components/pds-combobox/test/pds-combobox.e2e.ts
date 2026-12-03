@@ -2954,7 +2954,7 @@ describe('pds-combobox chip trigger visibility', () => {
     page.$eval(
       '#container',
       (container: HTMLElement, value) => {
-        container.style.visibility = value as string;
+        container.style.visibility = value;
         const host = container.querySelector('pds-combobox');
         const trigger = host.shadowRoot.querySelector<HTMLElement>('.pds-combobox__chip-trigger');
         trigger.focus();
