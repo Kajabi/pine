@@ -603,6 +603,15 @@ describe('pds-image', () => {
         expect(img.getAttribute('src')).toBe('/b.png');
       });
 
+      it('stays loaded when src changes to the URL the image already resolves to', async () => {
+        const { page, img } = await renderLoaded(`<pds-image src="/a.png"></pds-image>`);
+
+        page.root.src = img.src;
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+      });
+
       it('resets to loading when srcset changes', async () => {
         const { page } = await renderLoaded(`<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`);
 
