@@ -1,12 +1,25 @@
 import { readFileSync, readdirSync, statSync } from 'fs';
-import { dirname, join, relative, resolve } from 'path';
+import { basename, dirname, join, relative, resolve } from 'path';
 
 const SRC_DIR = resolve(__dirname, '../..');
 const STYLES_DIR = join(dirname(require.resolve('@kajabi-ui/styles/package.json')), 'dist/pine');
+const COMPONENT_TOKENS_DIR = join(STYLES_DIR, 'components');
 
 // Undefined today; drop an entry once its reference points at a real token.
 const KNOWN_UNDEFINED = [
   'components/pds-avatar/pds-avatar.scss: --pine-border-radius-round',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent-hover',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger-hover',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-info',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-info-hover',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-neutral',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-neutral-hover',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success-hover',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning',
+  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning-hover',
   'components/pds-copytext/pds-copytext.scss: --pine-font-weight-body-medium',
 ];
 
@@ -23,24 +36,39 @@ function listFiles(dir: string, extensions: string[], results: string[] = []): s
   return results;
 }
 
-const declaredNames = (source: string) => Array.from(source.matchAll(/(--pine-[\w-]+)['"]?\s*:/g), (match) => match[1]);
+const declaredNames = (source: string) => Array.from(source.matchAll(/(--pine-[\w-]+)\s*:/g), (match) => match[1]);
 
 // Whole names only: one followed by `#{`, `${` or `*` is built at runtime or is a wildcard in prose.
 const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*(--pine-[\w-]+)\s*[,)]/g), (match) => match[1]);
 
 describe('--pine-* token references', () => {
-  it('references only tokens that @kajabi-ui/styles or Pine declares', () => {
+  it('references only tokens that @kajabi-ui/styles or Pine declares where they are used', () => {
     const sources = listFiles(SRC_DIR, ['.scss', '.ts', '.tsx']).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
-    const declared = new Set([
-      ...listFiles(STYLES_DIR, ['.css']).flatMap((file) => declaredNames(readFileSync(file, 'utf8'))),
-      ...sources.flatMap(({ text }) => declaredNames(text)),
+    // A component's token sheet declares on its :host, so it only reaches components whose folder loads it.
+    const sheets = listFiles(STYLES_DIR, ['.css']).map((file) => ({
+      name: basename(file, '.css'),
+      scoped: file.startsWith(COMPONENT_TOKENS_DIR),
+      tokens: declaredNames(readFileSync(file, 'utf8')),
+    }));
+    const declaredEverywhere = new Set([
+      ...sheets.filter((sheet) => !sheet.scoped).flatMap((sheet) => sheet.tokens),
+      ...sources.filter(({ file }) => file.endsWith('.scss')).flatMap(({ text }) => declaredNames(text)),
     ]);
+    const folders = new Map<string, typeof sources>();
+    for (const source of sources) folders.set(dirname(source.file), [...(folders.get(dirname(source.file)) ?? []), source]);
 
-    const undeclared = sources.flatMap(({ file, text }) =>
-      referencedNames(text)
-        .filter((name) => !declared.has(name))
-        .map((name) => `${relative(SRC_DIR, file)}: ${name}`),
-    );
+    const undeclared = Array.from(folders.values()).flatMap((folderSources) => {
+      const folderText = folderSources.map(({ text }) => text).join('\n');
+      const declared = new Set([
+        ...declaredEverywhere,
+        ...sheets.filter((sheet) => sheet.scoped && folderText.includes(sheet.name)).flatMap((sheet) => sheet.tokens),
+      ]);
+      return folderSources.flatMap(({ file, text }) =>
+        referencedNames(text)
+          .filter((name) => !declared.has(name))
+          .map((name) => `${relative(SRC_DIR, file)}: ${name}`),
+      );
+    });
 
     expect([...new Set(undeclared)].sort()).toEqual(KNOWN_UNDEFINED);
   });
