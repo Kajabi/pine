@@ -42,8 +42,18 @@ const declaredNames = (source: string) => Array.from(source.matchAll(/(--pine-[\
 // Whole names only: one followed by `#{`, `${` or `*` is built at runtime or is a wildcard in prose.
 const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*(--pine-[\w-]+)\s*[,)]/g), (match) => match[1]);
 
-// The file names a folder loads through `styleUrls` or `@use`, so a sheet named only in prose doesn't count.
-const loadedNames = (source: string) => new Set(Array.from(source.matchAll(/['"]([^'"\n]+?)(?:\.s?css)?['"]/g), (match) => basename(match[1])));
+const quotedStrings = (source: string) => Array.from(source.matchAll(/['"]([^'"\n]+)['"]/g), (match) => match[1]);
+
+// Only `styleUrl(s)` values and `@use`/`@import`/`@forward` paths, so a sheet named in a comment doesn't count as loaded.
+const loadedNames = (source: string) =>
+  new Set(
+    [
+      ...Array.from(source.matchAll(/@(?:use|import|forward)\s+(['"][^'"\n]+['"])/g), (match) => match[1]),
+      ...Array.from(source.matchAll(/styleUrls?\s*:\s*(\[[^\]]*\]|['"][^'"\n]+['"])/g), (match) => match[1]),
+    ]
+      .flatMap(quotedStrings)
+      .map((path) => basename(path).replace(/\.s?css$/, '')),
+  );
 
 const isScss = ({ file }: { file: string }) => file.endsWith('.scss');
 
