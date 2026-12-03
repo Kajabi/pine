@@ -1963,3 +1963,258 @@ describe('pds-multiselect after a move', () => {
     expect(await triggerState(page)).toEqual(['listbox', 'true']);
   });
 });
+
+describe('pds-multiselect moved in one operation', () => {
+  const DEFAULT_DEBOUNCE = 300;
+
+  type TestWindow = Window & {
+    searches: string[];
+    fetches: { search: string | null; result: string }[];
+  };
+  type MoveTarget = HTMLElement & { moveBefore(node: Node, child: Node | null): void };
+
+  const setUp = async (attributes = '', children = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-multiselect component-id="tags" label="Tags" ${attributes}>${children}</pds-multiselect>
+      </div>
+      <div id="scroller" style="height: 240px; margin-top: 40px; overflow: auto">
+        <div id="second" style="width: 320px; margin-top: 40px"></div>
+        <div style="height: 1000px"></div>
+      </div>
+      <div style="height: 2000px"></div>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+    // A removed element's events don't reach the document, so this listens on the host.
+    await page.$eval('pds-multiselect', el => {
+      const win = window as unknown as TestWindow;
+      win.searches = [];
+      el.addEventListener('pdsMultiselectSearch', event => win.searches.push(event.detail.query));
+    });
+    return page;
+  };
+
+  // Holds each /api/tags request until the returned release() runs. Stencil's setContent handler continues
+  // every request, and two handlers can't both settle one, so it gives way to this one.
+  const holdTagRequests = async (page: Page) => {
+    let holding = true;
+    const held: (() => void)[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/tags') {
+        void request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const body = JSON.stringify({ results: tagOptions.filter(option => option.text.toLowerCase().includes(search)) });
+      const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
+      if (holding) held.push(answer);
+      else answer();
+    });
+    await page.evaluate(() => {
+      const win = window as unknown as TestWindow;
+      const realFetch = window.fetch.bind(window);
+      win.fetches = [];
+      window.fetch = (input, init) => {
+        const url = new URL(String(input), location.href);
+        if (url.pathname !== '/api/tags') return realFetch(input, init);
+        const entry = { search: url.searchParams.get('search'), result: 'loading' };
+        win.fetches.push(entry);
+        return realFetch(input, init).then(
+          response => {
+            entry.result = 'answered';
+            return response;
+          },
+          error => {
+            entry.result = error.name;
+            throw error;
+          },
+        );
+      };
+    });
+    return () => {
+      holding = false;
+      held.splice(0).forEach(answer => answer());
+    };
+  };
+
+  const fetches = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).fetches);
+  const searches = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).searches);
+  const fetchStarted = (page: Page) =>
+    page.waitForFunction(() => (window as unknown as TestWindow).fetches.length > 0);
+  const fetchesSettled = (page: Page) =>
+    page.waitForFunction(() => (window as unknown as TestWindow).fetches.every(entry => entry.result !== 'loading'));
+
+  const triggerText = (page: Page) =>
+    page.$eval('pds-multiselect', el => el.shadowRoot!.querySelector('.pds-multiselect__trigger-text')!.textContent!.trim());
+
+  const focusAndExpanded = (page: Page) =>
+    page.$eval('pds-multiselect', el => {
+      const trigger = el.querySelector('[slot="trigger"]') ?? el.shadowRoot!.querySelector('.pds-multiselect__trigger')!;
+      const active = el.shadowRoot!.activeElement ?? document.activeElement;
+      const focus =
+        active === trigger ? 'trigger' : active?.classList.contains('pds-multiselect__search-input') ? 'search' : active?.tagName;
+      return { focus, expanded: trigger.getAttribute('aria-expanded') };
+    });
+
+  const optionLabels = (page: Page) =>
+    page.$eval('pds-multiselect', el =>
+      Array.from(el.shadowRoot!.querySelectorAll<HTMLPdsCheckboxElement>('.pds-multiselect__option pds-checkbox')).map(
+        checkbox => checkbox.label,
+      ),
+    );
+
+  // moveBefore keeps focus in the search field, as a DOM morph does. appendChild would blur it, which closes the panel.
+  const move = (page: Page) =>
+    page.$eval('pds-multiselect', el => (document.getElementById('second') as MoveTarget).moveBefore(el, null));
+
+  // In one step, so the search is still waiting on its debounce when the multiselect moves or goes.
+  const typeSearchThen = (page: Page, action: 'move' | 'remove') =>
+    page.$eval(
+      'pds-multiselect',
+      (el, action) => {
+        const input = el.shadowRoot!.querySelector<HTMLInputElement>('.pds-multiselect__search-input')!;
+        input.value = 'web';
+        input.dispatchEvent(new Event('input'));
+        if (action === 'remove') el.remove();
+        else (document.getElementById('second') as MoveTarget).moveBefore(el, null);
+      },
+      action,
+    );
+
+  // Read in the frame after a scroll, so a panel that catches up a frame late fails.
+  const panelPlacement = (page: Page, scroll?: 'container' | 'page') =>
+    page.$eval(
+      'pds-multiselect',
+      async (el, scroll) => {
+        if (scroll === 'container') document.getElementById('scroller')!.scrollTop += 30;
+        if (scroll === 'page') window.scrollBy(0, 20);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const panel = el.shadowRoot!.querySelector('[part~="panel"]')?.getBoundingClientRect();
+        const trigger = el.shadowRoot!.querySelector('.pds-multiselect__trigger')!.getBoundingClientRect();
+        return panel && {
+          left: Math.round(panel.left - trigger.left),
+          top: Math.round(panel.top - trigger.bottom),
+          width: Math.round(panel.width - trigger.width),
+        };
+      },
+      scroll,
+    );
+
+  it('keeps its panel under the trigger as a new scroll container, the page and the trigger change', async () => {
+    const page = await setUp();
+    await setOptions(page, tagOptions);
+    await openBuiltInTrigger(page);
+    const before = await panelPlacement(page);
+    expect(before).toEqual({ left: 0, top: 12, width: 0 });
+
+    await move(page);
+    expect(await panelPlacement(page)).toEqual(before);
+    expect(await axeViolations(page)).toBe('');
+    expect(await panelPlacement(page, 'container')).toEqual(before);
+    expect(await panelPlacement(page, 'page')).toEqual(before);
+
+    await page.evaluate(() => {
+      document.getElementById('second')!.style.width = '400px';
+    });
+    await settle(100);
+    expect(await panelPlacement(page)).toEqual(before);
+  });
+
+  it.each([
+    ['its own trigger', '', 'pds-multiselect >>> .pds-multiselect__trigger'],
+    ['a slotted trigger', '<button slot="trigger" type="button" id="slotted">Add tag</button>', '#slotted'],
+  ])('keeps focus in the search and closes on Escape with %s', async (_, children, triggerSelector) => {
+    const page = await setUp('', children);
+    await setOptions(page, tagOptions);
+    const open = await page.spyOnEvent('pdsMultiselectOpen');
+    const close = await page.spyOnEvent('pdsMultiselectClose');
+    await (await page.find(triggerSelector)).click();
+    await waitForSearchFocus(page);
+
+    await move(page);
+    expect(await focusAndExpanded(page)).toEqual({ focus: 'search', expanded: 'true' });
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await isPanelOpen(page)).toBe(false);
+    expect(await focusAndExpanded(page)).toEqual({ focus: 'trigger', expanded: 'false' });
+
+    await page.keyboard.press('Enter');
+    await waitForSearchFocus(page);
+    await settle();
+    expect(await isPanelOpen(page)).toBe(true);
+    expect(open).toHaveReceivedEventTimes(2);
+    expect(close).toHaveReceivedEventTimes(1);
+  });
+
+  it('shows the results of an async search that was still loading', async () => {
+    const page = await setUp('async-url="/api/tags" debounce="0"');
+    const release = await holdTagRequests(page);
+    await openBuiltInTrigger(page);
+    await fetchStarted(page);
+
+    await move(page);
+    release();
+    await fetchesSettled(page);
+    await page.waitForChanges();
+
+    expect(await fetches(page)).toEqual([{ search: '', result: 'answered' }]);
+    expect(await optionLabels(page)).toEqual(['Bestsellers', 'Webinar']);
+  });
+
+  it('resolves a selection whose async lookup was still loading when moved while closed', async () => {
+    const page = await setUp('async-url="/api/tags"');
+    const release = await holdTagRequests(page);
+    await page.$eval('pds-multiselect', (el: HTMLPdsMultiselectElement) => {
+      el.value = ['1'];
+    });
+    await fetchStarted(page);
+
+    await move(page);
+    release();
+    await fetchesSettled(page);
+    await page.waitForChanges();
+
+    expect(await fetches(page)).toEqual([{ search: '', result: 'answered' }]);
+    expect(await triggerText(page)).toBe('Bestsellers');
+  });
+
+  it('sends a pending pdsMultiselectSearch once and runs its async search', async () => {
+    const page = await setUp('async-url="/api/tags"');
+    const release = await holdTagRequests(page);
+    release();
+    await openBuiltInTrigger(page);
+    await fetchStarted(page);
+    await fetchesSettled(page);
+
+    await typeSearchThen(page, 'move');
+    await page
+      .waitForFunction(() => (window as unknown as TestWindow).fetches.length === 2, { timeout: 2000 })
+      .catch(() => undefined);
+    await fetchesSettled(page);
+    await page.waitForChanges();
+
+    expect(await searches(page)).toEqual(['web']);
+    expect(await fetches(page)).toEqual([
+      { search: '', result: 'answered' },
+      { search: 'web', result: 'answered' },
+    ]);
+    expect(await optionLabels(page)).toEqual(['Webinar']);
+  });
+
+  it('drops a pending pdsMultiselectSearch and aborts its async search when removed instead', async () => {
+    const page = await setUp('async-url="/api/tags"');
+    await holdTagRequests(page);
+    await openBuiltInTrigger(page);
+    await fetchStarted(page);
+
+    await typeSearchThen(page, 'remove');
+    await settle(DEFAULT_DEBOUNCE + 100);
+
+    expect(await searches(page)).toEqual([]);
+    expect(await fetches(page)).toEqual([{ search: '', result: 'AbortError' }]);
+  });
+});

@@ -453,6 +453,8 @@ export class PdsMultiselect {
       this.syncSlottedTrigger();
       this.updateOptionsFromSlot({ onlyIfChanged: true });
     }
+    // autoUpdate listens to the scroll containers around where the trigger was, so it starts again.
+    if (this.cleanupAutoUpdate !== undefined) this.positionDropdown();
   }
 
   /**
@@ -523,14 +525,15 @@ export class PdsMultiselect {
   }
 
   disconnectedCallback() {
-    // Moved in one operation (a DOM morph, or a framework reparenting it), it's already back in the page and stays
-    // open. Removed, it closes, so each pdsMultiselectOpen still gets its pdsMultiselectClose.
-    if (this.isOpen && !this.el.isConnected) this.closeDropdown();
     this.triggerTextTooltip.destroy();
     this.selectedItemTooltips.destroy();
-    cancelDebouncedEvent(this.pdsMultiselectSearch);
     this.observer?.disconnect();
-    this.cleanupAutoUpdate?.();
+    // Moved in one operation (a DOM morph, or a framework reparenting it), it's already back in the page and stays
+    // open. Removed, it closes, so each pdsMultiselectOpen still gets its pdsMultiselectClose.
+    if (this.el.isConnected) return;
+    if (this.isOpen) this.closeDropdown();
+    cancelDebouncedEvent(this.pdsMultiselectSearch);
+    this.stopAutoUpdate();
     this.clearAsyncFetchState();
   }
 
@@ -1418,8 +1421,8 @@ export class PdsMultiselect {
 
     // Clean up auto-update
     if (this.cleanupAutoUpdate) {
-      this.cleanupAutoUpdate();
-      this.cleanupAutoUpdate = undefined;
+      this.stopAutoUpdate();
+      this.clearAsyncFetchState();
     }
 
     if (wasOpen) {
@@ -1428,7 +1431,13 @@ export class PdsMultiselect {
     }
   }
 
+  private stopAutoUpdate() {
+    this.cleanupAutoUpdate?.();
+    this.cleanupAutoUpdate = undefined;
+  }
+
   private positionDropdown(): Promise<void> {
+    this.stopAutoUpdate();
     if (!this.containerEl || !this.panelEl) return Promise.resolve();
     // In inline pill mode, triggerEl is the small chevron button — use the full-width
     // wrapper div as the Floating UI reference so the panel aligns with the whole trigger.
@@ -1464,15 +1473,11 @@ export class PdsMultiselect {
     const initialPosition = updatePosition();
 
     // Set up auto-update for window resize and scroll
-    const cleanupAutoUpdate = autoUpdate(
+    this.cleanupAutoUpdate = autoUpdate(
       referenceEl!,
       this.panelEl,
       updatePosition
     );
-    this.cleanupAutoUpdate = () => {
-      cleanupAutoUpdate();
-      this.clearAsyncFetchState();
-    };
 
     return initialPosition;
   }
