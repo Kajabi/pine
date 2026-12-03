@@ -140,8 +140,11 @@ export class PdsAvatar {
 
     // An image that failed before the component could listen, such as server-rendered
     // markup, won't fire `error` again. Only decoding tells it from a sizeless SVG.
-    const { image } = this;
-    img.decode().catch(() => this.failImage(image));
+    const { src } = img;
+    img.decode().catch(() => {
+      // The resolved `src` changes only when another image loads, however `image` is spelled.
+      if (this.imageEl === img && img.src === src) this.imageFailed = true;
+    });
   }
 
   // An `error` for the old image can still arrive after `image` changes and before the
