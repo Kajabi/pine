@@ -241,13 +241,13 @@ export class PdsRadioGroup {
     // Map t-shirt sizes to dimension tokens
     const gapMap: Record<string, string> = {
       none: '0',
-      xxs: 'var(--pine-dimension-xxs)',
+      xxs: 'var(--pine-dimension-2xs)',
       xs: 'var(--pine-dimension-xs)',
       sm: 'var(--pine-dimension-sm)',
       md: 'var(--pine-dimension-md)',
       lg: 'var(--pine-dimension-lg)',
       xl: 'var(--pine-dimension-xl)',
-      xxl: 'var(--pine-dimension-xxl)',
+      xxl: 'var(--pine-dimension-2xl)',
     };
 
     // If it's a t-shirt size, use the mapped value
