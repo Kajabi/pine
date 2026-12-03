@@ -64,7 +64,10 @@ export function claimWrapperFocus(hostEl: HTMLElement, wrapper: HTMLElement | nu
 
   const others = Array.from(wrapper.querySelectorAll<HTMLPdsTextElement & HTMLPdsChipElement>('pds-text, pds-chip')).filter(
     // The property counts too: setting it runs setup before the next render reflects the attribute.
-    (other) => other !== hostEl && (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width')),
+    (other) =>
+      other !== hostEl &&
+      (other.truncate || other.maxWidth || other.hasAttribute('truncate') || other.hasAttribute('max-width')) &&
+      other.closest(FOCUSABLE_WRAPPER) === wrapper,
   );
   others.forEach((other) => labelsUsingWrapper.get(other)?.());
   if (others.length > 0) return false;
