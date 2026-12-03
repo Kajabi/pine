@@ -410,4 +410,309 @@ describe('pds-avatar', () => {
       expect(badge.hasAttribute('aria-label')).toBe(false);
     });
   });
+
+  describe('image fallback', () => {
+    const imageOf = (page: { root: HTMLElement }) => page.root.shadowRoot.querySelector('img');
+
+    const failImage = async (page: Awaited<ReturnType<typeof newSpecPage>>) => {
+      imageOf(page).dispatchEvent(new Event('error'));
+      await page.waitForChanges();
+    };
+
+    const setImageState = (img: HTMLImageElement, state: Record<string, unknown>) => {
+      Object.entries(state).forEach(([key, value]) => Object.defineProperty(img, key, { configurable: true, value }));
+    };
+
+    // `waitForChanges` returns at once while nothing is queued, so let a settled `decode()` run first.
+    const afterDecode = async (page: Awaited<ReturnType<typeof newSpecPage>>) => {
+      await new Promise((resolve) => setTimeout(resolve));
+      await page.waitForChanges();
+    };
+
+    it('falls back to the initials, named by alt, when the image fails to load', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `<pds-avatar alt="Jane Doe" image="/missing.png" initials="JD"></pds-avatar>`,
+      });
+
+      await failImage(page);
+
+      expect(page.root).toEqualHtml(`
+        <pds-avatar class="pds-avatar pds-avatar--has-initials" alt="Jane Doe" image="/missing.png" initials="JD" size="lg" variant="customer">
+          <mock:shadow-root>
+            <div part="asset-wrapper" style="height: 56px; width: 56px;">
+              <svg aria-label="Jane Doe" class="pds-avatar__initials" part="initials" role="img" viewBox="0 0 32 32">
+                <text aria-hidden="true" x="16" y="20">JD</text>
+              </svg>
+            </div>
+          </mock:shadow-root>
+        </pds-avatar>
+      `);
+    });
+
+    it('falls back to the default icon, named by alt, when the image fails and there are no initials', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `<pds-avatar alt="Jane Doe" image="/missing.png"></pds-avatar>`,
+      });
+
+      await failImage(page);
+
+      expect(page.root).toEqualHtml(`
+        <pds-avatar class="pds-avatar" alt="Jane Doe" image="/missing.png" size="lg" variant="customer">
+          <mock:shadow-root>
+            <div part="asset-wrapper" style="height: 56px; width: 56px;">
+              <pds-icon aria-label="Jane Doe" color="var(--pine-color-brand)" icon="${userFilled}" size="33.53%"></pds-icon>
+            </div>
+          </mock:shadow-root>
+        </pds-avatar>
+      `);
+    });
+
+    it('falls back to what an avatar without an image shows when alt is unset', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `<pds-avatar image="/missing.png" initials="JD"></pds-avatar><pds-avatar image="/missing.png"></pds-avatar>`,
+      });
+      const [withInitials, withIcon] = Array.from(page.body.querySelectorAll('pds-avatar'));
+
+      for (const avatar of [withInitials, withIcon]) {
+        avatar.shadowRoot.querySelector('img').dispatchEvent(new Event('error'));
+      }
+      await page.waitForChanges();
+
+      expect(withInitials.shadowRoot.querySelector('div')).toEqualHtml(`
+        <div part="asset-wrapper" style="height: 56px; width: 56px;">
+          <svg class="pds-avatar__initials" part="initials" viewBox="0 0 32 32">
+            <text x="16" y="20">JD</text>
+          </svg>
+        </div>
+      `);
+      expect(withIcon.shadowRoot.querySelector('div')).toEqualHtml(`
+        <div part="asset-wrapper" style="height: 56px; width: 56px;">
+          <pds-icon aria-hidden="true" color="var(--pine-color-brand)" icon="${userFilled}" size="33.53%"></pds-icon>
+        </div>
+      `);
+    });
+
+    it('hides the fallback from assistive technology when alt is empty, as it hid the image', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `<pds-avatar alt="" image="/missing.png" initials="JD"></pds-avatar><pds-avatar alt="" image="/missing.png"></pds-avatar>`,
+      });
+      const [withInitials, withIcon] = Array.from(page.body.querySelectorAll('pds-avatar'));
+
+      for (const avatar of [withInitials, withIcon]) {
+        avatar.shadowRoot.querySelector('img').dispatchEvent(new Event('error'));
+      }
+      await page.waitForChanges();
+
+      const initials = withInitials.shadowRoot.querySelector('[part="initials"]');
+      expect(initials.getAttribute('aria-hidden')).toBe('true');
+      expect(initials.hasAttribute('role')).toBe(false);
+      expect(initials.hasAttribute('aria-label')).toBe(false);
+      const icon = withIcon.shadowRoot.querySelector('pds-icon');
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      expect(icon.hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('keeps the image once it loads', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `<pds-avatar alt="Jane Doe" image="/a.png" initials="JD"></pds-avatar>`,
+      });
+
+      imageOf(page).dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      expect(imageOf(page).getAttribute('src')).toBe('/a.png');
+      expect(page.root).toHaveClass('pds-avatar--has-image');
+    });
+
+    it('keeps the dropdown button, badge and status around the fallback', async () => {
+      const page = await newSpecPage({
+        components: [PdsAvatar],
+        html: `
+          <pds-avatar id="dropdown" alt="Jane Doe" badge="true" dropdown="true" image="/missing.png" initials="JD"></pds-avatar>
+          <pds-avatar id="status" alt="Jane Doe" image="/missing.png" initials="JD" status="online" status-ring="true"></pds-avatar>
+        `,
+      });
+      const dropdown = page.body.querySelector('#dropdown');
+      const status = page.body.querySelector('#status');
+
+      for (const avatar of [dropdown, status]) {
+        avatar.shadowRoot.querySelector('img').dispatchEvent(new Event('error'));
+      }
+      await page.waitForChanges();
+
+      const button = dropdown.shadowRoot.querySelector('button');
+      expect(button.getAttribute('aria-label')).toBe('Avatar dropdown trigger');
+      expect(button.querySelector('[part="initials"]')).not.toBeNull();
+      expect(button.querySelector('.pds-avatar__badge').getAttribute('aria-hidden')).toBe('true');
+      expect(status.shadowRoot.querySelector('[part="initials"]')).not.toBeNull();
+      expect(status.shadowRoot.querySelector('[part="status"]').getAttribute('aria-label')).toBe('online status');
+      expect(status).toHaveClass('pds-avatar--status-ring');
+    });
+
+    describe('an image that finished before the component could listen', () => {
+      it('falls back when the image already failed', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/broken.png" initials="JD"></pds-avatar>`,
+        });
+        setImageState(imageOf(page), {
+          complete: true,
+          decode: () => Promise.reject(new Error('EncodingError')),
+          naturalWidth: 0,
+        });
+
+        page.rootInstance.componentDidLoad();
+        await afterDecode(page);
+
+        expect(imageOf(page)).toBeNull();
+        expect(page.root.shadowRoot.querySelector('[part="initials"]').getAttribute('aria-label')).toBe('Jane Doe');
+        expect(page.root).not.toHaveClass('pds-avatar--has-image');
+      });
+
+      it('keeps an image with no natural width that decodes, such as an SVG with no intrinsic size', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/sizeless.svg" initials="JD"></pds-avatar>`,
+        });
+        setImageState(imageOf(page), { complete: true, decode: () => Promise.resolve(), naturalWidth: 0 });
+
+        page.rootInstance.componentDidLoad();
+        await afterDecode(page);
+
+        expect(imageOf(page).getAttribute('src')).toBe('/sizeless.svg');
+      });
+
+      it('keeps an image that already loaded without decoding it', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/cached.png" initials="JD"></pds-avatar>`,
+        });
+        const decode = jest.fn(() => Promise.reject(new Error('EncodingError')));
+        setImageState(imageOf(page), { complete: true, decode, naturalWidth: 40 });
+
+        page.rootInstance.componentDidLoad();
+        await afterDecode(page);
+
+        expect(decode).not.toHaveBeenCalled();
+        expect(imageOf(page).getAttribute('src')).toBe('/cached.png');
+      });
+
+      it('leaves an image that is still loading to its native events', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/slow.png" initials="JD"></pds-avatar>`,
+        });
+        const decode = jest.fn(() => Promise.reject(new Error('EncodingError')));
+        setImageState(imageOf(page), { complete: false, decode, naturalWidth: 0 });
+
+        page.rootInstance.componentDidLoad();
+        await afterDecode(page);
+
+        expect(decode).not.toHaveBeenCalled();
+        expect(imageOf(page).getAttribute('src')).toBe('/slow.png');
+      });
+
+      it('leaves an already-complete image to its native events when decode is unavailable', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/broken.png" initials="JD"></pds-avatar>`,
+        });
+        setImageState(imageOf(page), { complete: true, decode: undefined, naturalWidth: 0 });
+
+        page.rootInstance.componentDidLoad();
+        await afterDecode(page);
+
+        expect(imageOf(page).getAttribute('src')).toBe('/broken.png');
+      });
+
+      it('drops a decode failure once the image has changed', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/old.png" initials="JD"></pds-avatar>`,
+        });
+        let rejectDecode: () => void;
+        setImageState(imageOf(page), {
+          complete: true,
+          decode: () => new Promise<void>((_, reject) => (rejectDecode = () => reject(new Error('EncodingError')))),
+          naturalWidth: 0,
+        });
+
+        page.rootInstance.componentDidLoad();
+        page.root.image = '/new.png';
+        await page.waitForChanges();
+        rejectDecode();
+        await afterDecode(page);
+
+        expect(imageOf(page).getAttribute('src')).toBe('/new.png');
+        expect(page.root).toHaveClass('pds-avatar--has-image');
+      });
+    });
+
+    describe('a changed image', () => {
+      it('tries the new image after the previous one failed', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/missing.png" initials="JD"></pds-avatar>`,
+        });
+        await failImage(page);
+
+        page.root.image = '/b.png';
+        await page.waitForChanges();
+
+        expect(imageOf(page).getAttribute('src')).toBe('/b.png');
+        expect(imageOf(page).getAttribute('alt')).toBe('Jane Doe');
+        expect(page.root.shadowRoot.querySelector('[part="initials"]')).toBeNull();
+        expect(page.root).toHaveClass('pds-avatar--has-image');
+      });
+
+      it('ignores an error for the old image that arrives before the new one renders', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/old.png" initials="JD"></pds-avatar>`,
+        });
+
+        page.root.image = '/new.png';
+        imageOf(page).dispatchEvent(new Event('error'));
+        await page.waitForChanges();
+
+        expect(imageOf(page).getAttribute('src')).toBe('/new.png');
+        expect(page.root).toHaveClass('pds-avatar--has-image');
+      });
+
+      it('tries an image again after it changes away and back', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar image="/a.png" initials="JD"></pds-avatar>`,
+        });
+        await failImage(page);
+
+        page.root.image = '/b.png';
+        await page.waitForChanges();
+        page.root.image = '/a.png';
+        await page.waitForChanges();
+
+        expect(imageOf(page).getAttribute('src')).toBe('/a.png');
+      });
+
+      it('shows what an avatar without an image shows once the image is cleared after a failure', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/missing.png" initials="JD"></pds-avatar>`,
+        });
+        await failImage(page);
+
+        page.root.image = null;
+        await page.waitForChanges();
+
+        const initials = page.root.shadowRoot.querySelector('[part="initials"]');
+        expect(initials.hasAttribute('role')).toBe(false);
+        expect(initials.hasAttribute('aria-label')).toBe(false);
+      });
+    });
+  });
 });
