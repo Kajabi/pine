@@ -356,7 +356,7 @@ describe('pds-radio image card visibility', () => {
     page.$eval(
       '#container',
       (container: HTMLElement, value) => {
-        container.style.visibility = value as string;
+        container.style.visibility = value;
         return getComputedStyle(container.querySelector('.pds-radio__image-container')).visibility;
       },
       visibility,
