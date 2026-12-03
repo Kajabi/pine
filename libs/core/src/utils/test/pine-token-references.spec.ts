@@ -44,12 +44,12 @@ const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*
 
 const quotedStrings = (source: string) => Array.from(source.matchAll(/['"]([^'"\n]+)['"]/g), (match) => match[1]);
 
-// Only `styleUrl(s)` values and `@use`/`@import`/`@forward` paths, so a sheet named in a comment doesn't count as loaded.
+// Only `styleUrl(s)` values and `@use`/`@import`/`@forward` lines, so a sheet named or loaded in a `//` comment doesn't count.
 const loadedNames = (source: string) =>
   new Set(
     [
-      ...Array.from(source.matchAll(/@(?:use|import|forward)\s+(['"][^'"\n]+['"])/g), (match) => match[1]),
-      ...Array.from(source.matchAll(/styleUrls?\s*:\s*(\[[^\]]*\]|['"][^'"\n]+['"])/g), (match) => match[1]),
+      ...Array.from(source.matchAll(/^\s*@(?:use|import|forward)\s+(['"][^'"\n]+['"])/gm), (match) => match[1]),
+      ...Array.from(source.matchAll(/^\s*styleUrls?\s*:\s*(\[[^\]]*\]|['"][^'"\n]+['"])/gm), (match) => match[1].replace(/\/\/.*$/gm, '')),
     ]
       .flatMap(quotedStrings)
       .map((path) => basename(path).replace(/\.s?css$/, '')),
