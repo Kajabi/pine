@@ -4343,3 +4343,156 @@ describe('pds-combobox Tab out of the open list', () => {
     });
   });
 });
+
+describe('pds-combobox chip trigger fallback colors', () => {
+  const SENTIMENTS = ['neutral', 'accent', 'success', 'warning', 'danger', 'info', 'subtle', 'solid'];
+
+  const fallbackTriggers = (attributes = '') => SENTIMENTS.map((sentiment) => `
+    <pds-combobox component-id="${sentiment}" label="${sentiment}" trigger="chip" chip-sentiment="${sentiment}" chip-dot ${attributes}>
+      <option value="open">Open</option>
+    </pds-combobox>
+  `).join('');
+
+  const chips = SENTIMENTS.map((sentiment) => `<pds-chip sentiment="${sentiment}" variant="dropdown" dot>Open</pds-chip>`).join('');
+
+  const render = async (theme: string, markup: string) => {
+    const page = await newE2EPage();
+    await page.setContent(`<div data-theme="${theme}" style="background: var(--pine-color-background-container)">${markup}</div>`);
+    await page.waitForChanges();
+    return page;
+  };
+
+  const triggerColors = (page: E2EPage) =>
+    page.$$eval('pds-combobox', (els) =>
+      Object.fromEntries(
+        els.map((el) => {
+          const trigger = getComputedStyle(el.shadowRoot.querySelector('.pds-combobox__chip-trigger'));
+          const label = el.shadowRoot.querySelector('.pds-combobox__chip-trigger-label');
+          return [
+            el.getAttribute('chip-sentiment'),
+            {
+              background: trigger.backgroundColor,
+              border: `${trigger.borderTopWidth} ${trigger.borderTopStyle} ${trigger.borderTopColor}`,
+              text: getComputedStyle(label).color,
+              dot: getComputedStyle(label, '::before').backgroundColor,
+            },
+          ];
+        }),
+      ),
+    );
+
+  const chipColors = (page: E2EPage) =>
+    page.$$eval('pds-chip', (els) =>
+      Object.fromEntries(
+        els.map((el) => {
+          const host = getComputedStyle(el);
+          const button = getComputedStyle(el.shadowRoot.querySelector('.pds-chip__button'));
+          const dot = getComputedStyle(el.shadowRoot.querySelector('.pds-chip__dot'));
+          return [
+            el.getAttribute('sentiment'),
+            {
+              background: host.backgroundColor,
+              border: `${host.borderTopWidth} ${host.borderTopStyle} ${host.borderTopColor}`,
+              text: button.color,
+              dot: dot.backgroundColor,
+            },
+          ];
+        }),
+      ),
+    );
+
+  it.each(['light', 'dark'])('matches a dropdown pds-chip for every sentiment in %s mode', async (theme) => {
+    const page = await render(theme, fallbackTriggers() + chips);
+
+    expect(await triggerColors(page)).toEqual(await chipColors(page));
+  });
+
+  const hoveredBackground = async (page: E2EPage, host: string, shadowSelector?: string) => {
+    await (await page.find(shadowSelector ? `${host} >>> ${shadowSelector}` : host)).hover();
+    return page.$eval(
+      host,
+      async (el, selector) => {
+        const target = selector ? el.shadowRoot.querySelector(selector) : el;
+        await Promise.all(target.getAnimations().map((animation) => animation.finished));
+        return getComputedStyle(target).backgroundColor;
+      },
+      shadowSelector,
+    );
+  };
+
+  it.each(['light', 'dark'])('matches a dropdown pds-chip hover background for every sentiment in %s mode', async (theme) => {
+    const page = await render(theme, fallbackTriggers() + chips);
+    const restingChips = await chipColors(page);
+
+    for (const sentiment of SENTIMENTS) {
+      const trigger = await hoveredBackground(page, `pds-combobox[chip-sentiment="${sentiment}"]`, '.pds-combobox__chip-trigger');
+      const chip = await hoveredBackground(page, `pds-chip[sentiment="${sentiment}"]`);
+
+      expect({ sentiment, background: trigger }).toEqual({ sentiment, background: chip });
+      expect(chip).not.toBe(restingChips[sentiment].background);
+    }
+  });
+
+  it('leaves the trigger bare around a real or slotted chip and keeps the color its content inherits', async () => {
+    const contents = {
+      'option chip': (sentiment: string) => `<option value="open" chip-sentiment="${sentiment}">Open</option>`,
+      'slotted text': () => `<span slot="trigger-content">Open</span><option value="open">Open</option>`,
+      'slotted chip': (sentiment: string) => `<pds-chip slot="trigger-content" sentiment="${sentiment}">Open</pds-chip><option value="open">Open</option>`,
+      'layout text': () => `<option value="open" data-layout><span>Open</span></option>`,
+      'layout chip': (sentiment: string) => `<option value="open" data-layout><pds-chip sentiment="${sentiment}">Open</pds-chip></option>`,
+    };
+    const page = await render(
+      'light',
+      SENTIMENTS.flatMap((sentiment) =>
+        Object.entries(contents).map(([kind, content]) => {
+          const attributes = kind.startsWith('slotted') ? 'custom-trigger-content' : kind.startsWith('layout') ? 'custom-option-layouts value="open"' : '';
+          return `<pds-combobox data-kind="${kind}" trigger="chip" chip-sentiment="${sentiment}" ${attributes}>${content(sentiment)}</pds-combobox>`;
+        }),
+      ).join(''),
+    );
+
+    const wrappers = await page.$$eval('pds-combobox', (els) =>
+      els.map((el) => {
+        const trigger = el.shadowRoot.querySelector('.pds-combobox__chip-trigger');
+        const style = getComputedStyle(trigger);
+        return {
+          kind: el.dataset.kind,
+          sentiment: el.getAttribute('chip-sentiment'),
+          fallback: !!trigger.querySelector(':scope > .pds-combobox__chip-trigger-label'),
+          background: style.backgroundColor,
+          border: style.borderTopStyle,
+        };
+      }),
+    );
+    expect(wrappers).toHaveLength(SENTIMENTS.length * Object.keys(contents).length);
+    expect(wrappers).toEqual(wrappers.map(({ kind, sentiment }) => ({ kind, sentiment, fallback: false, background: 'rgba(0, 0, 0, 0)', border: 'none' })));
+
+    const slottedColors = await page.$$eval('pds-combobox[data-kind="slotted text"]', (els) =>
+      els.map((el) => {
+        const sentiment = el.getAttribute('chip-sentiment');
+        const probe = document.createElement('span');
+        if (!['subtle', 'solid'].includes(sentiment)) probe.style.color = `var(--pine-color-text-${sentiment})`;
+        el.after(probe);
+        return { sentiment, actual: getComputedStyle(el.querySelector('[slot="trigger-content"]')).color, expected: getComputedStyle(probe).color };
+      }),
+    );
+    slottedColors.forEach(({ sentiment, actual, expected }) => expect({ sentiment, color: actual }).toEqual({ sentiment, color: expected }));
+  });
+
+  it('keeps a disabled fallback trigger at its resting background on hover', async () => {
+    const page = await render('light', fallbackTriggers('disabled'));
+    const resting = await triggerColors(page);
+
+    for (const sentiment of SENTIMENTS) {
+      const hovered = await hoveredBackground(page, `pds-combobox[chip-sentiment="${sentiment}"]`, '.pds-combobox__chip-trigger');
+
+      expect({ sentiment, background: hovered }).toEqual({ sentiment, background: resting[sentiment].background });
+    }
+  });
+
+  it.each(['light', 'dark'])('has no axe violations for every sentiment in %s mode', async (theme) => {
+    const page = await render(theme, fallbackTriggers());
+
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
