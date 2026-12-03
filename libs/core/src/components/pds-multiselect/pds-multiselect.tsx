@@ -364,6 +364,9 @@ export class PdsMultiselect {
   // Set from open until pdsMultiselectOpen fires, so a close before the first position still emits it first
   private openEventPending: boolean = false;
   private finishOpeningPending: boolean = false;
+  // Safari doesn't focus a clicked button, so an open that starts with focus outside still focuses the search
+  // input; focus that was inside at open and has moved away while the panel waited to render stays put
+  private openedWithFocusInside: boolean = false;
   // Flag to track if initial async fetch has been triggered (prevents double fetch)
   private initialAsyncFetchTriggered: boolean = false;
   // Flag to track if value changed during loading and needs resolution after fetch completes
@@ -1365,19 +1368,22 @@ export class PdsMultiselect {
       // or closing due to a selection (not a user dismissal)
       if (!this.isOpen || this.isOpening || this.isClosingViaSelection) return;
 
-      const activeElement = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
-
-      // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
-      if (!this.el.contains(activeElement)) {
+      if (!this.hasFocusWithin()) {
         this.pdsMultiselectDismiss.emit();
         this.closeDropdown();
       }
     }, 0);
   };
 
+  // Focus in our shadow root reads as the host itself; slotted trigger and footer content live in its light DOM
+  private hasFocusWithin(): boolean {
+    return this.el.contains((this.el.getRootNode() as Document | ShadowRoot).activeElement);
+  }
+
   private openDropdown() {
     if (this.disabled || this.isOpen) return;
 
+    this.openedWithFocusInside = this.hasFocusWithin();
     this.isOpening = true;
     this.isOpen = true;
     this.openEventPending = true;
@@ -1409,7 +1415,7 @@ export class PdsMultiselect {
     const emitOpenEvent = () => this.emitOpenEvent();
     this.positionDropdown().then(emitOpenEvent, emitOpenEvent);
     // Focus the search input after the panel is positioned
-    this.searchInputEl?.focus();
+    if (!this.openedWithFocusInside || this.hasFocusWithin()) this.searchInputEl?.focus();
   }
 
   private emitOpenEvent() {
