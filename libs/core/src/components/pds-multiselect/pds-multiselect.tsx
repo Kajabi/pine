@@ -364,8 +364,8 @@ export class PdsMultiselect {
   // Set from open until pdsMultiselectOpen fires, so a close before the first position still emits it first
   private openEventPending: boolean = false;
   private finishOpeningPending: boolean = false;
-  // Safari doesn't focus a clicked button, so an open that starts with focus outside still focuses the search
-  // input; focus that was inside at open and has moved away while the panel waited to render stays put
+  // Safari doesn't focus a clicked button, so focus found outside while opening only counts as leaving when it
+  // was inside at open: then the search input isn't focused and the panel closes when the opening window ends
   private openedWithFocusInside: boolean = false;
   // Flag to track if initial async fetch has been triggered (prevents double fetch)
   private initialAsyncFetchTriggered: boolean = false;
@@ -1402,6 +1402,10 @@ export class PdsMultiselect {
       // Cleared on this schedule even while the panel's render is held, so focus moving away still dismisses it
       setTimeout(() => {
         this.isOpening = false;
+        if (this.isOpen && this.openedWithFocusInside && !this.hasFocusWithin()) {
+          this.pdsMultiselectDismiss.emit();
+          this.closeDropdown();
+        }
       }, 50);
     });
   }
