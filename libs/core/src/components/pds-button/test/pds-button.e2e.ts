@@ -380,6 +380,19 @@ describe('pds-button', () => {
       expect(element).toBeTruthy();
     });
 
+    it('keeps a micro icon-only button 24px square with no padding', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<pds-button size="micro" icon-only="true"><pds-icon slot="start" aria-hidden="true" icon="${favorite}"></pds-icon>Micro Icon</pds-button>`);
+      await page.waitForSelector('pds-button.hydrated');
+
+      const box = await page.$eval('pds-button', (host) => {
+        const style = getComputedStyle(host.shadowRoot!.querySelector('button')!);
+        return { padding: style.padding, width: style.width, height: style.height };
+      });
+
+      expect(box).toEqual({ padding: '0px', width: '24px', height: '24px' });
+    });
+
     it('small button can be clicked and emits events', async () => {
       const page = await newE2EPage();
       await page.setContent('<pds-button size="small">Small</pds-button>');
