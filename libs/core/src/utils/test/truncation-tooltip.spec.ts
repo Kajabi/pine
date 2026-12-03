@@ -1068,6 +1068,14 @@ describe('flattenedText', () => {
     expect(flattenedText(inner)).toBe('A payment failed');
   });
 
+  it('reads a slot outside any shadow root as textContent does, since it renders its own content', () => {
+    const el = document.createElement('p');
+    el.innerHTML = '<slot>A payment failed</slot>';
+
+    expect(flattenedText(el)).toBe(el.textContent);
+    expect(flattenedText(el)).toBe('A payment failed');
+  });
+
   it('reads a slot’s own content when nothing is assigned to it, which is what renders then', () => {
     const outer = document.createElement('div');
     const shadow = outer.attachShadow({ mode: 'open' });
