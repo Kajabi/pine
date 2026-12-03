@@ -85,9 +85,7 @@ describe('pds-copytext', () => {
     const page = await newE2EPage();
     await page.setContent('<div style="font-weight: 600;"><pds-copytext value="Copy me"></pds-copytext></div>');
 
-    const weight = await page.$eval('pds-copytext', (el) =>
-      getComputedStyle(el.shadowRoot.querySelector('pds-button')).fontWeight,
-    );
+    const weight = await page.$eval('pds-copytext', (el) => getComputedStyle(el.shadowRoot.querySelector('pds-button')).fontWeight);
 
     expect(weight).toBe('500');
   });

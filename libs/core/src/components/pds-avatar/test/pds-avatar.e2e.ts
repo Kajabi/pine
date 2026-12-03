@@ -30,9 +30,7 @@ describe('pds-avatar', () => {
     const page = await newE2EPage();
     await page.setContent('<pds-avatar badge="true"></pds-avatar>');
 
-    const radius = await page.$eval('pds-avatar', (el) =>
-      getComputedStyle(el.shadowRoot.querySelector('.pds-avatar__badge')).borderRadius,
-    );
+    const radius = await page.$eval('pds-avatar', (el) => getComputedStyle(el.shadowRoot.querySelector('.pds-avatar__badge')).borderRadius);
 
     expect(radius).toBe('9999px');
   });
