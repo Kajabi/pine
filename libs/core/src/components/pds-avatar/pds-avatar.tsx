@@ -141,20 +141,16 @@ export class PdsAvatar {
     // An image that failed before the component could listen, such as server-rendered
     // markup, won't fire `error` again. Only decoding tells it from a sizeless SVG.
     const src = img.getAttribute('src');
-    img.decode().catch(() => img.getAttribute('src') === src && this.failImage(img));
+    img.decode().catch(() => {
+      if (img.getAttribute('src') === src) this.failImage();
+    });
   }
 
   // An `error` for the old image can still arrive after `image` changes and before the
   // new one renders, so only a failure of the image currently set counts.
-  private failImage(img: HTMLImageElement) {
-    if (img.getAttribute('src') === this.image) this.imageFailed = true;
-  }
-
-  private handleImageError = (event: Event) => this.failImage(event.target as HTMLImageElement);
-
-  private hasImage() {
-    return this.image !== '' && this.image !== null && !this.imageFailed;
-  }
+  private failImage = () => {
+    if (this.imageEl && this.imageEl.getAttribute('src') === this.image) this.imageFailed = true;
+  };
 
   private avatarSize() {
     const sizes: { [key: string]: any } = {
@@ -246,13 +242,13 @@ export class PdsAvatar {
 
   private renderIconOrImage = () => {
     if (this.image && !this.imageFailed) {
-      return <img alt={this.alt} src={this.image} onError={this.handleImageError} ref={(el) => (this.imageEl = el)} />;
+      return <img alt={this.alt} src={this.image} onError={this.failImage} ref={(el) => (this.imageEl = el)} />;
     }
 
     // The fallback for a failed image takes over its alt, so the avatar keeps the
     // image's name, or stays hidden when `alt` was empty.
-    const alt = this.imageFailed ? this.alt : null;
-    const named = alt != null && alt !== '';
+    const failedAlt = this.imageFailed ? this.alt : null;
+    const named = failedAlt != null && failedAlt !== '';
 
     if (this.initials) {
       return (
@@ -261,8 +257,8 @@ export class PdsAvatar {
           part="initials"
           viewBox="0 0 32 32"
           role={named ? 'img' : undefined}
-          aria-label={named ? alt : undefined}
-          aria-hidden={alt === '' ? 'true' : undefined}
+          aria-label={named ? failedAlt : undefined}
+          aria-hidden={failedAlt === '' ? 'true' : undefined}
         >
           <text x="16" y="20" aria-hidden={named ? 'true' : undefined}>{this.initials}</text>
         </svg>
@@ -277,7 +273,7 @@ export class PdsAvatar {
         color="var(--pine-color-brand)"
         icon={userFilled}
         size="33.53%"
-        aria-label={named ? alt : undefined}
+        aria-label={named ? failedAlt : undefined}
         aria-hidden={named ? undefined : 'true'}
       ></pds-icon>
     );
@@ -286,7 +282,7 @@ export class PdsAvatar {
   private classNames = () => (
     {
       'pds-avatar': true,
-      [`pds-avatar--has-image`]: this.hasImage(), // Remove when FF supports :has selector
+      [`pds-avatar--has-image`]: this.image !== '' && this.image !== null && !this.imageFailed, // Remove when FF supports :has selector
       [`pds-avatar--has-initials`]: this.initials !== '' && this.initials !== null,
       [`pds-avatar--${this.variant}`]: this.variant === 'admin',
       [`pds-avatar--status-ring`]: !!this.status && this.statusRing,
