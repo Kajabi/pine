@@ -260,9 +260,8 @@ describe('pds-avatar image fallback', () => {
 
   it('falls back when the image already failed before the component could listen', async () => {
     const page = await newE2EPage();
-    // A source that already failed once is broken a microtask after it renders, before the
-    // badge's icon module loads and lets the avatar's first-load check run. The error event
-    // never reaches the component, so only that check can find the failure.
+    // A cached failure is settled before the badge icon loads and lets the first-load check run;
+    // the error event is swallowed, so only that check can find it.
     await page.setContent('<div></div>');
     await appendAfterPreload(page, { alt: 'Jane Doe', badge: 'true', image: broken, initials: 'JD' }, { swallowErrors: true });
     await settle(page);
@@ -291,6 +290,23 @@ describe('pds-avatar image fallback', () => {
 
     expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
     expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').naturalWidth)).toBe(64);
+    expect(await namedNodes(page, 'pds-avatar')).toEqual(['image "Jane Doe"']);
+  });
+
+  it('falls back when the image changes to the same URL spelled differently and then fails', async () => {
+    const page = await newE2EPage();
+    // `img.src` reads an uppercase scheme back lowercased, so Stencil leaves the new spelling unwritten.
+    const upperCased = good.replace('data:', 'DATA:');
+    await page.setContent(`<pds-avatar alt="Jane Doe" image="${upperCased}" initials="JD"></pds-avatar>`);
+    await settle(page);
+
+    await page.$eval('pds-avatar', (avatar: HTMLPdsAvatarElement, src) => (avatar.image = src), good);
+    await page.waitForChanges();
+    expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').getAttribute('src'))).toBe(upperCased);
+    await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').dispatchEvent(new Event('error')));
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
     expect(await namedNodes(page, 'pds-avatar')).toEqual(['image "Jane Doe"']);
   });
 

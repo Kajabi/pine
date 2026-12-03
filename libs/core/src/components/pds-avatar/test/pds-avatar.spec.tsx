@@ -664,6 +664,22 @@ describe('pds-avatar', () => {
         expect(imageOf(page.root).getAttribute('src')).toBe('/a.png');
       });
 
+      it('falls back when the new image is the same URL as the browser resolves it, and then fails', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/a.png" initials="JD"></pds-avatar>`,
+        });
+        // Browsers read `src` back resolved, so Stencil leaves an equal URL unwritten.
+        setImageState(imageOf(page.root), { src: 'https://example.com/a.png' });
+
+        page.root.image = 'https://example.com/a.png';
+        await page.waitForChanges();
+        await failImages(page);
+
+        expect(imageOf(page.root)).toBeNull();
+        expect(page.root.shadowRoot.querySelector('[part="initials"]').getAttribute('aria-label')).toBe('Jane Doe');
+      });
+
       it('shows what an avatar without an image shows once the image is cleared after a failure', async () => {
         const page = await newSpecPage({
           components: [PdsAvatar],
