@@ -138,7 +138,9 @@ export class PdsImage {
 
   @Watch('src')
   @Watch('srcset')
-  handleSourceChange() {
+  handleSourceChange(newValue: string, oldValue: string, propName: string) {
+    // Stencil skips writing a `src` the image already resolves to, so no new load or error follows.
+    if (propName === 'src' && oldValue != null && this.imageEl?.src === newValue) return;
     this.settled = null;
   }
 
