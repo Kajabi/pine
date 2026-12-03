@@ -4433,6 +4433,46 @@ describe('pds-combobox chip trigger fallback colors', () => {
     }
   });
 
+  it.each([
+    ['md', '', ''],
+    ['lg', 'chip-large', 'size="lg"'],
+  ])('matches a dropdown pds-chip box, caret and spacing at %s size', async (_size, triggerSize, chipSize) => {
+    const page = await render(
+      'light',
+      ['', 'dot'].map((dot) => `
+        <pds-combobox trigger="chip" chip-sentiment="neutral" ${triggerSize} ${dot && 'chip-dot'}><option value="open">Open</option></pds-combobox>
+        <pds-chip sentiment="neutral" variant="dropdown" ${chipSize} ${dot}>Open</pds-chip>
+      `).join(''),
+    );
+
+    const geometry = await page.evaluate(() => {
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const measure = (box: Element, text: Node, caret: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const [outer, glyphs, icon] = [box.getBoundingClientRect(), range.getBoundingClientRect(), caret.getBoundingClientRect()];
+        return {
+          box: `${round(outer.width)}x${round(outer.height)}`,
+          caret: `${round(icon.width)}x${round(icon.height)}`,
+          textStart: round(glyphs.left - outer.left),
+          textToCaret: round(icon.left - glyphs.right),
+          caretToEnd: round(outer.right - icon.right),
+        };
+      };
+      return {
+        triggers: Array.from(document.querySelectorAll('pds-combobox'), (el) => {
+          const trigger = el.shadowRoot.querySelector('.pds-combobox__chip-trigger');
+          return measure(trigger, trigger.querySelector('.pds-combobox__chip-trigger-label').lastChild, trigger.querySelector(':scope > pds-icon'));
+        }),
+        chips: Array.from(document.querySelectorAll('pds-chip'), (el) =>
+          measure(el, el.firstChild, el.shadowRoot.querySelector('.pds-chip__button > pds-icon:last-child')),
+        ),
+      };
+    });
+
+    expect(geometry.triggers).toEqual(geometry.chips);
+  });
+
   it('leaves the trigger bare around a real or slotted chip and keeps the color its content inherits', async () => {
     const contents = {
       'option chip': (sentiment: string) => `<option value="open" chip-sentiment="${sentiment}">Open</option>`,
