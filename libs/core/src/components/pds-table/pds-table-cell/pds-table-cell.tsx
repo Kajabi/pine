@@ -158,7 +158,6 @@ export class PdsTableCell {
     this.truncationCleanup = setupTruncationTooltip({
       hostEl: this.hostElement,
       contentEl: this.hostElement,
-      getTooltipText: () => this.hostElement.textContent || '',
     });
   }
 
