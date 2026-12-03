@@ -1102,4 +1102,19 @@ describe('flattenedText', () => {
 
     expect(flattenedText(inner)).toBe('Nothing selected');
   });
+
+  // A browser flattens a slot that was passed an empty slot to no nodes, and its own content stays hidden.
+  // Mock-doc doesn't flatten a slot passed into a slot, so that result is stubbed.
+  it('reads a slot that flattens to nothing as empty, though it holds content of its own', () => {
+    const outer = document.createElement('div');
+    const shadow = outer.attachShadow({ mode: 'open' });
+    const inner = document.createElement('span');
+    const slot = document.createElement('slot');
+    slot.textContent = 'Nothing selected';
+    inner.appendChild(slot);
+    shadow.appendChild(inner);
+    slot.assignedNodes = () => [];
+
+    expect(flattenedText(inner)).toBe('');
+  });
 });
