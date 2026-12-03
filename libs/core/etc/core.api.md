@@ -481,6 +481,7 @@ export namespace Components {
         "sizes"?: string;
         "src": string;
         "srcset"?: string;
+        "state": 'loading' | 'loaded' | 'error' | undefined;
         "width"?: number;
     }
     // (undocumented)
@@ -2214,6 +2215,7 @@ export namespace LocalJSX {
         "sizes"?: string;
         "src"?: string;
         "srcset"?: string;
+        "state"?: 'loading' | 'loaded' | 'error' | undefined;
         "width"?: number;
     }
 
@@ -2237,6 +2239,8 @@ export namespace LocalJSX {
         "src": string;
         // (undocumented)
         "srcset": string;
+        // (undocumented)
+        "state": 'loading' | 'loaded' | 'error' | undefined;
         // (undocumented)
         "width": number;
     }

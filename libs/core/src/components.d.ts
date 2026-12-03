@@ -1681,6 +1681,11 @@ export namespace Components {
          */
         "srcset"?: string;
         /**
+          * Whether the image is `loading`, has `loaded` or failed to load (`error`). Read-only: the component sets it and reflects it as the `state` attribute, so CSS can select on it, such as `pds-image[state="error"]`. Goes back to `loading` when `src` or `srcset` changes. Not set when there is no `src` or `srcset`, since there is nothing to load.
+          * @readonly
+         */
+        "state": 'loading' | 'loaded' | 'error' | undefined;
+        /**
           * The width of the image in pixels. This reserves the image's width before it loads, but not its height: to reserve the height too, set `--dimension-aspect-ratio` to the image's own proportions.
          */
         "width"?: number;
@@ -5728,6 +5733,11 @@ declare namespace LocalJSX {
          */
         "srcset"?: string;
         /**
+          * Whether the image is `loading`, has `loaded` or failed to load (`error`). Read-only: the component sets it and reflects it as the `state` attribute, so CSS can select on it, such as `pds-image[state="error"]`. Goes back to `loading` when `src` or `srcset` changes. Not set when there is no `src` or `srcset`, since there is nothing to load.
+          * @readonly
+         */
+        "state"?: 'loading' | 'loaded' | 'error' | undefined;
+        /**
           * The width of the image in pixels. This reserves the image's width before it loads, but not its height: to reserve the height too, set `--dimension-aspect-ratio` to the image's own proportions.
          */
         "width"?: number;
@@ -7597,6 +7607,7 @@ declare namespace LocalJSX {
         "sizes": string;
         "src": string;
         "srcset": string;
+        "state": 'loading' | 'loaded' | 'error' | undefined;
         "width": number;
     }
     interface PdsInputAttributes {
