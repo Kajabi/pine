@@ -2,7 +2,13 @@ import { downSmall, remove } from '@pine-ds/icons/icons';
 import { Component, Host, h, Prop, Event, EventEmitter, Element } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import type { ChipSentimentType, ChipSizeType, ChipVariantType } from '@utils/types';
-import { FOCUSABLE_WRAPPER, setupTruncationTooltip, type TruncationTooltipOptions } from '../../utils/truncation-tooltip';
+import {
+  claimWrapperFocus,
+  FOCUSABLE_WRAPPER,
+  releaseWrapperFocus,
+  setupTruncationTooltip,
+  type TruncationTooltipOptions,
+} from '../../utils/truncation-tooltip';
 import { normalizeColorValue } from '../../utils/utils';
 
 const SENTIMENT_DOT_COLORS: Record<string, string> = {
@@ -174,7 +180,7 @@ export class PdsChip {
     this.destroyTruncationTooltip();
 
     if (this.labelTextEl) {
-      const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
+      const wrapper = claimWrapperFocus(this.el, () => this.initTruncationTooltip());
       // Hidden from assistive tech, a tab stop would be focusable with no name; hover still reveals it.
       const hidden = this.el.closest('[aria-hidden="true"]') !== null;
       this.truncationCleanup = setupTruncationTooltip({
@@ -187,13 +193,14 @@ export class PdsChip {
         manageTabIndex: this.effectiveVariant !== 'dropdown' && !wrapper && !hidden,
         // A wrapping control sits outside the host, so its focus never reaches the host's listener.
         focusEl: wrapper ?? this.el,
-        ...besideListbox(wrapper),
+        ...besideListbox(this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER)),
       });
       this.tooltipBoundEl = this.labelTextEl;
     }
   }
 
   private destroyTruncationTooltip() {
+    releaseWrapperFocus(this.el);
     if (this.truncationCleanup) {
       this.truncationCleanup();
       this.truncationCleanup = null;
