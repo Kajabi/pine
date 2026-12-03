@@ -667,7 +667,7 @@ it('should set focus on the input element when setFocus is called', async() => {
       const labelSpan = root?.shadowRoot?.querySelector('.pds-textarea__label-wrapper span');
 
       expect(labelWrapper).not.toBeNull();
-      expect(labelSpan?.classList.contains('visually-hidden')).toBe(true);
+      expect(labelWrapper?.classList.contains('visually-hidden')).toBe(true);
       expect(labelSpan?.textContent?.trim()).toBe('Description');
     });
 
@@ -709,7 +709,7 @@ it('should set focus on the input element when setFocus is called', async() => {
       const labelSpan = root?.shadowRoot?.querySelector('.pds-textarea__label-wrapper span');
 
       expect(labelWrapper).not.toBeNull();
-      expect(labelSpan?.classList.contains('visually-hidden')).toBe(false);
+      expect(labelWrapper?.classList.contains('visually-hidden')).toBe(false);
       expect(labelSpan?.textContent?.trim()).toBe('Description');
     });
 

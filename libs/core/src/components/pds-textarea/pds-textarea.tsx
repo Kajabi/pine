@@ -555,11 +555,14 @@ export class PdsTextarea {
       >
         <div class="pds-textarea">
           {this.label &&
-            <div class="pds-textarea__label-wrapper">
+            <div
+              class={{
+                'pds-textarea__label-wrapper': true,
+                'visually-hidden': this.hideLabel,
+              }}
+            >
               <label htmlFor={this.componentId}>
-                <span class={this.hideLabel ? 'visually-hidden' : ''}>
-                  {this.label}
-                </span>
+                <span>{this.label}</span>
               </label>
               {!this.hideLabel && this.renderAction()}
             </div>
