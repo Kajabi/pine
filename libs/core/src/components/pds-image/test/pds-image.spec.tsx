@@ -1,4 +1,4 @@
-import { newSpecPage } from '@stencil/core/testing';
+import { newSpecPage, SpecPage } from '@stencil/core/testing';
 import { PdsImage } from '../pds-image';
 
 describe('pds-image', () => {
@@ -8,7 +8,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" src="//source.unsplash.com/100x100"></pds-image>`,
     });
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -23,7 +23,7 @@ describe('pds-image', () => {
     });
 
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" component-id="test" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" component-id="test" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -46,7 +46,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" loading="lazy" src="//source.unsplash.com/100x100"></pds-image>`,
     });
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" loading="lazy" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" loading="lazy" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="lazy" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -59,7 +59,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" height="100" src="//source.unsplash.com/100x100"></pds-image>`,
     });
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" height="100" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" height="100" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" height="100" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -72,7 +72,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" src="//source.unsplash.com/100x100" width="100"></pds-image>`,
     });
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" src="//source.unsplash.com/100x100" width="100">
+      <pds-image class="pds-image" src="//source.unsplash.com/100x100" state="loading" width="100">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" width="100" />
         </mock:shadow-root>
@@ -85,7 +85,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" sizes="(max-width: 400px) 100px" src="//source.unsplash.com/100x100"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" sizes="(max-width: 400px) 100px" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" sizes="(max-width: 400px) 100px" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" sizes="(max-width: 400px) 100px" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -99,7 +99,7 @@ describe('pds-image', () => {
         <pds-image class="pds-image" src="//source.unsplash.com/500x500" srcset="//source.unsplash.com/100x100 400px, //source.unsplash.com/500x500"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" src="//source.unsplash.com/500x500" srcset="//source.unsplash.com/100x100 400px, //source.unsplash.com/500x500" />
+      <pds-image class="pds-image" src="//source.unsplash.com/500x500" srcset="//source.unsplash.com/100x100 400px, //source.unsplash.com/500x500" state="loading" />
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/500x500" srcset="//source.unsplash.com/100x100 400px, //source.unsplash.com/500x500" />
         </mock:shadow-root>
@@ -114,7 +114,7 @@ describe('pds-image', () => {
       `
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" src="//source.unsplash.com/100x100" style="--dimension-aspect-ratio: 16 / 9">
+      <pds-image class="pds-image" src="//source.unsplash.com/100x100" state="loading" style="--dimension-aspect-ratio: 16 / 9">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -127,7 +127,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" ratio="wide" src="//source.unsplash.com/100x100"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image pds-image--has-ratio" ratio="wide" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image pds-image--has-ratio" ratio="wide" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" style="aspect-ratio: 16 / 9; object-fit: cover;" />
         </mock:shadow-root>
@@ -140,7 +140,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" ratio="21 / 9" src="//source.unsplash.com/100x100"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image pds-image--has-ratio" ratio="21 / 9" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image pds-image--has-ratio" ratio="21 / 9" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" style="aspect-ratio: 21 / 9; object-fit: cover;" />
         </mock:shadow-root>
@@ -153,7 +153,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" fit="contain" ratio="tall" src="//source.unsplash.com/100x100"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image pds-image--has-ratio" fit="contain" ratio="tall" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image pds-image--has-ratio" fit="contain" ratio="tall" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" style="aspect-ratio: 9 / 16; object-fit: contain;" />
         </mock:shadow-root>
@@ -166,7 +166,7 @@ describe('pds-image', () => {
       html: `<pds-image class="pds-image" fit="contain" src="//source.unsplash.com/100x100"></pds-image>`
     })
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" fit="contain" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" fit="contain" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -185,7 +185,7 @@ describe('pds-image', () => {
     await page.waitForChanges();
 
     expect(page.root).toEqualHtml(`
-      <pds-image class="pds-image" src="//source.unsplash.com/100x100">
+      <pds-image class="pds-image" src="//source.unsplash.com/100x100" state="loading">
         <mock:shadow-root>
           <img alt="" loading="eager" src="//source.unsplash.com/100x100" />
         </mock:shadow-root>
@@ -494,6 +494,233 @@ describe('pds-image', () => {
 
       expect(loadSpy).toHaveBeenCalledTimes(2);
       expect(errorSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('state', () => {
+    const setImageState = (img: HTMLImageElement, state: Record<string, unknown>) => {
+      Object.entries(state).forEach(([key, value]) => Object.defineProperty(img, key, { configurable: true, value }));
+    };
+
+    const stateOf = (host: HTMLPdsImageElement) => ({ attribute: host.getAttribute('state'), property: host.state });
+
+    // A `decode()` result arrives in a microtask, so the render it queues comes after that.
+    const runDidLoad = async (page: SpecPage) => {
+      page.rootInstance.componentDidLoad();
+      await Promise.resolve();
+      await page.waitForChanges();
+    };
+
+    it('is loading until the image loads, then loaded', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png"></pds-image>`,
+      });
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+      img.dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it('is error once the image fails', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/missing.png"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/missing.png' });
+
+      img.dispatchEvent(new Event('error'));
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'error', property: 'error' });
+    });
+
+    it('is already set when the event is emitted', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png"></pds-image>`,
+      });
+      let stateAtEvent: string | undefined;
+      page.root.addEventListener('pdsImageLoad', () => (stateAtEvent = page.root.state));
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+
+      img.dispatchEvent(new Event('load'));
+
+      expect(stateAtEvent).toBe('loaded');
+    });
+
+    it('has no state without a src or srcset', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image></pds-image>`,
+      });
+
+      expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
+    });
+
+    it('is error for an empty src that already failed on first render', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src=""></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, {
+        complete: true,
+        currentSrc: '',
+        decode: () => Promise.reject(new Error('EncodingError')),
+        naturalWidth: 0,
+      });
+
+      await runDidLoad(page);
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'error', property: 'error' });
+    });
+
+    it('is loaded for an image that was already complete on first render', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/cached.png"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { complete: true, currentSrc: '/cached.png', naturalHeight: 20, naturalWidth: 40 });
+
+      await runDidLoad(page);
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it.each([
+      ['loaded', () => Promise.resolve()],
+      ['error', () => Promise.reject(new Error('EncodingError'))],
+    ])('is %s once an already-complete image with no natural width decodes', async (expected, decode) => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/sizeless.svg"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { complete: true, currentSrc: '/sizeless.svg', decode, naturalHeight: 0, naturalWidth: 0 });
+
+      await runDidLoad(page);
+
+      expect(stateOf(page.root)).toEqual({ attribute: expected, property: expected });
+    });
+
+    it('moves from error to loaded when a load follows an error for the same source', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/sizeless.svg"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, {
+        complete: true,
+        currentSrc: '/sizeless.svg',
+        decode: () => Promise.reject(new Error('EncodingError')),
+        naturalHeight: 0,
+        naturalWidth: 0,
+      });
+      await runDidLoad(page);
+      expect(page.root.state).toBe('error');
+
+      img.dispatchEvent(new Event('load'));
+      img.dispatchEvent(new Event('error'));
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it('resets to loading when src changes, in the same render that applies the new src', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+      img.dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      page.root.setAttribute('src', '/b.png');
+      expect(page.root.state).toBe('loading');
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+      expect(img.getAttribute('src')).toBe('/b.png');
+    });
+
+    it('resets to loading when srcset changes', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+      img.dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      page.root.setAttribute('srcset', '/a.png 1x, /a-2x.png 2x');
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+    });
+
+    it('drops the state when src is removed, and is loading again when one is set', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/a.png', naturalHeight: 1, naturalWidth: 1 });
+      img.dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      page.root.removeAttribute('src');
+      await page.waitForChanges();
+      expect(stateOf(page.root)).toEqual({ attribute: null, property: undefined });
+
+      page.root.setAttribute('src', '/a.png');
+      await page.waitForChanges();
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+    });
+
+    it('stays loading when an event for the old source arrives before the new src renders', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/old.png"></pds-image>`,
+      });
+      const img = page.root.shadowRoot.querySelector('img');
+      setImageState(img, { currentSrc: '/old.png', naturalHeight: 1, naturalWidth: 1 });
+
+      page.root.src = '/new.png';
+      img.dispatchEvent(new Event('load'));
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+    });
+
+    it('ignores a value written to the state property', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png"></pds-image>`,
+      });
+
+      page.root.state = 'error';
+      await page.waitForChanges();
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
+    });
+
+    it('replaces a state attribute in the markup with its own on first render', async () => {
+      const page = await newSpecPage({
+        components: [PdsImage],
+        html: `<pds-image src="/a.png" state="loaded"></pds-image>`,
+      });
+
+      expect(stateOf(page.root)).toEqual({ attribute: 'loading', property: 'loading' });
     });
   });
 });
