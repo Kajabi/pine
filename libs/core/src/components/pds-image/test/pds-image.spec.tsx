@@ -612,6 +612,19 @@ describe('pds-image', () => {
         expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
       });
 
+      it.each([
+        ['src', '/b.png', '/a.png'],
+        ['srcset', '/b.png 1x', '/a.png 1x'],
+      ])('stays loaded when %s changes and changes back before the next render', async (prop, changed, original) => {
+        const { page } = await renderLoaded(`<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`);
+
+        page.root[prop] = changed;
+        page.root[prop] = original;
+        await page.waitForChanges();
+
+        expect(stateOf(page.root)).toEqual({ attribute: 'loaded', property: 'loaded' });
+      });
+
       it('resets to loading when srcset changes', async () => {
         const { page } = await renderLoaded(`<pds-image src="/a.png" srcset="/a.png 1x"></pds-image>`);
 
