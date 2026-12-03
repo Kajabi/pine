@@ -929,6 +929,35 @@ describe('pds-filter reduced motion', () => {
   });
 });
 
+describe('pds-filter visibility', () => {
+  const setContainerVisibility = (page: E2EPage, visibility: string) =>
+    page.$eval(
+      '#container',
+      (container: HTMLElement, value) => {
+        container.style.visibility = value as string;
+        const host = container.querySelector('pds-filter');
+        const trigger = host.shadowRoot.querySelector('button');
+        trigger.focus();
+        return { visibility: getComputedStyle(trigger).visibility, focused: host.shadowRoot.activeElement === trigger };
+      },
+      visibility,
+    );
+
+  it('takes focus as soon as a hidden container around it is shown', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div id="container" style="visibility: hidden"><pds-filter component-id="test" text="Test"></pds-filter></div>');
+
+    expect(await setContainerVisibility(page, 'visible')).toEqual({ visibility: 'visible', focused: true });
+  });
+
+  it('hides along with its container, leaving nothing to focus', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div id="container"><pds-filter component-id="test" text="Test"></pds-filter></div>');
+
+    expect(await setContainerVisibility(page, 'hidden')).toEqual({ visibility: 'hidden', focused: false });
+  });
+});
+
 describe('pds-filter popover width', () => {
   it('renders at its width, padding included', async () => {
     const page = await newE2EPage();
