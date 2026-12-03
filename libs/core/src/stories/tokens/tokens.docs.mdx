@@ -536,7 +536,7 @@ Setting `data-theme` on `<html>` avoids this, because `:root` is then dark too.
 
 Pine components that style themselves with semantic tokens follow the theme in every browser. Dark-mode support is still rolling out one component at a time, and a few dark-mode styles use `:host-context()`, which only Chromium-based browsers support. In Firefox and Safari these keep their light-mode look inside a dark theme:
 
-- `pds-alert` and `pds-chip` colors
+- `pds-alert` and `pds-chip` colors, and the `pds-combobox` chip trigger's colors when it shows its own text
 - The error-state fill of `pds-input`, `pds-select`, `pds-textarea` and `pds-combobox`
 - The panel border of `pds-dropdown-menu` and `pds-datepicker`, and the datepicker's native select menus when `color-scheme` isn't set
 
