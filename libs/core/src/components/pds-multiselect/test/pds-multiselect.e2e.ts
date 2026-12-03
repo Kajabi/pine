@@ -1897,6 +1897,29 @@ describe('pds-multiselect inside another shadow root', () => {
     expect(await focused(page)).toBe('search');
   });
 
+  it('closes with a dismiss when focus leaves the search input while the panel is still opening', async () => {
+    const page = await setUp();
+    await page.waitForFunction(() => document.querySelector('multiselect-shadow-host')!.shadowRoot!.querySelector('pds-multiselect')!.classList.contains('hydrated'));
+    const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
+    const focusedSearchFirst = await page.evaluate(async () => {
+      const root = document.querySelector('multiselect-shadow-host')!.shadowRoot!;
+      const multiselectRoot = root.querySelector('pds-multiselect')!.shadowRoot!;
+      const trigger = multiselectRoot.querySelector<HTMLButtonElement>('.pds-multiselect__trigger')!;
+      trigger.focus();
+      trigger.click();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const searchFocused = !!multiselectRoot.activeElement?.classList.contains('pds-multiselect__search-input');
+      root.querySelector<HTMLInputElement>('#after')!.focus();
+      return searchFocused;
+    });
+    expect(focusedSearchFirst).toBe(true);
+
+    await settle(100);
+    expect(await isOpen(page)).toBe(false);
+    expect(await focused(page)).toBe('after');
+    expect(dismiss).toHaveReceivedEventTimes(1);
+  });
+
   describe('before the panel has finished opening', () => {
     const builtInTrigger = 'multiselect-shadow-host >>> .pds-multiselect__trigger';
 
@@ -1931,8 +1954,9 @@ describe('pds-multiselect inside another shadow root', () => {
       expect(dismiss).toHaveReceivedEventTimes(1);
     });
 
-    it('leaves focus where it moved when focus leaves the trigger while opening, before the panel renders', async () => {
+    it('closes with focus where it moved when focus leaves the trigger while opening, before the panel renders', async () => {
       const page = await setUp({ latency: 800 });
+      const dismiss = await page.spyOnEvent('pdsMultiselectDismiss');
       await page.evaluate(() => {
         const root = document.querySelector('multiselect-shadow-host')!.shadowRoot!;
         const trigger = root.querySelector('pds-multiselect')!.shadowRoot!.querySelector<HTMLButtonElement>('.pds-multiselect__trigger')!;
@@ -1943,7 +1967,9 @@ describe('pds-multiselect inside another shadow root', () => {
       expect(await hydrated(page, '.pds-multiselect__icon')).toEqual([false]);
 
       await settleLoads(page);
+      expect(await isOpen(page)).toBe(false);
       expect(await focused(page)).toBe('after');
+      expect(dismiss).toHaveReceivedEventTimes(1);
     });
 
     it('keeps focus on the trigger when Escape closes it before its options load', async () => {
