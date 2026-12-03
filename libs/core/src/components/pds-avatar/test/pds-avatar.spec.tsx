@@ -616,6 +616,48 @@ describe('pds-avatar', () => {
         expect(imageOf(page.root).getAttribute('src')).toBe('/new.png');
         expect(page.root).toHaveClass('pds-avatar--has-image');
       });
+      it('drops a decode failure once the image is cleared', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/broken.png" initials="JD"></pds-avatar>`,
+        });
+        let rejectDecode: () => void;
+        setImageState(imageOf(page.root), {
+          complete: true,
+          decode: () => new Promise<void>((_, reject) => (rejectDecode = () => reject(new Error('EncodingError')))),
+          naturalWidth: 0,
+        });
+
+        page.rootInstance.componentDidLoad();
+        page.root.image = null;
+        await page.waitForChanges();
+        rejectDecode();
+        await afterDecode(page);
+
+        expect(page.root.shadowRoot.querySelector('[part="initials"]').hasAttribute('aria-label')).toBe(false);
+      });
+
+      it('falls back when the image changes to the same URL as the browser resolves it before decoding settles', async () => {
+        const page = await newSpecPage({
+          components: [PdsAvatar],
+          html: `<pds-avatar alt="Jane Doe" image="/broken.png" initials="JD"></pds-avatar>`,
+        });
+        let rejectDecode: () => void;
+        setImageState(imageOf(page.root), {
+          complete: true,
+          decode: () => new Promise<void>((_, reject) => (rejectDecode = () => reject(new Error('EncodingError')))),
+          naturalWidth: 0,
+        });
+
+        page.rootInstance.componentDidLoad();
+        page.root.image = imageOf(page.root).src;
+        await page.waitForChanges();
+        rejectDecode();
+        await afterDecode(page);
+
+        expect(imageOf(page.root)).toBeNull();
+        expect(page.root.shadowRoot.querySelector('[part="initials"]').getAttribute('aria-label')).toBe('Jane Doe');
+      });
     });
 
     describe('a changed image', () => {

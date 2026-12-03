@@ -273,6 +273,27 @@ describe('pds-avatar image fallback', () => {
     expect(formatViolations(await runAxe(page))).toBe('');
   });
 
+  it('falls back when an already-failed image changes to the same URL spelled differently before decoding settles', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div></div>');
+    // Holds every `decode()` back until the test settles it, so the change lands first.
+    await page.evaluate(() => {
+      const { decode } = HTMLImageElement.prototype;
+      HTMLImageElement.prototype.decode = function () {
+        return new Promise((resolve, reject) => ((window as unknown as { settleDecode: () => void }).settleDecode = () => decode.call(this).then(resolve, reject)));
+      };
+    });
+    await appendAfterPreload(page, { alt: 'Jane Doe', badge: 'true', image: broken.replace('data:', 'DATA:'), initials: 'JD' }, { swallowErrors: true });
+    await page.waitForFunction(() => typeof (window as unknown as { settleDecode?: () => void }).settleDecode === 'function');
+
+    await page.$eval('pds-avatar', (avatar: HTMLPdsAvatarElement, src) => (avatar.image = src), broken);
+    await page.waitForChanges();
+    await page.evaluate(() => (window as unknown as { settleDecode: () => void }).settleDecode());
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
+  });
+
   it('keeps an image that is already loaded on first render', async () => {
     const page = await newE2EPage();
     await page.setContent('<div></div>');
