@@ -1,7 +1,13 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-toast', () => {
+  // The toast slides in when it first renders, so a click aimed at the moving dismiss button can land beside it.
+  const waitForSlideIn = (page: E2EPage) =>
+    page.waitForFunction(() => document.querySelector('pds-toast')!.shadowRoot!.getAnimations().length === 0, {
+      timeout: 3000,
+    });
+
   it('renders', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-toast></pds-toast>');
@@ -81,6 +87,7 @@ describe('pds-toast', () => {
 
     // Verify toast is initially visible
     expect(await element.isVisible()).toBe(true);
+    await waitForSlideIn(page);
 
     // Wait for the dismiss itself, not a fixed delay: the animation runs before the event.
     await Promise.all([element.waitForEvent('pdsToastDismissed'), dismissButton.click()]);
@@ -104,6 +111,7 @@ describe('pds-toast', () => {
 
     // The spy records the event however soon it fires; a waitForEvent set up beside the click
     // can miss one that fires first.
+    await waitForSlideIn(page);
     await dismissButton.click();
     await page.waitForChanges();
     for (let i = 0; i < 60 && dismissEvent.length === 0; i++) await new Promise(resolve => setTimeout(resolve, 50));
@@ -282,6 +290,7 @@ describe('pds-toast', () => {
 
     // Trigger dismiss, and wait for it to finish rather than for a fixed delay
     const dismissButton = await page.find('pds-toast >>> .pds-toast__button');
+    await waitForSlideIn(page);
     await Promise.all([element.waitForEvent('pdsToastDismissed'), dismissButton.click()]);
 
     // Check final state - should not be visible
