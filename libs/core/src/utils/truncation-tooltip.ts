@@ -52,7 +52,7 @@ const TEXT_NODE = 3;
 
 /**
  * The text `el` actually shows, with every `<slot>` it holds replaced by the
- * nodes assigned to it.
+ * nodes it shows.
  *
  * `textContent` counts a slot as empty, so a component that renders a clipped
  * text around a slot of its own — `pds-alert` renders `<pds-text truncate><slot/></pds-text>` —
