@@ -363,6 +363,7 @@ export class PdsMultiselect {
   private isClosingViaSelection: boolean = false;
   // Set from open until pdsMultiselectOpen fires, so a close before the first position still emits it first
   private openEventPending: boolean = false;
+  private finishOpeningPending: boolean = false;
   // Flag to track if initial async fetch has been triggered (prevents double fetch)
   private initialAsyncFetchTriggered: boolean = false;
   // Flag to track if value changed during loading and needs resolution after fetch completes
@@ -516,6 +517,7 @@ export class PdsMultiselect {
 
   componentDidRender() {
     this.syncTruncationTooltips();
+    this.finishOpening();
   }
 
   private syncTruncationTooltips() {
@@ -1379,6 +1381,7 @@ export class PdsMultiselect {
     this.isOpening = true;
     this.isOpen = true;
     this.openEventPending = true;
+    this.finishOpeningPending = true;
     this.highlightedIndex = -1;
 
     // Trigger initial fetch if async (skip if already fetching from componentDidLoad)
@@ -1389,15 +1392,24 @@ export class PdsMultiselect {
     this.initialAsyncFetchTriggered = false;
 
     requestAnimationFrame(() => {
-      const emitOpenEvent = () => this.emitOpenEvent();
-      this.positionDropdown().then(emitOpenEvent, emitOpenEvent);
-      // Focus the search input after the panel is positioned
-      this.searchInputEl?.focus();
-      // Clear the opening flag after focus has moved
+      this.finishOpening();
+      // Cleared on this schedule even while the panel's render is held, so focus moving away still dismisses it
       setTimeout(() => {
         this.isOpening = false;
       }, 50);
     });
+  }
+
+  // Child components still loading can hold the render that adds the panel past the next frame, or hold
+  // componentDidRender after it, so both call this and the first to find the panel runs it.
+  private finishOpening() {
+    if (!this.finishOpeningPending || !this.panelEl) return;
+    this.finishOpeningPending = false;
+
+    const emitOpenEvent = () => this.emitOpenEvent();
+    this.positionDropdown().then(emitOpenEvent, emitOpenEvent);
+    // Focus the search input after the panel is positioned
+    this.searchInputEl?.focus();
   }
 
   private emitOpenEvent() {
@@ -1409,6 +1421,7 @@ export class PdsMultiselect {
   private closeDropdown() {
     const wasOpen = this.isOpen;
     this.isOpen = false;
+    this.finishOpeningPending = false;
     this.highlightedIndex = -1;
     this.searchQuery = '';
 
