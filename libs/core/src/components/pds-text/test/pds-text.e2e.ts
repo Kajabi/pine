@@ -8,6 +8,14 @@ const CLIPPED_TEXT = `<pds-text truncate style="width: 60px;">${LONG_TEXT}</pds-
 const truncationTooltipText = (page: E2EPage) =>
   page.evaluate(() => document.querySelector('.pds-truncation-tooltip')?.textContent.trim() ?? null);
 
+const truncationTooltipTexts = (page: E2EPage) =>
+  page.$$eval('.pds-truncation-tooltip', (els) => els.map((el) => el.textContent.trim()));
+
+const waitForHydration = (page: E2EPage) =>
+  page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('*')).every((el) => !el.tagName.startsWith('PDS-') || el.classList.contains('hydrated')),
+  );
+
 // The hide is delayed 100ms.
 const waitOutHideDelay = () => new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -242,30 +250,25 @@ describe('pds-text inside a focusable control', () => {
     const page = await newE2EPage();
     const chipLabel = 'A long chip label that cannot fit';
     await page.setContent(`<a href="#">${CLIPPED_TEXT}<pds-chip max-width="60px">${chipLabel}</pds-chip></a>`);
-    await page.waitForFunction(() =>
-      Array.from(document.querySelectorAll('pds-text, pds-chip')).every((el) => el.classList.contains('hydrated')),
-    );
-
-    const tooltipTexts = () =>
-      page.$$eval('.pds-truncation-tooltip', (els) => els.map((el) => el.textContent.trim()));
+    await waitForHydration(page);
 
     expect(await contentTabindex(page)).toBe('0');
 
     await page.keyboard.press('Tab');
     await waitOutHideDelay();
 
-    expect(await tooltipTexts()).toEqual([]);
+    expect(await truncationTooltipTexts(page)).toEqual([]);
 
     await page.keyboard.press('Tab');
     await waitOutHideDelay();
 
     expect(await contentHasFocus(page)).toBe(true);
-    expect(await tooltipTexts()).toEqual([LONG_TEXT]);
+    expect(await truncationTooltipTexts(page)).toEqual([LONG_TEXT]);
 
     await page.keyboard.press('Tab');
     await waitOutHideDelay();
 
-    expect(await tooltipTexts()).toEqual([chipLabel]);
+    expect(await truncationTooltipTexts(page)).toEqual([chipLabel]);
   });
 
   it.each(['added to', 'switched on inside'])(
