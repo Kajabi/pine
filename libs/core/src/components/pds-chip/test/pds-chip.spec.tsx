@@ -470,6 +470,25 @@ describe('pds-chip', () => {
 
       chip.dispatchEvent(new MouseEvent('mouseleave'));
     });
+
+    it('shows a label held in a slot outside any shadow root in its tooltip', async () => {
+      const page = await newSpecPage({
+        components: [PdsChip],
+        html: `<pds-chip max-width="80px"><slot>A very long label that would otherwise overflow the chip</slot></pds-chip>`,
+      });
+
+      const chip = page.root as HTMLElement;
+      const label = chip.shadowRoot!.querySelector('.pds-chip__label-text') as HTMLElement;
+      Object.defineProperty(label, 'scrollWidth', { value: 500, configurable: true });
+      Object.defineProperty(label, 'clientWidth', { value: 80, configurable: true });
+
+      chip.dispatchEvent(new MouseEvent('mouseenter'));
+      await page.waitForChanges();
+
+      expect(page.doc.querySelector('.pds-truncation-tooltip')?.textContent).toBe('A very long label that would otherwise overflow the chip');
+
+      chip.dispatchEvent(new MouseEvent('mouseleave'));
+    });
   });
 
   describe('dotColor prop', () => {
