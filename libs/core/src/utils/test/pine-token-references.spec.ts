@@ -26,7 +26,7 @@ function listFiles(dir: string, extensions: string[], results: string[] = []): s
 const declaredNames = (source: string) => Array.from(source.matchAll(/(--pine-[\w-]+)['"]?\s*:/g), (match) => match[1]);
 
 // Whole names only: one followed by `#{`, `${` or `*` is built at runtime or is a wildcard in prose.
-const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*(--pine-[\w-]+)(?=\s*[,)])/g), (match) => match[1]);
+const referencedNames = (source: string) => Array.from(source.matchAll(/var\(\s*(--pine-[\w-]+)\s*[,)]/g), (match) => match[1]);
 
 describe('--pine-* token references', () => {
   it('references only tokens that @kajabi-ui/styles or Pine declares', () => {
@@ -37,9 +37,11 @@ describe('--pine-* token references', () => {
     ]);
 
     const undeclared = sources.flatMap(({ file, text }) =>
-      Array.from(new Set(referencedNames(text).filter((name) => !declared.has(name))), (name) => `${relative(SRC_DIR, file)}: ${name}`),
+      referencedNames(text)
+        .filter((name) => !declared.has(name))
+        .map((name) => `${relative(SRC_DIR, file)}: ${name}`),
     );
 
-    expect(undeclared.sort()).toEqual(KNOWN_UNDEFINED);
+    expect([...new Set(undeclared)].sort()).toEqual(KNOWN_UNDEFINED);
   });
 });
