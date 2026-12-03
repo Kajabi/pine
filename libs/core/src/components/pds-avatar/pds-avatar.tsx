@@ -140,17 +140,15 @@ export class PdsAvatar {
 
     // An image that failed before the component could listen, such as server-rendered
     // markup, won't fire `error` again. Only decoding tells it from a sizeless SVG.
-    const src = img.getAttribute('src');
-    img.decode().catch(() => {
-      if (img.getAttribute('src') === src) this.failImage();
-    });
+    const { image } = this;
+    img.decode().catch(() => this.failImage(image));
   }
 
   // An `error` for the old image can still arrive after `image` changes and before the
   // new one renders, so only a failure of the image currently set counts.
-  private failImage = () => {
-    if (this.imageEl && this.imageEl.getAttribute('src') === this.image) this.imageFailed = true;
-  };
+  private failImage(image: string) {
+    if (image === this.image) this.imageFailed = true;
+  }
 
   private avatarSize() {
     const sizes: { [key: string]: any } = {
@@ -241,8 +239,9 @@ export class PdsAvatar {
   };
 
   private renderIconOrImage = () => {
-    if (this.image && !this.imageFailed) {
-      return <img alt={this.alt} src={this.image} onError={this.failImage} ref={(el) => (this.imageEl = el)} />;
+    const { image } = this;
+    if (image && !this.imageFailed) {
+      return <img alt={this.alt} src={image} onError={() => this.failImage(image)} ref={(el) => (this.imageEl = el)} />;
     }
 
     // The fallback for a failed image takes over its alt, so the avatar keeps the
