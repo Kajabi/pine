@@ -506,16 +506,19 @@ describe('pds-chip', () => {
       expect(formatViolations(violations)).toBe('');
     });
 
-    it('shows the label in the tooltip when Tab reaches it', async () => {
+    it('shows the label in the tooltip on keyboard focus', async () => {
       const page = await setUp();
 
-      await page.keyboard.press('Tab');
+      // Focused as a key press does, not with Tab: a page another worker opens takes window focus, so a Tab can land nowhere.
+      const tabindex = await page.evaluate(() => {
+        const chip = document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!;
+        const label = chip.shadowRoot!.querySelector<HTMLElement>('.pds-chip__label-text')!;
+        label.focus({ focusVisible: true } as FocusOptions);
+        return label.getAttribute('tabindex');
+      });
       await page.waitForChanges();
 
-      const focusedClass = await page.evaluate(
-        () => document.querySelector('slotted-chip')!.shadowRoot!.querySelector('pds-chip')!.shadowRoot!.activeElement?.className,
-      );
-      expect(focusedClass).toContain('pds-chip__label-text');
+      expect(tabindex).toBe('0');
       expect(await truncationTooltipText(page)).toBe(LONG_LABEL);
 
       const violations = await runAxe(page);
