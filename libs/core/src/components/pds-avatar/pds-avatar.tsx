@@ -1,4 +1,4 @@
-import { Component, Element, Host, h, Prop, Watch } from '@stencil/core';
+import { Component, Element, Host, h, Prop, State, Watch } from '@stencil/core';
 import { checkCircleFilled, userFilled } from '@pine-ds/icons/icons';
 import { restoreReflectedDefault } from '@utils/reflected-attribute-default';
 
@@ -115,6 +115,15 @@ export class PdsAvatar {
    */
   @Prop() triggerLabel = 'Avatar dropdown trigger';
 
+  @State() imageFailed = false;
+
+  private imageEl?: HTMLImageElement;
+
+  @Watch('image')
+  retryImage() {
+    this.imageFailed = false;
+  }
+
   @Watch('size')
   restoreSizeDefault(newValue: typeof this.size) {
     this.size = restoreReflectedDefault(this.el, 'size', newValue, 'lg');
@@ -123,6 +132,28 @@ export class PdsAvatar {
   @Watch('variant')
   restoreVariantDefault(newValue: typeof this.variant) {
     this.variant = restoreReflectedDefault(this.el, 'variant', newValue, 'customer');
+  }
+
+  componentDidLoad() {
+    const img = this.imageEl;
+    if (!img?.complete || img.naturalWidth > 0 || typeof img.decode !== 'function') return;
+
+    // An image that failed before the component could listen, such as server-rendered
+    // markup, won't fire `error` again. Only decoding tells it from a sizeless SVG.
+    const src = img.getAttribute('src');
+    img.decode().catch(() => img.getAttribute('src') === src && this.failImage(img));
+  }
+
+  // An `error` for the old image can still arrive after `image` changes and before the
+  // new one renders, so only a failure of the image currently set counts.
+  private failImage(img: HTMLImageElement) {
+    if (img.getAttribute('src') === this.image) this.imageFailed = true;
+  }
+
+  private handleImageError = (event: Event) => this.failImage(event.target as HTMLImageElement);
+
+  private hasImage() {
+    return this.image !== '' && this.image !== null && !this.imageFailed;
   }
 
   private avatarSize() {
@@ -214,14 +245,26 @@ export class PdsAvatar {
   };
 
   private renderIconOrImage = () => {
-    if (this.image) {
-      return <img alt={this.alt} src={this.image} />;
+    if (this.image && !this.imageFailed) {
+      return <img alt={this.alt} src={this.image} onError={this.handleImageError} ref={(el) => (this.imageEl = el)} />;
     }
+
+    // The fallback for a failed image takes over its alt, so the avatar keeps the
+    // image's name, or stays hidden when `alt` was empty.
+    const alt = this.imageFailed ? this.alt : null;
+    const named = alt != null && alt !== '';
 
     if (this.initials) {
       return (
-        <svg class="pds-avatar__initials" part="initials" viewBox="0 0 32 32">
-          <text x="16" y="20">{this.initials}</text>
+        <svg
+          class="pds-avatar__initials"
+          part="initials"
+          viewBox="0 0 32 32"
+          role={named ? 'img' : undefined}
+          aria-label={named ? alt : undefined}
+          aria-hidden={alt === '' ? 'true' : undefined}
+        >
+          <text x="16" y="20" aria-hidden={named ? 'true' : undefined}>{this.initials}</text>
         </svg>
       );
     }
@@ -229,13 +272,21 @@ export class PdsAvatar {
     // Percentage is average size of icon in relation to total avatar size
     // of all preset sizes found in Figma.
     // Used to allow icons to scale to container size
-    return <pds-icon color="var(--pine-color-brand)" icon={userFilled} size="33.53%" aria-hidden="true"></pds-icon>;
+    return (
+      <pds-icon
+        color="var(--pine-color-brand)"
+        icon={userFilled}
+        size="33.53%"
+        aria-label={named ? alt : undefined}
+        aria-hidden={named ? undefined : 'true'}
+      ></pds-icon>
+    );
   };
 
   private classNames = () => (
     {
       'pds-avatar': true,
-      [`pds-avatar--has-image`]: this.image !== '' && this.image !== null, // Remove when FF supports :has selector
+      [`pds-avatar--has-image`]: this.hasImage(), // Remove when FF supports :has selector
       [`pds-avatar--has-initials`]: this.initials !== '' && this.initials !== null,
       [`pds-avatar--${this.variant}`]: this.variant === 'admin',
       [`pds-avatar--status-ring`]: !!this.status && this.statusRing,
