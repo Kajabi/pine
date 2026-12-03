@@ -1,6 +1,9 @@
 import { html } from 'lit';
 
 export default {
+  argTypes: {
+    state: { control: false },
+  },
   component: 'pds-image',
   title: 'components/Image'
 }

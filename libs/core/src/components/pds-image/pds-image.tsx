@@ -1,4 +1,5 @@
-import { Component, Event, EventEmitter, Host, h, Prop, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, Host, forceUpdate, h, Prop } from '@stencil/core';
+import { HostStylingKeeper } from '@utils/attributes';
 import type { ImageRatioType } from '@utils/types';
 import type { ImageErrorEventDetail, ImageLoadEventDetail } from './image-interface';
 
@@ -8,6 +9,17 @@ import type { ImageErrorEventDetail, ImageLoadEventDetail } from './image-interf
   shadow: true,
 })
 export class PdsImage {
+  @Element() el: HTMLPdsImageElement;
+  private hostKeeper = new HostStylingKeeper();
+
+  connectedCallback() {
+    this.hostKeeper.connect(this.el);
+  }
+
+  disconnectedCallback() {
+    this.hostKeeper.disconnect();
+  }
+
   /**
    * The image's alt text. Defaults to an empty string, which marks the image
    * as decorative and hides it from screen readers, so set it on any image
@@ -68,6 +80,20 @@ export class PdsImage {
   @Prop() srcset?: string
 
   /**
+   * Whether the image is `loading`, has `loaded` or failed to load (`error`). Read-only: the
+   * component sets it and reflects it as the `state` attribute, so CSS can select on it, such as
+   * `pds-image[state="error"]`. Goes back to `loading` when `src` or `srcset` changes. Not set when
+   * there is no `src` or `srcset`, since there is nothing to load.
+   */
+  // eslint-disable-next-line @stencil-community/decorators-context -- the rule predates Stencil's getter-only (read-only) props
+  @Prop({ reflect: true })
+  get state(): 'loading' | 'loaded' | 'error' | undefined {
+    if (this.src == null && this.srcset == null) return undefined;
+    if (this.settled == null || this.changesSource()) return 'loading';
+    return this.settled.type === 'load' ? 'loaded' : 'error';
+  }
+
+  /**
    * The width of the image in pixels. This reserves the image's width before it
    * loads, but not its height: to reserve the height too, set
    * `--dimension-aspect-ratio` to the image's own proportions.
@@ -103,10 +129,29 @@ export class PdsImage {
    */
   private settled: { src: string; type: 'load' | 'error' } | null = null;
 
-  @Watch('src')
-  @Watch('srcset')
-  handleSourceChange() {
-    this.settled = null;
+  // A plain field re-rendered by hand, not `@State`: settling a cached image in `componentDidLoad`
+  // would log Stencil's dev warning about state changing there.
+  private settle(src: string, type: 'load' | 'error') {
+    this.settled = { src, type };
+    forceUpdate(this);
+  }
+
+  private renderedSource?: { src?: string; srcset?: string };
+
+  // Mirrors when Stencil writes `src` or `srcset` to the image, which starts a new load. It skips
+  // a value the last render already gave it, and a `src` the image already resolves to.
+  private changesSource() {
+    const rendered = this.renderedSource;
+    return rendered != null && (['src', 'srcset'] as const).some((prop) => {
+      const value = this[prop] ?? null;
+      const last = rendered[prop] ?? null;
+      return value !== last && (last == null || value == null || this.imageEl[prop] !== value);
+    });
+  }
+
+  componentWillRender() {
+    if (this.changesSource()) this.settled = null;
+    this.renderedSource = { src: this.src, srcset: this.srcset };
   }
 
   componentDidLoad() {
@@ -195,7 +240,7 @@ export class PdsImage {
     if (!this.showsCurrentSource()) return;
     if (this.settled?.src === currentSrc && this.settled.type === 'load') return;
 
-    this.settled = { src: currentSrc, type: 'load' };
+    this.settle(currentSrc, 'load');
     this.pdsImageLoad.emit({ currentSrc, naturalHeight, naturalWidth });
   };
 
@@ -206,7 +251,7 @@ export class PdsImage {
     if (!this.showsCurrentSource()) return;
     if (this.settled?.src === currentSrc) return;
 
-    this.settled = { src: currentSrc, type: 'error' };
+    this.settle(currentSrc, 'error');
     this.pdsImageError.emit({ currentSrc });
   };
 
@@ -230,14 +275,14 @@ export class PdsImage {
     const ratioStyle = hasRatio
       ? { aspectRatio: this.imageRatio(), objectFit: this.fit }
       : undefined;
+    const hostClass = {
+      'pds-image': true,
+      'pds-image--has-ratio': hasRatio,
+    };
+    this.hostKeeper.record(hostClass, {}, { state: this.state });
 
     return (
-      <Host
-        class={{
-          'pds-image': true,
-          'pds-image--has-ratio': hasRatio,
-        }}
-      >
+      <Host class={hostClass}>
         <img
           alt={this.alt}
           height={this.height}

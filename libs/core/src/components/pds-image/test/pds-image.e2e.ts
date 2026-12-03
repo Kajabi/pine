@@ -1,5 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 
 describe('pds-image', () => {
   it('should properly lazy load an image', async () => {
@@ -235,6 +236,140 @@ describe('pds-image events', () => {
       { type: 'pdsImageLoad', detail: { currentSrc: second, naturalHeight: 10, naturalWidth: 30 } },
     ]);
   });
+
+  describe('state', () => {
+    type StateWindow = { lateEvents: string[]; stateBatches: string[][] };
+
+    const sizeless =
+      'data:image/svg+xml,' +
+      encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>');
+
+    const stateOf = (page: E2EPage) =>
+      page.evaluate(() => {
+        const image = document.querySelector('pds-image') as HTMLPdsImageElement;
+        return { attribute: image.getAttribute('state'), property: image.state };
+      });
+
+    it.each([
+      ['loaded', 'an image that loads', svg(120, 80), {}],
+      ['error', 'a broken image', broken, {}],
+      ['error', 'an empty src', '', {}],
+      ['loaded', 'a cached image that is complete on first render', svg(40, 20), { preload: true }],
+      ['loaded', 'a cached SVG with no intrinsic size', sizeless, { preload: true }],
+    ])('is %s for %s', async (expected, _label, src, options) => {
+      const page = await newE2EPage();
+
+      await renderImage(page, src, options);
+      const [event] = await imageEvents(page, 1);
+
+      expect(event.type).toBe(expected === 'loaded' ? 'pdsImageLoad' : 'pdsImageError');
+      expect(await stateOf(page)).toEqual({ attribute: expected, property: expected });
+    });
+
+    it('tells a listener that attaches after the image loaded that it loaded', async () => {
+      const page = await newE2EPage();
+      await renderImage(page, svg(20, 20));
+      await imageEvents(page, 1);
+
+      await page.evaluate(() => {
+        const events: string[] = [];
+        (window as unknown as StateWindow).lateEvents = events;
+        const image = document.querySelector('pds-image');
+        image.addEventListener('pdsImageLoad', (event) => events.push(event.type));
+        image.addEventListener('pdsImageError', (event) => events.push(event.type));
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(await page.evaluate(() => (window as unknown as StateWindow).lateEvents)).toEqual([]);
+      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it('resets to loading in the same render that applies each new src', async () => {
+      const page = await newE2EPage();
+      await renderImage(page, svg(10, 10));
+      await imageEvents(page, 1);
+      // One batch per task: a render that changes both lands in one batch, and an image's own
+      // load or error, and the render after it, land in later ones.
+      await page.evaluate(() => {
+        const batches: string[][] = [];
+        (window as unknown as StateWindow).stateBatches = batches;
+        const image = document.querySelector('pds-image');
+        const observer = new MutationObserver((records) =>
+          batches.push(
+            records
+              .map(({ attributeName, target }) =>
+                attributeName === 'src' ? 'src' : `state=${(target as Element).getAttribute('state')}`,
+              )
+              .sort(),
+          ),
+        );
+        observer.observe(image, { attributeFilter: ['state'] });
+        observer.observe(image.shadowRoot.querySelector('img'), { attributeFilter: ['src'] });
+      });
+
+      await setSrc(page, broken);
+      await imageEvents(page, 2);
+      await setSrc(page, svg(30, 10));
+      await imageEvents(page, 3);
+
+      expect(await page.evaluate(() => (window as unknown as StateWindow).stateBatches)).toEqual([
+        ['src', 'state=loading'],
+        ['state=error'],
+        ['src', 'state=loading'],
+        ['state=loaded'],
+      ]);
+    });
+
+    it('has no state without a src or srcset, and loads once one is set', async () => {
+      const page = await newE2EPage();
+      await renderImage(page, null);
+      await page.evaluate(() => (document.querySelector('pds-image') as HTMLPdsImageElement).componentOnReady());
+
+      expect(await stateOf(page)).toEqual({ attribute: null, property: undefined });
+
+      await setSrc(page, svg(10, 10));
+      await imageEvents(page, 1);
+
+      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it.each([
+      ['a srcset', `${svg(30, 30)} 1x`],
+      ['an empty srcset', ''],
+    ])('loads again once %s is added to an image that only had a src', async (_label, srcset) => {
+      const page = await newE2EPage();
+      await renderImage(page, svg(30, 30));
+      await imageEvents(page, 1);
+
+      await page.evaluate((value) => document.querySelector('pds-image').setAttribute('srcset', value), srcset);
+      const events = await imageEvents(page, 2);
+
+      expect(events[1].type).toBe('pdsImageLoad');
+      expect(await stateOf(page)).toEqual({ attribute: 'loaded', property: 'loaded' });
+    });
+
+    it('matches a style keyed on its state attribute', async () => {
+      const page = await newE2EPage();
+      await renderImage(page, broken);
+      await page.addStyleTag({ content: 'pds-image[state="error"] { outline: 2px solid rgb(255, 0, 0); }' });
+      const outlineStyle = () => page.$eval('pds-image', (image) => getComputedStyle(image).outlineStyle);
+
+      await imageEvents(page, 1);
+      expect(await outlineStyle()).toBe('solid');
+
+      await setSrc(page, svg(10, 10));
+      await imageEvents(page, 2);
+      expect(await outlineStyle()).toBe('none');
+    });
+
+    it('keeps its state and ratio layout when a DOM morph strips its host', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`<pds-image class="consumer" alt="A shape" ratio="wide" src="${svg(20, 10)}"></pds-image>`);
+      await page.waitForFunction(() => document.querySelector('pds-image')?.getAttribute('state') === 'loaded');
+
+      await expectStylingSurvivesStrip(page, 'pds-image', { removeAttributes: ['state'] });
+    });
+  });
 });
 
 describe('pds-image accessibility', () => {
@@ -248,6 +383,14 @@ describe('pds-image accessibility', () => {
   it('has no axe violations when cropped to a ratio', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-image fit="cover" ratio="wide" src="/photo.jpg" alt="A scenic mountain view"></pds-image>');
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
+  it('has no axe violations once the image fails to load', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-image src="data:image/png;base64,bm90LWFuLWltYWdl" alt="A broken image"></pds-image>');
+    await page.waitForFunction(() => document.querySelector('pds-image')?.getAttribute('state') === 'error');
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
   });
