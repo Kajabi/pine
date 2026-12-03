@@ -378,6 +378,12 @@ describe('pds-button', () => {
 
       expect(component).toHaveClass('hydrated');
       expect(element).toBeTruthy();
+
+      const box = await page.$eval('pds-button', (host) => {
+        const style = getComputedStyle(host.shadowRoot!.querySelector('button')!);
+        return [style.padding, style.width, style.height];
+      });
+      expect(box).toEqual(['0px', '24px', '24px']);
     });
 
     it('small button can be clicked and emits events', async () => {

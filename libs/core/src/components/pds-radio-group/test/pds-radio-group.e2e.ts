@@ -339,6 +339,44 @@ describe('pds-radio-group', () => {
     // Event should not be emitted
     expect(changeEvent).not.toHaveReceivedEvent();
   });
+
+  it('spaces the radios by each t-shirt gap', async () => {
+    const expected = {
+      none: '0px',
+      xxs: '4px',
+      xs: '8px',
+      sm: '16px',
+      md: '24px',
+      lg: '32px',
+      xl: '40px',
+      xxl: '48px',
+    };
+    const page = await newE2EPage();
+    await page.setContent(
+      Object.keys(expected)
+        .map((gap) => `
+          <pds-radio-group name="gap-${gap}" gap="${gap}">
+            <pds-radio component-id="${gap}-1" label="One" value="1"></pds-radio>
+            <pds-radio component-id="${gap}-2" label="Two" value="2"></pds-radio>
+          </pds-radio-group>
+        `)
+        .join(''),
+    );
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('pds-radio-group')).every((group) => group.classList.contains('hydrated')),
+    );
+
+    const gaps = await page.evaluate(() =>
+      Object.fromEntries(
+        Array.from(document.querySelectorAll('pds-radio-group')).map((group) => [
+          group.getAttribute('gap'),
+          getComputedStyle(group.querySelector('.pds-radio-group__radios')!).rowGap,
+        ]),
+      ),
+    );
+
+    expect(gaps).toEqual(expected);
+  });
 });
 
 type AxNode = { role?: string; name?: string; description?: string; children?: AxNode[] };
