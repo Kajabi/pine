@@ -29,7 +29,6 @@ describe('pds-avatar', () => {
   it('rounds the badge fully', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-avatar badge="true"></pds-avatar>');
-    await page.waitForSelector('pds-avatar.hydrated');
 
     const radius = await page.$eval('pds-avatar', (el) =>
       getComputedStyle(el.shadowRoot.querySelector('.pds-avatar__badge')).borderRadius,

@@ -81,10 +81,9 @@ describe('pds-copytext', () => {
     expect(element).not.toHaveAttribute('border');
   });
 
-  it('gives its button a medium weight rather than the parent weight', async () => {
+  it('gives its pds-button a medium weight rather than the parent weight', async () => {
     const page = await newE2EPage();
     await page.setContent('<div style="font-weight: 600;"><pds-copytext value="Copy me"></pds-copytext></div>');
-    await page.waitForSelector('pds-copytext.hydrated');
 
     const weight = await page.$eval('pds-copytext', (el) =>
       getComputedStyle(el.shadowRoot.querySelector('pds-button')).fontWeight,
