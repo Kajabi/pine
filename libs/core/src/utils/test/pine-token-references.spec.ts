@@ -20,7 +20,6 @@ const KNOWN_UNDEFINED = [
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success-hover',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning-hover',
-  'components/pds-copytext/pds-copytext.scss: --pine-font-weight-body-medium',
 ];
 
 function listFiles(dir: string, extensions: string[], results: string[] = []): string[] {
