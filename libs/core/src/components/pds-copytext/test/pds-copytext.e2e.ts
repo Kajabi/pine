@@ -81,6 +81,15 @@ describe('pds-copytext', () => {
     expect(element).not.toHaveAttribute('border');
   });
 
+  it('gives its pds-button a medium weight rather than the parent weight', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div style="font-weight: 600;"><pds-copytext value="Copy me"></pds-copytext></div>');
+
+    const weight = await page.$eval('pds-copytext', (el) => getComputedStyle(el.shadowRoot.querySelector('pds-button')).fontWeight);
+
+    expect(weight).toBe('500');
+  });
+
   it('emits pdsCopyTextClick event when clicked', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-copytext value="Copy me"></pds-copytext>');

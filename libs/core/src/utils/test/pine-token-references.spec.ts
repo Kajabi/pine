@@ -8,7 +8,6 @@ const GLOBAL_DIR = join(SRC_DIR, 'global');
 
 // Undefined today; drop an entry once its reference points at a real token.
 const KNOWN_UNDEFINED = [
-  'components/pds-avatar/pds-avatar.scss: --pine-border-radius-round',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent-hover',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger',
@@ -21,7 +20,6 @@ const KNOWN_UNDEFINED = [
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success-hover',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning',
   'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning-hover',
-  'components/pds-copytext/pds-copytext.scss: --pine-font-weight-body-medium',
 ];
 
 function listFiles(dir: string, extensions: string[], results: string[] = []): string[] {
