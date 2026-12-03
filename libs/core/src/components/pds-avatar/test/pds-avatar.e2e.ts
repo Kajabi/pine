@@ -186,6 +186,25 @@ describe('pds-avatar image fallback', () => {
     return nodes;
   };
 
+  // Loads `image` once outside the avatar before appending it, so its own image finds the
+  // result cached. `swallowErrors` keeps the image's native `error` from reaching the component.
+  const appendAfterPreload = (page: E2EPage, attributes: Record<string, string>, { swallowErrors = false } = {}) =>
+    page.evaluate(
+      async (attrs, swallow) => {
+        await new Promise((resolve) => {
+          const preload = new Image();
+          preload.onload = preload.onerror = resolve;
+          preload.src = attrs.image;
+        });
+        const avatar = document.createElement('pds-avatar');
+        if (swallow) avatar.shadowRoot.addEventListener('error', (event) => event.stopPropagation(), true);
+        Object.entries(attrs).forEach(([name, value]) => avatar.setAttribute(name, value));
+        document.body.appendChild(avatar);
+      },
+      attributes,
+      swallowErrors,
+    );
+
   const backgroundOf = (page: E2EPage, selector: string) =>
     page.$eval(selector, (avatar) => getComputedStyle(avatar.shadowRoot.querySelector('[part="asset-wrapper"]')).backgroundColor);
 
@@ -245,20 +264,7 @@ describe('pds-avatar image fallback', () => {
     // badge's icon module loads and lets the avatar's first-load check run. The error event
     // never reaches the component, so only that check can find the failure.
     await page.setContent('<div></div>');
-    await page.evaluate(async (src) => {
-      await new Promise((resolve) => {
-        const failed = new Image();
-        failed.onerror = resolve;
-        failed.src = src;
-      });
-      const avatar = document.createElement('pds-avatar');
-      avatar.shadowRoot.addEventListener('error', (event) => event.stopPropagation(), true);
-      avatar.setAttribute('alt', 'Jane Doe');
-      avatar.setAttribute('badge', 'true');
-      avatar.setAttribute('image', src);
-      avatar.setAttribute('initials', 'JD');
-      document.body.appendChild(avatar);
-    }, broken);
+    await appendAfterPreload(page, { alt: 'Jane Doe', badge: 'true', image: broken, initials: 'JD' }, { swallowErrors: true });
     await settle(page);
 
     expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
@@ -268,17 +274,7 @@ describe('pds-avatar image fallback', () => {
   it('keeps an image that is already loaded on first render', async () => {
     const page = await newE2EPage();
     await page.setContent('<div></div>');
-    await page.evaluate(async (imageSrc) => {
-      await new Promise<void>((resolve) => {
-        const preloaded = new Image();
-        preloaded.onload = () => resolve();
-        preloaded.src = imageSrc;
-      });
-      const avatar = document.createElement('pds-avatar');
-      avatar.setAttribute('image', imageSrc);
-      avatar.setAttribute('initials', 'JD');
-      document.body.appendChild(avatar);
-    }, good);
+    await appendAfterPreload(page, { image: good, initials: 'JD' });
     await settle(page);
 
     expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
