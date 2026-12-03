@@ -533,6 +533,24 @@ describe('pds-chip', () => {
       expect(formatViolations(violations)).toBe('');
     });
 
+    it('keeps a tab stop on a clipped chip beside a chip with a max-width that fits', async () => {
+      const page = await newE2EPage();
+      await page.setContent(
+        `<a href="#"><pds-chip max-width="120px">Design</pds-chip><pds-chip max-width="60px">${LONG_LABEL}</pds-chip></a>`,
+      );
+      await waitForHydration(page);
+
+      expect(await labelTabindexes(page)).toEqual([null, '0']);
+
+      await page.keyboard.press('Tab');
+      await waitOutHideDelay();
+      expect(await truncationTooltipTexts(page)).toEqual([]);
+
+      await page.keyboard.press('Tab');
+      await waitOutHideDelay();
+      expect(await truncationTooltipTexts(page)).toEqual([LONG_LABEL]);
+    });
+
     const CLIPPED_CHIP = `<pds-chip max-width="60px">${LONG_LABEL}</pds-chip>`;
     const CLIPPED_TEXT = `<pds-text truncate style="width: 60px;">${LONG_TEXT}</pds-text>`;
 
