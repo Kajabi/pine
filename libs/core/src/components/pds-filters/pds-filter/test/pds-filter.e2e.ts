@@ -21,17 +21,6 @@ const settle = async (page: E2EPage) => {
 const isPopoverVisible = async (page: E2EPage, id: string) =>
   (await page.find(`#${id} >>> .pds-filter__popover`)).isVisible();
 
-// The trigger fades in on hydration, and focus() or a click on it does nothing until it's visible.
-const waitForTriggerVisible = (page: E2EPage, filter = 'pds-filter') =>
-  page.waitForFunction(
-    (selector: string) => {
-      const trigger = document.querySelector(selector)?.shadowRoot?.querySelector('.pds-filter__trigger');
-      return trigger != null && getComputedStyle(trigger).visibility === 'visible';
-    },
-    { timeout: 5000 },
-    filter,
-  );
-
 const waitForPopoverOpen = (page: E2EPage, filter = 'pds-filter') =>
   page.waitForFunction(
     (selector: string) =>
@@ -379,7 +368,6 @@ describe('pds-filter open and close events', () => {
     `);
     const first = await page.find('pds-filter[component-id="first"]');
     const second = await page.find('pds-filter[component-id="second"]');
-    await waitForTriggerVisible(page, 'pds-filter[component-id="first"]');
     return {
       page,
       first,
@@ -624,7 +612,6 @@ describe('pds-filter without the Popover API', () => {
 
   it('emits pdsFilterClose once from hideFilter and sets aria-expanded to false', async () => {
     const page = await newPageWithoutPopoverApi();
-    await waitForTriggerVisible(page, '#first');
     const filter = await page.find('#first');
     const closeEventSpy = await filter.spyOnEvent('pdsFilterClose');
 
@@ -640,7 +627,6 @@ describe('pds-filter without the Popover API', () => {
 
   it('opens from the trigger after an open filter moves', async () => {
     const page = await newPageWithoutPopoverApi();
-    await waitForTriggerVisible(page, '#first');
     await (await page.find('#first >>> .pds-filter__trigger')).click();
     await settle(page);
     await page.evaluate(() => document.body.appendChild(document.getElementById('first')));
@@ -663,7 +649,6 @@ describe('pds-filter moved in the page', () => {
     const page = await newE2EPage();
     await page.setContent(TWO_FILTERS);
     if (openBeforeMove) {
-      await waitForTriggerVisible(page, '#first');
       await (await page.find('#first >>> .pds-filter__trigger')).click();
       await waitForPopoverOpen(page, '#first');
       await settle(page);
@@ -764,7 +749,6 @@ describe('pds-filter focus after Escape', () => {
       <div style="margin-top: 400px"><input id="outside" aria-label="Outside" /></div>
     `);
 
-    await waitForTriggerVisible(page);
     const trigger = await page.find('pds-filter >>> .pds-filter__trigger');
     await trigger.focus();
     await page.keyboard.press('Enter');
