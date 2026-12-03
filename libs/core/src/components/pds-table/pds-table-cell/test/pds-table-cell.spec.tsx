@@ -213,6 +213,30 @@ describe('pds-table-cell', () => {
     tableCell.dispatchEvent(new MouseEvent('mouseleave'));
   });
 
+  it('shows text passed in through a slot in its tooltip', async () => {
+    const page = await newSpecPage({
+      components: [PdsTableCell],
+      html: `<div></div>`,
+    });
+    const wrapper = page.doc.createElement('slotted-cell');
+    wrapper.attachShadow({ mode: 'open' }).innerHTML = `<pds-table-cell truncate="true"><slot></slot></pds-table-cell>`;
+    wrapper.textContent = 'This is a very long text that will definitely overflow';
+    page.body.appendChild(wrapper);
+    await page.waitForChanges();
+
+    const tableCell = wrapper.shadowRoot!.querySelector('pds-table-cell') as HTMLElement;
+    Object.defineProperty(tableCell, 'scrollWidth', { value: 500, configurable: true });
+    Object.defineProperty(tableCell, 'clientWidth', { value: 100, configurable: true });
+
+    tableCell.dispatchEvent(new MouseEvent('mouseenter'));
+    await page.waitForChanges();
+
+    expect(tableCell.textContent).toBe('');
+    expect(document.querySelector('.pds-truncation-tooltip')?.textContent).toBe('This is a very long text that will definitely overflow');
+
+    tableCell.dispatchEvent(new MouseEvent('mouseleave'));
+  });
+
   it('does not show tooltip when text fits', async () => {
     const page = await newSpecPage({
       components: [PdsTableCell],
