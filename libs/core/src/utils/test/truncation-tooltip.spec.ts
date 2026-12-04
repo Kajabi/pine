@@ -1108,6 +1108,33 @@ describe('truncation-tooltip', () => {
       expect(portal()).toBeNull();
     });
 
+    it('closes another open truncation tooltip when it opens, which opens again on its next hover', () => {
+      overflow();
+      const otherHost = document.createElement('div');
+      const otherContent = document.createElement('div');
+      otherHost.appendChild(otherContent);
+      document.body.appendChild(otherHost);
+      Object.defineProperty(otherContent, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(otherContent, 'clientWidth', { value: 100, configurable: true });
+      const other = createTruncationTooltip({ hostEl: otherHost, contentEl: otherContent, getTooltipText: () => 'Other text', manageTabIndex: false });
+      const tooltip = create();
+
+      otherHost.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()?.textContent).toBe('Other text');
+
+      tooltip.show();
+      expect(document.querySelectorAll('.pds-truncation-tooltip').length).toBe(1);
+      expect(portal()?.textContent).toBe('Full text');
+
+      tooltip.hide();
+      otherHost.dispatchEvent(new MouseEvent('mouseleave'));
+      otherHost.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()?.textContent).toBe('Other text');
+
+      other.destroy();
+      tooltip.destroy();
+    });
+
     it('still backs setupTruncationTooltip, whose cleanup removes the tooltip', () => {
       overflow();
       const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
