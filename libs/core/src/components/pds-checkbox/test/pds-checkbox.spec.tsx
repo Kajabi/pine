@@ -370,6 +370,38 @@ describe('pds-checkbox form value', () => {
     expect(formValue(page)).toBeNull();
   });
 
+  // updateFormValue() no-ops while isSpecTest() is true, so form association has to be re-enabled
+  // for a test to observe what reaches ElementInternals.setFormValue().
+  const withFormAssociationEnabled = async (run: () => void | Promise<void>) => {
+    const previous = process.env.__STENCIL_SPEC_TESTS__;
+    process.env.__STENCIL_SPEC_TESTS__ = 'false';
+    try {
+      await run();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.__STENCIL_SPEC_TESTS__;
+      } else {
+        process.env.__STENCIL_SPEC_TESTS__ = previous;
+      }
+    }
+  };
+
+  it('keeps the unchecked value as restoration state while disabled, even though nothing submits', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0" disabled></pds-checkbox>`,
+    });
+
+    const setFormValue = jest.fn();
+    (page.rootInstance as any).internals = { setFormValue };
+
+    await withFormAssociationEnabled(() => {
+      (page.rootInstance as unknown as { updateFormValue: () => void }).updateFormValue();
+    });
+
+    expect(setFormValue).toHaveBeenCalledWith(null, '0');
+  });
+
   it('keeps the input value attribute for the checked value only', async () => {
     const page = await newSpecPage({
       components: [PdsCheckbox],
