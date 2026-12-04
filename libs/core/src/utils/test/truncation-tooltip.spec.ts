@@ -1135,6 +1135,22 @@ describe('truncation-tooltip', () => {
       tooltip.destroy();
     });
 
+    it('hides on Escape, and shows again on the next show, as a fresh focus does', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(portal()).toBeNull();
+
+      tooltip.hide();
+      tooltip.show();
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+      // Escape holds hover until the pointer moves; release it for the next test.
+      window.dispatchEvent(new MouseEvent('mousemove'));
+    });
+
     it('still backs setupTruncationTooltip, whose cleanup removes the tooltip', () => {
       overflow();
       const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
