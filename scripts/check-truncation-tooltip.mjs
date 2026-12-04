@@ -37,8 +37,8 @@ const git = (...args) =>
 
 const COMPONENTS = 'libs/core/src/components';
 const UTIL = 'setupTruncationTooltip';
-// The util's own wrapper for elements that come and go, which calls it for each one.
-const UTIL_CALLS = [UTIL, 'bindTruncationTooltips'];
+// The util's own wrappers: one for elements that come and go, and one that the caller can also open.
+const UTIL_CALLS = [UTIL, 'bindTruncationTooltips', 'createTruncationTooltip'];
 // A numeric (or variable) line-clamp, so a reset such as `-webkit-line-clamp: unset` isn't truncation.
 const TRUNCATES =
   /text-overflow\s*:\s*ellipsis|-webkit-line-clamp\s*:\s*(?:\d|var\()/;
@@ -48,14 +48,7 @@ const TRUNCATES =
 // is clear. Nothing here enforces that the lists only shrink: adding an entry takes a selector out
 // of the check, so an addition needs the same review as an exemption. An entry fails as stale once
 // its selector stops truncating.
-const KNOWN = {
-  'pds-combobox': {
-    '.pds-combobox__button-trigger-text':
-      'the trigger text, clipped. A wiring job: the trigger takes focus itself, so it can be the focusEl, with manageTabIndex: false',
-    '.pds-combobox__listbox--truncate .pds-combobox__option-text':
-      "an option's text, clipped by the `truncate` prop. Not a wiring job: options keep focus on the trigger and are tracked with aria-activedescendant, so the util's focus path never fires and a hover-only tooltip would leave keyboard users where they are",
-  },
-};
+const KNOWN = {};
 
 // Truncation that a tooltip would not help, and why. Keep the reason specific enough to argue with.
 const EXEMPT = {
