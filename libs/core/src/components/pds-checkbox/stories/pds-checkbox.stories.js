@@ -112,3 +112,43 @@ export const PillInvalid = PillGroupTemplate.bind();
 PillInvalid.args = {
   invalid: true,
 };
+
+// Shows what the form submits, since an unchecked value isn't visible on the checkbox itself.
+const showFormData = (event) => {
+  const form = event.target.closest('form');
+  const output = form?.querySelector('output');
+  if (!form || !output) return;
+  // The checkbox sets its form value before it emits pdsCheckboxChange, so FormData is already current here.
+  const entries = Array.from(new FormData(form).entries());
+  output.textContent = entries.length > 0 ? entries.map(([key, value]) => `${key}=${value}`).join('&') : '(nothing)';
+};
+
+const submitted = ({ checked, name, uncheckedValue, value }) => {
+  if (checked) return `${name}=${value || 'on'}`;
+  return uncheckedValue === undefined ? '(nothing)' : `${name}=${uncheckedValue}`;
+};
+
+export const UncheckedValue = (args) => html`
+  <form @pdsCheckboxChange=${showFormData}>
+    <pds-box direction="column" gap="sm">
+      <pds-checkbox
+        ?checked=${args.checked}
+        component-id=${args.componentId}
+        label=${args.label}
+        name=${args.name}
+        unchecked-value=${ifDefined(args.uncheckedValue)}
+        value=${ifDefined(args.value)}
+      ></pds-checkbox>
+      <pds-text tag="p">Submits: <output>${submitted(args)}</output></pds-text>
+    </pds-box>
+  </form>
+`;
+
+UncheckedValue.args = {
+  checked: false,
+  componentId: 'pds-checkbox-unchecked-value-example',
+  label: 'Send me product updates',
+  name: 'marketing',
+  uncheckedValue: '0',
+  value: '1',
+};
