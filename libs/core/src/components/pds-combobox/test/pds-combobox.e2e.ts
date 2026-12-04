@@ -125,11 +125,10 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
       await (await page.find('pds-combobox >>> .pds-combobox__chip-trigger')).click();
       await page.waitForChanges();
-      await page.waitForFunction(() =>
-        Array.from(document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('.pds-combobox__option-chip')).every(chip =>
-          chip.classList.contains('hydrated'),
-        ),
-      );
+      await page.waitForFunction(() => {
+        const chips = Array.from(document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('.pds-combobox__option-chip'));
+        return chips.length > 0 && chips.every(chip => chip.classList.contains('hydrated'));
+      });
       return page;
     };
 
@@ -207,7 +206,6 @@ describe('pds-combobox', () => {
           <option value="long" chip-sentiment="info">${URL_LABEL}</option>
         `, 'short', 'truncate');
 
-      /** Each option chip's label: on one line, clipped and its text-overflow; and how far the panel scrolls sideways. */
       const chipLabels = (page: Awaited<ReturnType<typeof newE2EPage>>) =>
         page.evaluate(() => {
           const root = document.querySelector('pds-combobox')!.shadowRoot!;
