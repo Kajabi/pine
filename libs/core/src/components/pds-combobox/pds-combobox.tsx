@@ -244,7 +244,7 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis.
-   * When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover/focus.
+   * When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover, and on keyboard focus where the arrow keys move focus onto the options.
    * Custom layouts and group rows aren't affected.
    * @defaultValue false
    */
