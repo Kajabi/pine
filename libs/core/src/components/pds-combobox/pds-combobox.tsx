@@ -3310,8 +3310,12 @@ export class PdsCombobox implements BasePdsProps {
     return <pds-icon icon="caret-down" aria-hidden="true" class="pds-combobox__button-trigger-chevron" />;
   }
 
+  private get chipTriggerIconSize() {
+    return this.selectedChipLarge ? '14px' : '12px';
+  }
+
   private renderChipTriggerCaret() {
-    return <pds-icon icon={downSmall} size={this.selectedChipLarge ? '14px' : '12px'} aria-hidden="true" class="pds-combobox__chip-trigger-chevron" />;
+    return <pds-icon icon={downSmall} size={this.chipTriggerIconSize} aria-hidden="true" class="pds-combobox__chip-trigger-chevron" />;
   }
 
   // Helper method to render layout content
@@ -3428,11 +3432,11 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     // Case 4: Standard mode with default text content
-    // pds-chip has no brand dropdown to match, so a brand trigger keeps the button caret.
-    return [
-      this.renderChipTriggerDefaultContent(),
-      this.selectedChipSentiment === 'brand' ? this.renderCaretIcon() : this.renderChipTriggerCaret()
-    ];
+    // pds-chip has no brand dropdown to match, so a brand trigger keeps the button caret, icon size and dot placement.
+    if (this.selectedChipSentiment === 'brand') {
+      return [this.renderChipTriggerDefaultContent('regular', true), this.renderCaretIcon()];
+    }
+    return [this.renderChipTriggerDefaultContent(this.chipTriggerIconSize), this.renderChipTriggerCaret()];
   }
 
   // Helper method to render selected option as chip for trigger (automatic approach)
@@ -3481,10 +3485,13 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   // Helper method to render chip trigger default content
-  private renderChipTriggerDefaultContent() {
+  private renderChipTriggerDefaultContent(iconSize: string, dotBeforeIcon = false) {
+    const dot = this.selectedChipDot && <i class="pds-combobox__chip-trigger-dot" aria-hidden="true" />;
     return (
       <span class="pds-combobox__chip-trigger-label">
-        {this.selectedChipIcon && <pds-icon icon={this.selectedChipIcon} aria-hidden="true" class="pds-combobox__chip-trigger-icon" />}
+        {dotBeforeIcon && dot}
+        {this.selectedChipIcon && <pds-icon icon={this.selectedChipIcon} size={iconSize} aria-hidden="true" class="pds-combobox__chip-trigger-icon" />}
+        {!dotBeforeIcon && dot}
         {this.selectedLabel || this.placeholder}
       </span>
     );

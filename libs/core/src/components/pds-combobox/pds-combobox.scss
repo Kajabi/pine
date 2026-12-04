@@ -543,15 +543,12 @@
 }
 
 // Chip trigger with dot
-.pds-combobox__chip-trigger--dot {
-  .pds-combobox__chip-trigger-label::before {
-    background: var(--chip-dot);
-    border: var(--pine-border-width) solid transparent;
-    border-radius: var(--pine-border-radius-full);
-    content: '';
-    display: inline-block;
-    height: var(--pine-dimension-2xs);
-    margin-inline-end: var(--pine-dimension-2xs);
-    width: var(--pine-dimension-2xs);
-  }
+.pds-combobox__chip-trigger-dot {
+  background: var(--chip-dot);
+  border: var(--pine-border-width) solid transparent;
+  border-radius: var(--pine-border-radius-full);
+  display: inline-block;
+  height: var(--pine-dimension-2xs);
+  margin-inline-end: var(--pine-dimension-2xs);
+  width: var(--pine-dimension-2xs);
 }
