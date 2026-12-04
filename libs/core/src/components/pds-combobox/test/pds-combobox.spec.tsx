@@ -1,4 +1,5 @@
 import { newSpecPage } from '@stencil/core/testing';
+import { PdsChip } from '../../pds-chip/pds-chip';
 import { PdsModal } from '../../pds-modal/pds-modal';
 import { PdsCombobox } from '../pds-combobox';
 
@@ -353,6 +354,27 @@ describe('pds-combobox', () => {
 
     const chip = page.root?.shadowRoot?.querySelector('.pds-combobox__option-chip');
     expect(chip?.getAttribute('size')).toBe('lg');
+  });
+
+  it.each([
+    ['with truncate', ' truncate', '100%'],
+    ['without truncate', '', null],
+  ])('gives chip options a max-width %s', async (_case, attribute, maxWidth) => {
+    const page = await newSpecPage({
+      components: [PdsCombobox, PdsChip],
+      html: `<pds-combobox component-id="test-combobox" trigger="chip"${attribute}></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    const option = createMockChipOption('cat', 'Cat', { 'chip-sentiment': 'accent' });
+    component.optionEls = [option];
+    component.allItems = [option];
+    component.filteredItems = [option];
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    const chip = page.root?.shadowRoot?.querySelector('.pds-combobox__option-chip');
+    expect(chip?.getAttribute('max-width')).toBe(maxWidth);
   });
 
   it('sizes the chip trigger large when slotted trigger content is a size lg chip', async () => {
