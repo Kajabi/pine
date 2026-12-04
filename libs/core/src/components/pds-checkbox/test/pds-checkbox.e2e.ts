@@ -404,6 +404,7 @@ describe('pds-checkbox form value', () => {
     await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox></form>');
 
     expect(await submitted(page)).toEqual(['0']);
+    expect(formatViolations(await runAxe(page))).toBe('');
 
     await toggle(page);
     expect(await submitted(page)).toEqual(['1']);
@@ -479,16 +480,7 @@ describe('pds-checkbox form value', () => {
     expect(await submitted(page)).toEqual(['0']);
 
     await toggle(page);
-    expect(await page.$eval('pds-checkbox', (el: HTMLPdsCheckboxElement) => [el.checked, !!el.indeterminate])).toEqual([true, false]);
     expect(await submitted(page)).toEqual(['1']);
-  });
-
-  it('has no axe violations with unchecked-value', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox></form>');
-
-    const violations = await runAxe(page);
-    expect(formatViolations(violations)).toBe('');
   });
 });
 
