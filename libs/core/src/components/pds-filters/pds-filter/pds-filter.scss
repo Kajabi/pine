@@ -25,7 +25,7 @@
   line-height: var(--pine-line-height-150);
   padding: var(--pine-dimension-025) var(--pine-dimension-125);
   position: relative;
-  // Eased visibility would keep the trigger hidden and unfocusable just after its host shows, and shown after it hides.
+  // Eased visibility would keep the trigger hidden and unfocusable just after its host shows, and visible just after it hides.
   transition: all var(--pine-motion-duration-base) ease, visibility 0s;
 
   pds-icon {
