@@ -217,6 +217,14 @@ export class PdsTooltip {
     this.showTooltip();
   };
 
+  // Taken in the window's capture phase, before any overlay around the trigger hears it, so that overlay closes on
+  // the next Escape. A tooltip held open by `opened` is the consumer's to close.
+  private handleEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this._isInteractiveOpen) return;
+    event.preventDefault();
+    this.handleHide();
+  };
+
   private handlePageShow = () => {
     if (this.opened && !this._isInteractiveOpen) {
       return;
@@ -366,6 +374,7 @@ export class PdsTooltip {
     // Keep only SPA navigation listeners (not handled by autoUpdate)
     window.addEventListener('popstate', this.handleSpaNavigation, true);
     window.addEventListener('hashchange', this.handleSpaNavigation, true);
+    window.addEventListener('keydown', this.handleEscape, true);
 
     // Start pathname change detection
     this.pathnameCheckInterval = setInterval(this.checkPathnameChange, 100);
@@ -509,6 +518,7 @@ export class PdsTooltip {
       // Remove only SPA navigation listeners (scroll/resize handled by autoUpdate)
       window.removeEventListener('popstate', this.handleSpaNavigation, true);
       window.removeEventListener('hashchange', this.handleSpaNavigation, true);
+      window.removeEventListener('keydown', this.handleEscape, true);
 
       // Safely remove portal from DOM
       try {
