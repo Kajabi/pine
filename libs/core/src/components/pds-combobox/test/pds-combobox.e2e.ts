@@ -4843,3 +4843,75 @@ describe('pds-combobox chip trigger fallback colors', () => {
     expect(formatViolations(await runAxe(page))).toBe('');
   });
 });
+
+describe('pds-combobox opened from the keyboard before its list renders', () => {
+  // Safari renders on the next screen refresh, after the opening tick; holding frames back does the same here.
+  const holdFramesBack = (page: E2EPage) =>
+    page.evaluate(async () => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => raf(() => setTimeout(() => callback(performance.now()), 40));
+      await new Promise(resolve => raf(() => raf(resolve)));
+    });
+
+  const openFromKeyboard = async (attributes: string, count: number, spaceAbove = 0) => {
+    const page = await newE2EPage();
+    await page.setViewport({ width: 800, height: 600 });
+    await page.setContent(`
+      <div style="height: ${spaceAbove}px"></div>
+      <button type="button" id="before">Before</button>
+      <pds-combobox component-id="animal" label="Animal" ${attributes}>
+        ${Array.from({ length: count }, (_, i) => `<option value="${i}">Animal ${i}</option>`).join('')}
+      </pds-combobox>
+      <div style="height: 2000px"></div>
+    `);
+    await page.focus('#before');
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(() => document.querySelector('pds-combobox')?.shadowRoot?.activeElement?.id === 'animal');
+    await holdFramesBack(page);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('[role="option"]'));
+    return page;
+  };
+
+  it('focuses the first option with the button trigger', async () => {
+    const page = await openFromKeyboard('trigger="button"', 3);
+
+    await page.waitForFunction(() => document.querySelector('pds-combobox')?.shadowRoot?.activeElement?.id === 'animal-option-0', { timeout: 3000 });
+  });
+
+  it('scrolls the selected option into view with the input trigger, keeping focus in the field', async () => {
+    const page = await openFromKeyboard('value="30" max-height="160px"', 40);
+
+    await page.waitForFunction(
+      () => {
+        const root = document.querySelector('pds-combobox')?.shadowRoot;
+        const list = root?.querySelector('[role="listbox"]')?.getBoundingClientRect();
+        const option = root?.querySelector('[data-option-index="30"]')?.getBoundingClientRect();
+        return !!list && !!option && option.top >= list.top - 1 && option.bottom <= list.bottom + 1;
+      },
+      { timeout: 3000 },
+    );
+    expect(
+      await page.evaluate(() => {
+        const field = document.querySelector('pds-combobox')!.shadowRoot!.activeElement!;
+        return { focused: field.id, active: field.getAttribute('aria-activedescendant') };
+      }),
+    ).toEqual({ focused: 'animal', active: 'animal-option-30' });
+  });
+
+  it.each([
+    ['input', 'value="5"'],
+    ['button', 'trigger="button"'],
+  ])('leaves the page where it was when the list opens above the %s trigger', async (_trigger, attributes) => {
+    const page = await openFromKeyboard(`${attributes} max-height="160px"`, 40, 480);
+    await page.waitForFunction(() => !!document.querySelector('pds-combobox')?.shadowRoot?.querySelector('[role="listbox"][data-placement]'));
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    expect(
+      await page.evaluate(() => ({
+        side: document.querySelector('pds-combobox')!.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!.dataset.placement!.split('-')[0],
+        scrollY: window.scrollY,
+      })),
+    ).toEqual({ side: 'top', scrollY: 0 });
+  });
+});
