@@ -370,6 +370,128 @@ describe('pds-checkbox in a disabled fieldset', () => {
   });
 });
 
+describe('pds-checkbox form value', () => {
+  const submitted = (page: Awaited<ReturnType<typeof newE2EPage>>, name = 'agree') =>
+    page.$eval('form', (form: HTMLFormElement, field: string) => new FormData(form).getAll(field), name);
+  const toggle = async (page: Awaited<ReturnType<typeof newE2EPage>>, selector = 'pds-checkbox') => {
+    await (await page.find(`${selector} >>> input`)).click();
+    await page.waitForChanges();
+  };
+
+  it('submits under a name set as a property, and as an attribute the way the React wrapper sets it', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox id="prop" component-id="prop" checked></pds-checkbox><pds-checkbox id="attr" component-id="attr" name="viaAttribute" checked></pds-checkbox></form>');
+
+    await page.$eval('#prop', (el: HTMLPdsCheckboxElement) => (el.name = 'agree'));
+    await page.waitForChanges();
+
+    expect(await submitted(page)).toEqual(['on']);
+    expect(await submitted(page, 'viaAttribute')).toEqual(['on']);
+  });
+
+  it('submits nothing while unchecked without unchecked-value, and "on" once checked', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree"></pds-checkbox></form>');
+
+    expect(await submitted(page)).toEqual([]);
+
+    await toggle(page);
+    expect(await submitted(page)).toEqual(['on']);
+  });
+
+  it('submits unchecked-value while unchecked, and the value once toggled on and back off', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox></form>');
+
+    expect(await submitted(page)).toEqual(['0']);
+
+    await toggle(page);
+    expect(await submitted(page)).toEqual(['1']);
+
+    await toggle(page);
+    expect(await submitted(page)).toEqual(['0']);
+  });
+
+  it('submits a blank unchecked-value', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" unchecked-value=""></pds-checkbox></form>');
+
+    expect(await submitted(page)).toEqual(['']);
+  });
+
+  it('follows a change to unchecked-value', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree"></pds-checkbox></form>');
+
+    await page.$eval('pds-checkbox', (el: HTMLPdsCheckboxElement) => (el.uncheckedValue = 'off'));
+    await page.waitForChanges();
+    expect(await submitted(page)).toEqual(['off']);
+  });
+
+  it('submits the same values after a form reset, with and without unchecked-value', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-checkbox id="plain" component-id="plain" name="plain" label="Plain"></pds-checkbox>
+        <pds-checkbox id="off" component-id="off" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox>
+      </form>
+    `);
+    const reset = async () => {
+      await page.$eval('form', (form: HTMLFormElement) => form.reset());
+      await page.waitForChanges();
+    };
+
+    await reset();
+    expect(await submitted(page, 'plain')).toEqual([]);
+    expect(await submitted(page)).toEqual(['0']);
+
+    await toggle(page, '#plain');
+    await toggle(page, '#off');
+    await reset();
+    expect(await submitted(page, 'plain')).toEqual(['on']);
+    expect(await submitted(page)).toEqual(['1']);
+  });
+
+  it('submits nothing while disabled, even with unchecked-value', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" unchecked-value="0" disabled></pds-checkbox></form>');
+
+    expect(await submitted(page)).toEqual([]);
+  });
+
+  it('submits no unchecked-value while disabled through the property, as React sets it', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox></form>');
+
+    await page.$eval('pds-checkbox', (el: HTMLPdsCheckboxElement) => (el.disabled = true));
+    await page.waitForChanges();
+    expect(await submitted(page)).toEqual([]);
+
+    await page.$eval('pds-checkbox', (el: HTMLPdsCheckboxElement) => (el.disabled = false));
+    await page.waitForChanges();
+    expect(await submitted(page)).toEqual(['0']);
+  });
+
+  it('submits by checked state while indeterminate', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0" indeterminate></pds-checkbox></form>');
+
+    expect(await submitted(page)).toEqual(['0']);
+
+    await toggle(page);
+    expect(await page.$eval('pds-checkbox', (el: HTMLPdsCheckboxElement) => [el.checked, !!el.indeterminate])).toEqual([true, false]);
+    expect(await submitted(page)).toEqual(['1']);
+  });
+
+  it('has no axe violations with unchecked-value', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox></form>');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+});
+
 describe('pds-checkbox disabled and indeterminate', () => {
   const look = (page, selector: string) =>
     page.$eval(selector, (el) => {
