@@ -1090,7 +1090,7 @@ With `selectable`, only the first column stays in place. The checkbox column scr
 
 ### Cell Truncation
 
-When the `truncate` prop is set on a `pds-table-cell`, the cell keeps its text on one line and cuts off what doesn't fit the column with an ellipsis. While the text is cut off, the cell is a Tab stop and shows a tooltip with the full text on hover and focus. Escape hides the tooltip without moving focus, and a modal or popover around the table closes on the next Escape.
+When the `truncate` prop is set on a `pds-table-cell`, the cell keeps its text on one line and cuts off what doesn't fit the column with an ellipsis. While the text is cut off, the cell is a Tab stop and shows a tooltip with the full text on hover and focus. Escape hides the tooltip without moving focus, and a modal, popover or menu around the table closes on the next Escape.
 
 Truncation doesn't set the column's width. In the default layout, a truncated cell counts as at most 100px wide when the table divides its width among the columns (`--pds-table-cell-truncate-max-width` changes this), and the column still ends up wider when the table has room. To give a column an exact width, use `table-layout="fixed"` with a `width` on its head cell, as in [Column Widths](#column-widths).
 
