@@ -480,7 +480,7 @@ export class PdsCombobox implements BasePdsProps {
   private panelFocusEl?: HTMLElement;
   /** Room for a flyout was checked for this open. */
   private flyoutRoomChecked = false;
-  /** The highlighted option sits in a flyout that hasn't rendered yet; focus it after the next render. */
+  /** The highlighted option sits in a list or flyout that hasn't rendered yet; focus it after the next render. */
   private pendingOptionFocus = false;
   /** Group rows' DOM ids, stable across renders so `aria-activedescendant` can point at a row. */
   private groupIds = new WeakMap<HTMLOptGroupElement, string>();
@@ -577,9 +577,10 @@ export class PdsCombobox implements BasePdsProps {
     // Opening places the dropdown a tick later, which can run before the dropdown has rendered and
     // then skips it, leaving it without its dropdown-width and max-height. Place a newly rendered
     // dropdown here too.
+    let placing: Promise<void> | undefined;
     if (this.isOpen && this.triggerEl && this.listboxEl && this.listboxEl !== this.placedListboxEl) {
       this.placedListboxEl = this.listboxEl;
-      void this.positionDropdown();
+      placing = this.positionDropdown();
     }
 
     this.glideDrillHeight();
@@ -594,7 +595,9 @@ export class PdsCombobox implements BasePdsProps {
 
     if (this.pendingOptionFocus) {
       this.pendingOptionFocus = false;
-      this.updateOptionFocus();
+      // Unplaced, a new dropdown hangs below the field; focusing or scrolling to an option then scrolls the page.
+      if (placing !== undefined) void placing.then(() => this.updateOptionFocus());
+      else this.updateOptionFocus();
     }
 
     // Panel search keeps focus in the search field, or in the list while a group hides the field.
@@ -2127,9 +2130,7 @@ export class PdsCombobox implements BasePdsProps {
         // DON'T focus the option elements - keep focus on trigger and use aria-activedescendant
         // This prevents the focusout event that was closing the dropdown
         // But still call updateOptionFocus for scrolling
-        if (this.listboxEl) {
-          this.updateOptionFocus();
-        }
+        this.updateOptionFocus();
       }
     }
   }
@@ -2168,7 +2169,11 @@ export class PdsCombobox implements BasePdsProps {
    * Note: We don't actually focus the option to prevent focusout events that close the dropdown
    */
   private updateOptionFocus() {
-    if (this.listboxEl === undefined || this.listboxEl === null) return;
+    if (this.listboxEl === undefined || this.listboxEl === null) {
+      // Opening renders the list on the next frame, which can come after the opening tick; finish then.
+      if (this.isOpen) this.pendingOptionFocus = true;
+      return;
+    }
 
     // A row highlighted outright; an option highlighted in a closed group opens it below instead.
     const groupRow = this.showsGroupedPanel && this.highlightedIndex < 0 ? this.highlightedGroup : null;
