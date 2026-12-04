@@ -4374,7 +4374,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
               background: trigger.backgroundColor,
               border: `${trigger.borderTopWidth} ${trigger.borderTopStyle} ${trigger.borderTopColor}`,
               text: getComputedStyle(label).color,
-              dot: getComputedStyle(label, '::before').backgroundColor,
+              dot: getComputedStyle(label.querySelector('.pds-combobox__chip-trigger-dot')).backgroundColor,
             },
           ];
         }),
@@ -4436,36 +4436,62 @@ describe('pds-combobox chip trigger fallback colors', () => {
   it.each([
     ['md', '', ''],
     ['lg', 'chip-large', 'size="lg"'],
-  ])('matches a dropdown pds-chip box, caret and spacing at %s size', async (_size, triggerSize, chipSize) => {
+  ])('matches a dropdown pds-chip box, icon, dot, caret and spacing at %s size', async (_size, triggerSize, chipSize) => {
+    const decorations = [
+      ['', ''],
+      ['chip-dot', 'dot'],
+      ['chip-icon="check"', 'icon="check"'],
+      ['chip-icon="check" chip-dot', 'icon="check" dot'],
+    ];
     const page = await render(
       'light',
-      ['', 'dot'].map((dot) => `
-        <pds-combobox trigger="chip" chip-sentiment="neutral" ${triggerSize} ${dot && 'chip-dot'}><option value="open">Open</option></pds-combobox>
-        <pds-chip sentiment="neutral" variant="dropdown" ${chipSize} ${dot}>Open</pds-chip>
+      decorations.map(([triggerDecoration, chipDecoration]) => `
+        <pds-combobox trigger="chip" chip-sentiment="neutral" ${triggerSize} ${triggerDecoration}><option value="open">Open</option></pds-combobox>
+        <pds-chip sentiment="neutral" variant="dropdown" ${chipSize} ${chipDecoration}>Open</pds-chip>
       `).join(''),
     );
 
     const geometry = await page.evaluate(() => {
       const round = (value: number) => Math.round(value * 10) / 10;
-      const measure = (box: Element, text: Node, caret: Element) => {
+      const measure = (box: Element, text: Node, caret: Element, icon: Element | null, dot: Element | null) => {
         const range = document.createRange();
         range.selectNodeContents(text);
-        const [outer, glyphs, icon] = [box.getBoundingClientRect(), range.getBoundingClientRect(), caret.getBoundingClientRect()];
+        const [outer, glyphs, chevron] = [box.getBoundingClientRect(), range.getBoundingClientRect(), caret.getBoundingClientRect()];
+        const placed = (el: Element | null) => {
+          if (!el) return null;
+          const rect = el.getBoundingClientRect();
+          return `${round(rect.width)}x${round(rect.height)} at ${round(rect.left - outer.left)}`;
+        };
         return {
           box: `${round(outer.width)}x${round(outer.height)}`,
-          caret: `${round(icon.width)}x${round(icon.height)}`,
+          icon: placed(icon),
+          dot: placed(dot),
+          caret: `${round(chevron.width)}x${round(chevron.height)}`,
           textStart: round(glyphs.left - outer.left),
-          textToCaret: round(icon.left - glyphs.right),
-          caretToEnd: round(outer.right - icon.right),
+          textToCaret: round(chevron.left - glyphs.right),
+          caretToEnd: round(outer.right - chevron.right),
         };
       };
       return {
         triggers: Array.from(document.querySelectorAll('pds-combobox'), (el) => {
           const trigger = el.shadowRoot.querySelector('.pds-combobox__chip-trigger');
-          return measure(trigger, trigger.querySelector('.pds-combobox__chip-trigger-label').lastChild, trigger.querySelector(':scope > pds-icon'));
+          const label = trigger.querySelector('.pds-combobox__chip-trigger-label');
+          return measure(
+            trigger,
+            label.lastChild,
+            trigger.querySelector(':scope > pds-icon'),
+            label.querySelector('.pds-combobox__chip-trigger-icon'),
+            label.querySelector('.pds-combobox__chip-trigger-dot'),
+          );
         }),
         chips: Array.from(document.querySelectorAll('pds-chip'), (el) =>
-          measure(el, el.firstChild, el.shadowRoot.querySelector('.pds-chip__button > pds-icon:last-child')),
+          measure(
+            el,
+            el.firstChild,
+            el.shadowRoot.querySelector('.pds-chip__button > pds-icon:last-child'),
+            el.shadowRoot.querySelector('.pds-chip__icon'),
+            el.shadowRoot.querySelector('.pds-chip__dot'),
+          ),
         ),
       };
     });
