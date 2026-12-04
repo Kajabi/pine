@@ -5516,39 +5516,119 @@ describe('pds-combobox truncate', () => {
     Object.defineProperty(el, 'clientWidth', { configurable: true, value: clientWidth });
   };
 
-  it('titles a cut option label with its full text on hover, and drops the title once it fits', async () => {
+  const tooltip = (page) => page.doc.querySelector('.pds-truncation-tooltip');
+  // The keyboard's tooltip opens after a timeout, once the list has placed and scrolled the option.
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  const key = async (page, el: HTMLElement, name: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+    await page.waitForChanges();
+    await settle();
+  };
+
+  it('shows a cut option label in full in a tooltip on hover, and nothing for one that fits', async () => {
     const { page, shadow, open } = await render('trigger="button" truncate');
     await open();
 
     const option = shadow.querySelector<HTMLElement>('[role="option"][data-option-index="1"]')!;
     const text = option.querySelector<HTMLElement>('.pds-combobox__option-text')!;
 
-    measure(text, 400, 150);
-    option.dispatchEvent(new Event('mouseenter'));
-    await page.waitForChanges();
-    expect(text.getAttribute('title')).toBe(`${LONG} with an icon`);
-
     measure(text, 150, 150);
     option.dispatchEvent(new Event('mouseenter'));
     await page.waitForChanges();
+    expect(tooltip(page)).toBeNull();
+
+    option.dispatchEvent(new Event('mouseleave'));
+    measure(text, 400, 150);
+    option.dispatchEvent(new Event('mouseenter'));
+    await page.waitForChanges();
+    expect(tooltip(page)?.textContent).toBe(`${LONG} with an icon`);
+    // The text never holds a title of its own any more.
     expect(text.hasAttribute('title')).toBe(false);
   });
 
-  it('titles a cut trigger label with its full text on hover, and drops the title once it fits', async () => {
+  it('shows the cut label of the option the keyboard highlights, and moves with the highlight', async () => {
+    const { page, shadow } = await render('trigger="button" truncate');
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+
+    await key(page, trigger, 'ArrowDown');
+    const texts = Array.from(shadow.querySelectorAll<HTMLElement>('.pds-combobox__option-text'));
+    texts.forEach(text => measure(text, 400, 150));
+    const highlighted = () => Number(page.rootInstance.highlightedIndex);
+
+    // Measured after opening, so move once more to show the measured option's tooltip.
+    await key(page, trigger, 'ArrowDown');
+    expect(tooltip(page)?.textContent).toBe(highlighted() === 1 ? `${LONG} with an icon` : LONG);
+
+    await key(page, trigger, 'ArrowUp');
+    expect(page.doc.querySelectorAll('.pds-truncation-tooltip').length).toBe(1);
+    expect(tooltip(page)?.textContent).toBe(highlighted() === 1 ? `${LONG} with an icon` : LONG);
+  });
+
+  it('closes the keyboard\'s tooltip when the pointer takes over or the list closes', async () => {
+    const { page, shadow } = await render('trigger="button" truncate');
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+
+    await key(page, trigger, 'ArrowDown');
+    shadow.querySelectorAll<HTMLElement>('.pds-combobox__option-text').forEach(text => measure(text, 400, 150));
+    await key(page, trigger, 'ArrowDown');
+    expect(tooltip(page)).not.toBeNull();
+
+    // The pointer lands on a row that fits: the keyboard's tooltip goes, and none opens for it.
+    const other = shadow.querySelector<HTMLElement>(`[role="option"]:not([data-option-index="${page.rootInstance.highlightedIndex}"])`)!;
+    measure(other.querySelector<HTMLElement>('.pds-combobox__option-text')!, 150, 150);
+    other.dispatchEvent(new Event('mouseenter'));
+    await page.waitForChanges();
+    await settle();
+    expect(tooltip(page)).toBeNull();
+
+    await key(page, trigger, 'ArrowDown');
+    expect(tooltip(page)).not.toBeNull();
+    await key(page, trigger, 'Escape');
+    expect(tooltip(page)).toBeNull();
+  });
+
+  it('shows no option tooltip without truncate', async () => {
+    const { page, shadow } = await render('trigger="button"');
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+
+    await key(page, trigger, 'ArrowDown');
+    await key(page, trigger, 'ArrowDown');
+
+    expect(tooltip(page)).toBeNull();
+  });
+
+  it('shows a cut trigger label in full in a tooltip on hover, and nothing for one that fits', async () => {
     const { page, shadow } = await render('trigger="button" truncate');
 
     const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
     const text = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger-text')!;
 
-    measure(text, 400, 150);
-    trigger.dispatchEvent(new Event('mouseenter'));
-    await page.waitForChanges();
-    expect(text.getAttribute('title')).toBe(LONG);
-
     measure(text, 150, 150);
     trigger.dispatchEvent(new Event('mouseenter'));
     await page.waitForChanges();
+    expect(tooltip(page)).toBeNull();
+
+    trigger.dispatchEvent(new Event('mouseleave'));
+    measure(text, 400, 150);
+    trigger.dispatchEvent(new Event('mouseenter'));
+    await page.waitForChanges();
+    expect(tooltip(page)?.textContent).toBe(LONG);
     expect(text.hasAttribute('title')).toBe(false);
+    // The trigger takes focus itself, so its label gets no tab stop.
+    expect(text.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it("drops the trigger's tooltip while the list is open", async () => {
+    const { page, shadow, open } = await render('trigger="button" truncate');
+
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+    measure(shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger-text')!, 400, 150);
+    trigger.dispatchEvent(new Event('mouseenter'));
+    await page.waitForChanges();
+    expect(tooltip(page)?.textContent).toBe(LONG);
+
+    await open();
+    expect(tooltip(page)).toBeNull();
   });
 });
 

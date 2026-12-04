@@ -2519,40 +2519,55 @@ describe('pds-combobox', () => {
       expect(width).toBeLessThanOrEqual(160);
     });
 
-    const hoverTriggerTitle = async (page: Page) => {
-      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).hover();
-      await page.waitForChanges();
-      return page.evaluate(
-        () => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__button-trigger-text')!.getAttribute('title'),
-      );
-    };
+    /** The text of the visible truncation tooltip, or null when none is showing. */
+    const visibleTooltip = (page: Page) =>
+      page.evaluate(() => {
+        const tooltip = document.querySelector('.pds-truncation-tooltip--visible');
+        return tooltip ? tooltip.textContent : null;
+      });
 
-    it('gives a cut trigger label its full text as a title on hover', async () => {
+    const waitForTooltip = (page: Page, text: string | null) =>
+      page.waitForFunction(
+        expected => (document.querySelector('.pds-truncation-tooltip--visible')?.textContent ?? null) === expected,
+        {},
+        text,
+      );
+
+    it('shows a cut trigger label in full in a tooltip on hover', async () => {
       const page = await setUp('trigger="button" truncate');
-      expect(await hoverTriggerTitle(page)).toBe(LONG);
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).hover();
+      await waitForTooltip(page, LONG);
     });
 
-    it("drops the trigger's title when the label changes under the pointer", async () => {
+    it('shows a cut trigger label in full when the keyboard focuses the trigger', async () => {
       const page = await setUp('trigger="button" truncate');
-      expect(await hoverTriggerTitle(page)).toBe(LONG);
+      await page.keyboard.press('Tab');
+      await waitForTooltip(page, LONG);
+    });
+
+    it('shows the new label once the value changes under the pointer, and none once it fits', async () => {
+      const page = await setUp('trigger="button" truncate');
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).hover();
+      await waitForTooltip(page, LONG);
 
       await page.$eval('pds-combobox', (el: HTMLElement & { value: string }) => {
         el.value = 'short';
       });
       await page.waitForChanges();
-
-      const title = await page.evaluate(
-        () => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__button-trigger-text')!.getAttribute('title'),
-      );
-      expect(title).toBeNull();
+      await page.mouse.move(0, 0);
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).hover();
+      await page.waitForChanges();
+      await waitForTooltip(page, null);
     });
 
-    it('gives a trigger label that fits no title', async () => {
+    it('shows no tooltip for a trigger label that fits', async () => {
       const page = await setUp('trigger="button" truncate', { value: 'short' });
-      expect(await hoverTriggerTitle(page)).toBeNull();
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).hover();
+      await page.waitForChanges();
+      expect(await visibleTooltip(page)).toBeNull();
     });
 
-    /** Each option's text: on one line with an ellipsis, clipped, and its `title`. */
+    /** Each option's text: on one line with an ellipsis, and whether it's clipped. */
     const optionTexts = (page: Page, inPortal: boolean) =>
       page.evaluate(portal => {
         const root = portal
@@ -2565,7 +2580,6 @@ describe('pds-combobox', () => {
             whiteSpace: style.whiteSpace,
             textOverflow: text ? style.textOverflow : null,
             clipped: text ? text.scrollWidth > text.clientWidth : false,
-            title: text?.getAttribute('title') ?? null,
           };
         });
       }, inPortal);
@@ -2592,22 +2606,59 @@ describe('pds-combobox', () => {
       const page = await setUp(`${attributes} truncate`, { open: true });
       const texts = await optionTexts(page, inPortal);
 
-      expect(texts.map(({ whiteSpace, textOverflow, clipped }) => ({ whiteSpace, textOverflow, clipped }))).toEqual([
+      expect(texts).toEqual([
         { whiteSpace: 'nowrap', textOverflow: 'ellipsis', clipped: true },
         { whiteSpace: 'nowrap', textOverflow: 'ellipsis', clipped: true },
         { whiteSpace: 'nowrap', textOverflow: 'ellipsis', clipped: false },
       ]);
     });
 
-    it('gives a cut option label its full text as a title on hover, and a label that fits none', async () => {
+    it('shows a cut option label in full in a tooltip on hover, and none for a label that fits', async () => {
       const page = await setUp('trigger="button" truncate', { open: true });
 
-      for (const index of [0, 1, 2]) {
-        await (await page.find(`pds-combobox >>> [data-option-index="${index}"]`)).hover();
-        await page.waitForChanges();
-      }
+      await (await page.find('pds-combobox >>> [data-option-index="1"]')).hover();
+      await waitForTooltip(page, `${LONG} with an icon`);
 
-      expect((await optionTexts(page, false)).map(text => text.title)).toEqual([LONG, `${LONG} with an icon`, null]);
+      await (await page.find('pds-combobox >>> [data-option-index="2"]')).hover();
+      await waitForTooltip(page, null);
+    });
+
+    it.each([
+      ['in the field', 'trigger="button"'],
+      ['in the body', 'trigger="button" dropdown-mount="body"'],
+      ['with panel search', 'trigger="button" panel-search'],
+    ])('shows the cut label of the option the keyboard highlights %s, and moves with the highlight', async (_where, attributes) => {
+      const page = await setUp(`${attributes} truncate`, { value: '' });
+      await page.keyboard.press('Tab');
+      // Opens on the first option, then moves to the second.
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, LONG);
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, `${LONG} with an icon`);
+      // The third fits, so no tooltip.
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, null);
+      expect(await page.evaluate(() => document.querySelectorAll('.pds-truncation-tooltip').length)).toBe(0);
+    });
+
+    it("closes the keyboard's tooltip when the list closes", async () => {
+      const page = await setUp('trigger="button" truncate', { value: '' });
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, LONG);
+
+      await page.keyboard.press('Escape');
+      await waitForTooltip(page, null);
+    });
+
+    it('has no axe violations with the keyboard tooltip showing', async () => {
+      const page = await setUp('trigger="button" truncate', { value: '' });
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, LONG);
+
+      const violations = await runAxe(page);
+      expect(formatViolations(violations)).toBe('');
     });
 
     it('names the options and the trigger by their full labels', async () => {
