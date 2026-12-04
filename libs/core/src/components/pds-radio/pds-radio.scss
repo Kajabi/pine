@@ -275,7 +275,8 @@ label:has(input:disabled) {
     justify-content: center;
     overflow: hidden;
     position: relative;
-    transition: all var(--pine-motion-duration-base) ease;
+    // Eased visibility would keep the image hidden just after its host shows, and shown after it hides.
+    transition: all var(--pine-motion-duration-base) ease, visibility 0s;
 
     &:hover {
       border-color: var(--pine-color-border-hover);

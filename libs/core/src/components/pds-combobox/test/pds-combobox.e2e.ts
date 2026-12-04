@@ -2947,6 +2947,37 @@ describe('pds-combobox in a disabled fieldset', () => {
   });
 });
 
+describe('pds-combobox chip trigger visibility', () => {
+  const chipCombobox = '<pds-combobox component-id="status" label="Status" trigger="chip"><option value="open">Open</option></pds-combobox>';
+
+  const setContainerVisibility = (page: E2EPage, visibility: string) =>
+    page.$eval(
+      '#container',
+      (container: HTMLElement, value) => {
+        container.style.visibility = value;
+        const host = container.querySelector('pds-combobox');
+        const trigger = host.shadowRoot.querySelector<HTMLElement>('.pds-combobox__chip-trigger');
+        trigger.focus();
+        return { visibility: getComputedStyle(trigger).visibility, focused: host.shadowRoot.activeElement === trigger };
+      },
+      visibility,
+    );
+
+  it('takes focus as soon as a hidden container around it is shown', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<div id="container" style="visibility: hidden">${chipCombobox}</div>`);
+
+    expect(await setContainerVisibility(page, 'visible')).toEqual({ visibility: 'visible', focused: true });
+  });
+
+  it('hides along with its container, leaving nothing to focus', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<div id="container">${chipCombobox}</div>`);
+
+    expect(await setContainerVisibility(page, 'hidden')).toEqual({ visibility: 'hidden', focused: false });
+  });
+});
+
 describe('pds-combobox selection on first paint', () => {
   /**
    * Builds a combobox with `value` and slotted options, as a form re-rendered after a pick does,

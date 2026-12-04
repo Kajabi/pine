@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
@@ -346,6 +346,34 @@ describe('pds-radio reduced motion', () => {
       '<pds-radio component-id="opt-1" label="Option one"><span slot="image"></span></pds-radio>',
     );
     await expectRespectsReducedMotion(page, 'pds-radio', '.pds-radio__image-container');
+  });
+});
+
+describe('pds-radio image card visibility', () => {
+  const imageRadio = '<pds-radio component-id="opt-1" label="Option one"><span slot="image"></span></pds-radio>';
+
+  const setContainerVisibility = (page: E2EPage, visibility: string) =>
+    page.$eval(
+      '#container',
+      (container: HTMLElement, value) => {
+        container.style.visibility = value;
+        return getComputedStyle(container.querySelector('.pds-radio__image-container')).visibility;
+      },
+      visibility,
+    );
+
+  it('shows its image as soon as a hidden container around it is shown', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<div id="container" style="visibility: hidden">${imageRadio}</div>`);
+
+    expect(await setContainerVisibility(page, 'visible')).toBe('visible');
+  });
+
+  it('hides its image along with its container', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<div id="container">${imageRadio}</div>`);
+
+    expect(await setContainerVisibility(page, 'hidden')).toBe('hidden');
   });
 });
 
