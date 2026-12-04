@@ -4500,6 +4500,28 @@ describe('pds-combobox chip trigger fallback colors', () => {
     expect(geometry.triggers).toEqual(geometry.chips);
   });
 
+  it('keeps the dot round like a dropdown pds-chip when a narrow container wraps the label', async () => {
+    const label = 'Choose a long status label';
+    const page = await render(
+      'light',
+      `<div style="width: 60px"><pds-combobox trigger="chip" chip-sentiment="success" chip-icon="check" chip-dot value="long"><option value="long">${label}</option></pds-combobox></div>
+       <div style="width: 60px"><pds-chip sentiment="success" variant="dropdown" icon="check" dot>${label}</pds-chip></div>`,
+    );
+
+    const dots = await page.evaluate(() => {
+      const size = (dot: Element) => {
+        const { width, height } = dot.getBoundingClientRect();
+        return `${Math.round(width * 10) / 10}x${Math.round(height * 10) / 10}`;
+      };
+      return {
+        trigger: size(document.querySelector('pds-combobox').shadowRoot.querySelector('.pds-combobox__chip-trigger-dot')),
+        chip: size(document.querySelector('pds-chip').shadowRoot.querySelector('.pds-chip__dot')),
+      };
+    });
+
+    expect(dots).toEqual({ trigger: '6x6', chip: '6x6' });
+  });
+
   it('leaves the trigger bare around a real or slotted chip and keeps the color its content inherits', async () => {
     const contents = {
       'option chip': (sentiment: string) => `<option value="open" chip-sentiment="${sentiment}">Open</option>`,
