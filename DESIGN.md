@@ -518,7 +518,8 @@ component tokens from `@kajabi-ui/styles`, whose dark values rely on
   border of `pds-input` on hover; the panel border of `pds-dropdown-menu` and
   `pds-datepicker`; the datepicker's native selects), for the scroll and
   fixed-column shadows of `pds-table` in RTL, and, through `@kajabi-ui/styles`,
-  for the dark colors of `pds-alert` and `pds-chip`. In Firefox and Safari those
+  for the dark colors of `pds-alert`, `pds-chip` and the `pds-combobox` chip
+  trigger when it shows its own text. In Firefox and Safari those
   keep their light-mode or LTR look.
 - Add a separate interaction color outside the `accent` tokens, or use intent
   colors decoratively.

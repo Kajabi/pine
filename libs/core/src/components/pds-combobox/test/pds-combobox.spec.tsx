@@ -270,6 +270,26 @@ describe('pds-combobox', () => {
     const icon = chipTrigger?.querySelector('pds-icon');
     expect(icon?.getAttribute('icon')).toBe('star');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.getAttribute('size')).toBe('12px');
+    const label = chipTrigger?.querySelector('.pds-combobox__chip-trigger-label');
+    expect(Array.from(label?.children ?? [], (child) => child.getAttribute('class'))).toEqual([
+      'pds-combobox__chip-trigger-icon',
+      'pds-combobox__chip-trigger-dot',
+    ]);
+  });
+
+  it('keeps the dot before the icon and the regular icon size on a brand chip trigger', async () => {
+    const { root } = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox" trigger="chip" chip-sentiment="brand" chip-icon="star" chip-dot="true"></pds-combobox>`,
+    });
+
+    const label = root?.shadowRoot?.querySelector('.pds-combobox__chip-trigger-label');
+    expect(Array.from(label?.children ?? [], (child) => child.getAttribute('class'))).toEqual([
+      'pds-combobox__chip-trigger-dot',
+      'pds-combobox__chip-trigger-icon',
+    ]);
+    expect(label?.querySelector('pds-icon')?.getAttribute('size')).toBe('regular');
   });
 
   it('renders chip trigger with large size', async () => {

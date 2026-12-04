@@ -280,7 +280,7 @@ A chip trigger always shows a selection. Without a `value`, or with one that mat
 
 `chip-dot` is read by presence, so plain markup can leave it bare. In JSX, give it a string (`chip-dot="true"`): React drops a valueless attribute it doesn't know from a native `<option>`.
 
-Style the chip with `chip-sentiment`, `chip-icon`, `chip-dot` and `chip-large` on each option. The trigger shows the selected option as a `pds-chip` styled by its own attributes, and the dropdown shows each option as a chip too. The host's `chip-sentiment`, `chip-icon`, `chip-dot` and `chip-large` props apply only while the selected option has none of these attributes, and then the trigger shows the option's text in that sentiment's color rather than a chip.
+Style the chip with `chip-sentiment`, `chip-icon`, `chip-dot` and `chip-large` on each option. The trigger shows the selected option as a `pds-chip` styled by its own attributes, and the dropdown shows each option as a chip too. The host's `chip-sentiment`, `chip-icon`, `chip-dot` and `chip-large` props apply only while the selected option has none of these attributes, and then, for any sentiment other than `brand`, the trigger shows the option's text with the colors, icon, dot, caret and spacing of a dropdown `pds-chip` with that sentiment.
 
 #### Chip with Icon
 Add an icon to the chip trigger for better visual context using the automatic approach:

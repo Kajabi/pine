@@ -7,20 +7,7 @@ const COMPONENT_TOKENS_DIR = join(STYLES_DIR, 'components');
 const GLOBAL_DIR = join(SRC_DIR, 'global');
 
 // Undefined today; drop an entry once its reference points at a real token.
-const KNOWN_UNDEFINED = [
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-accent-hover',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-danger-hover',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-info',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-info-hover',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-neutral',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-neutral-hover',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-success-hover',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning',
-  'components/pds-combobox/pds-combobox.scss: --pine-chip-color-warning-hover',
-];
+const KNOWN_UNDEFINED: string[] = [];
 
 function listFiles(dir: string, extensions: string[], results: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
