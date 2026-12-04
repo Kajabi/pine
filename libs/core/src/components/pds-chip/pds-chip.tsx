@@ -2,7 +2,7 @@ import { downSmall, remove } from '@pine-ds/icons/icons';
 import { Component, Host, h, Prop, Event, EventEmitter, Element } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import type { ChipSentimentType, ChipSizeType, ChipVariantType } from '@utils/types';
-import { FOCUSABLE_WRAPPER, setupTruncationTooltip, type TruncationTooltipOptions } from '../../utils/truncation-tooltip';
+import { besideListbox, FOCUSABLE_WRAPPER, setupTruncationTooltip } from '../../utils/truncation-tooltip';
 import { normalizeColorValue } from '../../utils/utils';
 
 const SENTIMENT_DOT_COLORS: Record<string, string> = {
@@ -15,24 +15,6 @@ const SENTIMENT_DOT_COLORS: Record<string, string> = {
   success: 'var(--pine-chip-color-success-dot)',
   warning: 'var(--pine-chip-color-warning-dot)',
 };
-
-// Beside the listbox and level with the option, so the tooltip never covers the other options.
-function besideListbox(wrapper: HTMLElement | null): Pick<TruncationTooltipOptions, 'placement' | 'reference'> {
-  const option = wrapper?.matches('[role="option"]') ? wrapper : null;
-  const listbox = option?.closest('[role="listbox"]');
-  if (!option || !listbox) return {};
-
-  return {
-    placement: 'right',
-    reference: {
-      getBoundingClientRect: () => {
-        const { top, bottom, height } = option.getBoundingClientRect();
-        const { left, right, width } = listbox.getBoundingClientRect();
-        return { x: left, y: top, top, left, bottom, right, width, height };
-      },
-    },
-  };
-}
 
 /**
  * @slot (default) - The chip's label text.
