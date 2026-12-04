@@ -244,8 +244,8 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis.
-   * When a label overflows, a `title` showing the full label will appear on hover.
-   * Chip options, custom layouts and group rows aren't affected.
+   * When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover/focus.
+   * Custom layouts and group rows aren't affected.
    * @defaultValue false
    */
   @Prop({ reflect: true }) truncate = false;
@@ -3507,6 +3507,7 @@ export class PdsCombobox implements BasePdsProps {
         size={chipProps.large ? 'lg' : undefined}
         icon={chipProps.icon}
         dot={chipProps.dot}
+        maxWidth={this.truncate ? '100%' : undefined}
         class="pds-combobox__option-chip"
       >
         {this.getOptionLabel(option)}

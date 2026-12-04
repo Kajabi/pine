@@ -1160,7 +1160,7 @@ export namespace Components {
          */
         "triggerWidth": string;
         /**
-          * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis. When a label overflows, a `title` showing the full label will appear on hover. Chip options, custom layouts and group rows aren't affected.
+          * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis. When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover/focus. Custom layouts and group rows aren't affected.
           * @defaultValue false
          */
         "truncate": boolean;
@@ -5184,7 +5184,7 @@ declare namespace LocalJSX {
          */
         "triggerWidth"?: string;
         /**
-          * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis. When a label overflows, a `title` showing the full label will appear on hover. Chip options, custom layouts and group rows aren't affected.
+          * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis. When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover/focus. Custom layouts and group rows aren't affected.
           * @defaultValue false
          */
         "truncate"?: boolean;
