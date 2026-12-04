@@ -114,16 +114,21 @@ describe('pds-combobox', () => {
   describe('option chips', () => {
     const LONG = 'Assessment for the quarterly onboarding cohort of new members';
 
-    const openChips = async (options: string, value: string) => {
+    const openChips = async (options: string, value: string, attributes = '') => {
       const page = await newE2EPage();
       await page.setContent(`
-        <pds-combobox component-id="status" label="Status" trigger="chip" mode="select-only" value="${value}">
+        <pds-combobox component-id="status" label="Status" trigger="chip" mode="select-only" value="${value}" ${attributes}>
           ${options}
         </pds-combobox>
       `);
       await page.waitForChanges();
       await (await page.find('pds-combobox >>> .pds-combobox__chip-trigger')).click();
       await page.waitForChanges();
+      await page.waitForFunction(() =>
+        Array.from(document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('.pds-combobox__option-chip')).every(chip =>
+          chip.classList.contains('hydrated'),
+        ),
+      );
       return page;
     };
 
@@ -192,6 +197,84 @@ describe('pds-combobox', () => {
       expect(long.width).toBeLessThan(long.contentWidth);
       expect(long.checkOffset).toBeCloseTo(0, 0);
       expect(long.textOverflow).toBeLessThanOrEqual(0);
+    });
+
+    describe('truncate', () => {
+      const URL_LABEL = 'https://example.com/onboarding/quarterly-cohort-assessment-for-new-members';
+
+      /** Each option chip's label: on one line, clipped, its text-overflow, and how far the panel scrolls sideways. */
+      const chipLabels = (page: Awaited<ReturnType<typeof newE2EPage>>) =>
+        page.evaluate(() => {
+          const root = document.querySelector('pds-combobox')!.shadowRoot!;
+          const listbox = root.querySelector('.pds-combobox__listbox')!;
+          return Array.from(root.querySelectorAll<HTMLElement>('.pds-combobox__option-chip')).map(chip => {
+            const label = chip.shadowRoot!.querySelector<HTMLElement>('.pds-chip__label-text')!;
+            const style = getComputedStyle(label);
+            return {
+              oneLine: label.getBoundingClientRect().height <= parseFloat(style.lineHeight) + 1,
+              clipped: label.scrollWidth > label.clientWidth,
+              textOverflow: style.textOverflow,
+              panelOverflow: listbox.scrollWidth - listbox.clientWidth,
+            };
+          });
+        });
+
+      it.each([
+        ['words', LONG],
+        ['a URL', URL_LABEL],
+      ])('keeps a long option chip of %s on one line inside the panel, with an ellipsis', async (_kind, label) => {
+        const page = await openChips(`
+          <option value="long" chip-sentiment="info">${label}</option>
+          <option value="short" chip-sentiment="info">Event</option>
+        `, 'long', 'truncate');
+
+        expect(await chipLabels(page)).toEqual([
+          { oneLine: true, clipped: true, textOverflow: 'ellipsis', panelOverflow: 0 },
+          { oneLine: true, clipped: false, textOverflow: 'ellipsis', panelOverflow: 0 },
+        ]);
+        expect((await chipRows(page))[0].checkOffset).toBeCloseTo(0, 0);
+      });
+
+      it('shows the full label beside the panel when the keyboard reaches the option, adding no tab stop', async () => {
+        const page = await openChips(`
+          <option value="short" chip-sentiment="info">Event</option>
+          <option value="long" chip-sentiment="info">${URL_LABEL}</option>
+        `, 'short', 'truncate');
+
+        await page.keyboard.press('ArrowDown');
+        await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+        const result = await page.evaluate(() => {
+          const root = document.querySelector('pds-combobox')!.shadowRoot!;
+          const chip = root.querySelectorAll('.pds-combobox__option-chip')[1];
+          const tooltip = document.querySelector('.pds-truncation-tooltip--visible')!;
+          return {
+            focused: root.activeElement?.getAttribute('data-option-index'),
+            text: tooltip.textContent!.trim(),
+            tabindex: chip.shadowRoot!.querySelector('.pds-chip__label-text')!.getAttribute('tabindex'),
+            besidePanel:
+              tooltip.getBoundingClientRect().left >= root.querySelector('.pds-combobox__listbox')!.getBoundingClientRect().right,
+          };
+        });
+
+        expect(result).toEqual({ focused: '1', text: URL_LABEL, tabindex: null, besidePanel: true });
+      });
+
+      it('leaves a long option chip wrapping without truncate, as before', async () => {
+        const page = await openChips(`<option value="long" chip-sentiment="info">${URL_LABEL}</option>`, 'long');
+
+        expect(await chipLabels(page)).toEqual([{ oneLine: false, clipped: false, textOverflow: 'clip', panelOverflow: 0 }]);
+        expect(await page.$eval('pds-combobox', el => el.shadowRoot!.querySelector('.pds-combobox__option-chip')!.hasAttribute('max-width'))).toBe(false);
+      });
+
+      it('has no axe violations with a truncated option chip open', async () => {
+        const page = await openChips(`
+          <option value="short" chip-sentiment="info">Event</option>
+          <option value="long" chip-sentiment="info">${URL_LABEL}</option>
+        `, 'short', 'truncate');
+
+        expect(formatViolations(await runAxe(page))).toBe('');
+      });
     });
   });
 
