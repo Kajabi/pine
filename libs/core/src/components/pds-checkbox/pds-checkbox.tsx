@@ -212,23 +212,18 @@ export class PdsCheckbox {
     if (isSpecTest()) return;
 
     if (this.internals && this.internals.setFormValue) {
-      this.internals.setFormValue(this.formValue(), this.checkedValue());
+      this.internals.setFormValue(this.formValue());
     }
 
     // Set validity based on native checkbox validation (required + unchecked)
     reportNativeValidity(this.internals, this.disabled, this.nativeInput, this.nativeInput);
   }
 
-  // Unchecked sends uncheckedValue when set, even an empty string, otherwise nothing. A disabled checkbox sends no
-  // unchecked value, like a native checkbox, whose disabled state submits nothing.
+  // Unchecked sends uncheckedValue when set, even an empty string, otherwise nothing, and nothing while disabled.
+  // The checked value isn't withheld while disabled, since that would change what existing forms submit.
   private formValue(): string | null {
-    if (!this.checked && this.disabled) return null;
-    return this.checkedValue();
-  }
-
-  private checkedValue(): string | null {
     if (this.checked) return this.value || 'on';
-    return this.uncheckedValue ?? null;
+    return this.disabled ? null : (this.uncheckedValue ?? null);
   }
 
   formStateRestoreCallback(state: string | FormData | null) {
