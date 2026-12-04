@@ -668,10 +668,10 @@ export class PdsCombobox implements BasePdsProps {
     texts.forEach(text => {
       if (this.optionTooltips.has(text)) return;
       const row = text.closest<HTMLElement>('[data-option-index]') ?? text;
-      // The text adds no tab stop: an option takes focus only where the arrow keys move focus onto it,
-      // and otherwise the keyboard reaches it through `show`. Beside the list, as a chip option's
-      // tooltip, so it never covers the option the keys move to next.
-      this.optionTooltips.set(text, createTruncationTooltip({ hostEl: row, contentEl: text, manageTabIndex: false, ...besideListbox(row) }));
+      // The text adds no tab stop, and focus on the option doesn't show it: the keyboard reaches every
+      // option through `show`, once the list has settled, even where the keys move focus onto it. Beside
+      // the list, as a chip option's tooltip, so it never covers the option the keys move to next.
+      this.optionTooltips.set(text, createTruncationTooltip({ hostEl: row, contentEl: text, manageTabIndex: false, showOnFocus: false, ...besideListbox(row) }));
     });
   }
 
