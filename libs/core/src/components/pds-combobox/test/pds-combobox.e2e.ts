@@ -2655,6 +2655,72 @@ describe('pds-combobox', () => {
       await page.waitForFunction(() => document.querySelectorAll('.pds-truncation-tooltip').length === 1);
     });
 
+    it("shows the cut label again when the pointer moves from the option's cut badge back onto it", async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="badged" label="Category" mode="select-only" trigger="button"
+            trigger-width="200px" dropdown-width="200px" truncate>
+            <option value="long" data-badge="A badge label long enough to be cut">${LONG}</option>
+          </pds-combobox>
+        </div>
+      `);
+      await page.waitForChanges();
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+
+      const label = await page.find('pds-combobox >>> .pds-combobox__option-text');
+      await label.hover();
+      await waitForTooltip(page, LONG);
+      await (await page.find('pds-combobox >>> .pds-combobox__option-badge')).hover();
+      await waitForTooltip(page, 'A badge label long enough to be cut');
+
+      // Still inside the row, so no new mouseenter reaches the label's tooltip.
+      await label.hover();
+      await waitForTooltip(page, LONG);
+    });
+
+    it('keeps the tooltip level with an option the keys moved focus onto when the list scrolls', async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="many" label="Category" mode="select-only" trigger="button"
+            trigger-width="200px" dropdown-width="200px" max-height="160px" value="30" truncate>
+            ${Array.from({ length: 40 }, (_, i) => `<option value="${i}">${LONG} ${i}</option>`).join('')}
+          </pds-combobox>
+        </div>
+      `);
+      await page.waitForChanges();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      // The trigger's own cut label shows the same text, so wait for the option's tooltip beside the list.
+      await page.waitForFunction(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const list = root.querySelector('.pds-combobox__listbox');
+        const tooltip = document.querySelector('.pds-truncation-tooltip--visible');
+        return root.activeElement?.getAttribute('data-option-index') === '30' && !!list && !!tooltip &&
+          tooltip.getBoundingClientRect().left >= list.getBoundingClientRect().right;
+      }, { timeout: 3000 });
+
+      // Focus on the option mustn't hold the tooltip where the option was before the list scrolled.
+      await page.evaluate(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const list = root.querySelector<HTMLElement>('.pds-combobox__listbox')!;
+        list.scrollTop -= root.querySelector('[data-option-index="30"]')!.getBoundingClientRect().height * 2;
+      });
+      await page.waitForFunction(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const option = root.querySelector('[data-option-index="30"]');
+        const tooltip = document.querySelector('.pds-truncation-tooltip--visible');
+        if (!option || !tooltip || root.activeElement !== option) return false;
+        const box = option.getBoundingClientRect();
+        const place = tooltip.getBoundingClientRect();
+        return place.top < box.bottom && place.bottom > box.top;
+      }, { timeout: 3000 });
+    });
+
     it.each([
       ['in the field', 'trigger="button"'],
       ['in the body', 'trigger="button" dropdown-mount="body"'],
