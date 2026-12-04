@@ -429,7 +429,7 @@ describe('pds-checkbox form value', () => {
     expect(await submitted(page)).toEqual(['off']);
   });
 
-  it('submits the same values after a form reset, with and without unchecked-value', async () => {
+  it('leaves the box as it was on a form reset and submits to match, with and without unchecked-value', async () => {
     const page = await newE2EPage();
     await page.setContent(`
       <form>
@@ -449,6 +449,7 @@ describe('pds-checkbox form value', () => {
     await toggle(page, '#plain');
     await toggle(page, '#off');
     await reset();
+    expect(await page.$$eval('pds-checkbox', (els: HTMLPdsCheckboxElement[]) => els.map((el) => el.checked))).toEqual([true, true]);
     expect(await submitted(page, 'plain')).toEqual(['on']);
     expect(await submitted(page)).toEqual(['1']);
   });
