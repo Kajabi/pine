@@ -888,13 +888,17 @@ export namespace Components {
          */
         "label": string;
         /**
-          * String used for checkbox `name` attribute.
+          * Specifies the name. Submitted with the form name/value pair when checked, or with `unchecked-value` while unchecked.
          */
         "name": string;
         /**
           * It determines whether or not the checkbox is required.
          */
         "required": boolean;
+        /**
+          * Provides a string submitted in form data under `name` while the checkbox is unchecked. When unset, an unchecked checkbox submits nothing, like a native checkbox.
+         */
+        "uncheckedValue"?: string;
         /**
           * The value of the checkbox that is submitted with a form.
          */
@@ -4896,7 +4900,7 @@ declare namespace LocalJSX {
          */
         "label"?: string;
         /**
-          * String used for checkbox `name` attribute.
+          * Specifies the name. Submitted with the form name/value pair when checked, or with `unchecked-value` while unchecked.
          */
         "name"?: string;
         /**
@@ -4911,6 +4915,10 @@ declare namespace LocalJSX {
           * It determines whether or not the checkbox is required.
          */
         "required"?: boolean;
+        /**
+          * Provides a string submitted in form data under `name` while the checkbox is unchecked. When unset, an unchecked checkbox submits nothing, like a native checkbox.
+         */
+        "uncheckedValue"?: string;
         /**
           * The value of the checkbox that is submitted with a form.
          */
@@ -7434,6 +7442,7 @@ declare namespace LocalJSX {
         "hideLabel": boolean;
         "name": string;
         "required": boolean;
+        "uncheckedValue": string;
         "value": string;
         "variant": 'default' | 'pill';
     }

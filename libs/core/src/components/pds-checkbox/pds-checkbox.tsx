@@ -75,14 +75,21 @@ export class PdsCheckbox {
     @Prop() hideLabel: boolean;
 
   /**
-   * String used for checkbox `name` attribute.
+   * Specifies the name. Submitted with the form name/value pair when checked, or with `unchecked-value` while unchecked.
    */
-  @Prop() name: string;
+  // Reflected because a form-associated element submits under its name attribute, so a name set as a property posts too.
+  @Prop({ reflect: true }) name: string;
 
   /**
    * It determines whether or not the checkbox is required.
    */
   @Prop() required: boolean;
+
+  /**
+   * Provides a string submitted in form data under `name` while the checkbox is unchecked.
+   * When unset, an unchecked checkbox submits nothing, like a native checkbox.
+   */
+  @Prop() uncheckedValue?: string;
 
   /**
    * The value of the checkbox that is submitted with a form.
@@ -196,17 +203,32 @@ export class PdsCheckbox {
     this.updateFormValue();
   }
 
+  @Watch('uncheckedValue')
+  uncheckedValueChanged() {
+    this.updateFormValue();
+  }
+
   private updateFormValue() {
     if (isSpecTest()) return;
 
     if (this.internals && this.internals.setFormValue) {
-      // For checkboxes, only send the value when checked, otherwise send null
-      const formValue = this.checked ? (this.value || 'on') : null;
-      this.internals.setFormValue(formValue);
+      this.internals.setFormValue(this.formValue(), this.checkedValue());
     }
 
     // Set validity based on native checkbox validation (required + unchecked)
     reportNativeValidity(this.internals, this.disabled, this.nativeInput, this.nativeInput);
+  }
+
+  // Unchecked sends uncheckedValue when set, even an empty string, otherwise nothing. A disabled checkbox sends no
+  // unchecked value, like a native checkbox, whose disabled state submits nothing.
+  private formValue(): string | null {
+    if (!this.checked && this.disabled) return null;
+    return this.checkedValue();
+  }
+
+  private checkedValue(): string | null {
+    if (this.checked) return this.value || 'on';
+    return this.uncheckedValue ?? null;
   }
 
   formStateRestoreCallback(state: string | FormData | null) {
