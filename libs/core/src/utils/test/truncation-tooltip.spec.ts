@@ -362,9 +362,18 @@ describe('truncation-tooltip', () => {
       return event;
     }
 
+    function movePointerInto(target: HTMLElement): void {
+      target.dispatchEvent(new MouseEvent('mouseenter'));
+      target.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    }
+
     beforeEach(() => {
       Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
       Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
+    });
+
+    afterEach(() => {
+      window.dispatchEvent(new MouseEvent('mousemove'));
     });
 
     it('hides a tooltip shown by keyboard focus and claims the key', () => {
@@ -458,11 +467,39 @@ describe('truncation-tooltip', () => {
 
       hostEl.dispatchEvent(new MouseEvent('mouseleave'));
       advanceHideDelay();
-      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      movePointerInto(hostEl);
 
       expect(tooltip()).not.toBeNull();
 
       cleanup();
+    });
+
+    it('keeps the tooltip of text it uncovers under a still pointer hidden until the pointer moves', () => {
+      const otherHostEl = document.createElement('div');
+      const otherContentEl = document.createElement('div');
+      document.body.appendChild(otherHostEl);
+      otherHostEl.appendChild(otherContentEl);
+      Object.defineProperty(otherContentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(otherContentEl, 'clientWidth', { value: 100, configurable: true });
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      const cleanupOther = setupTruncationTooltip({
+        hostEl: otherHostEl,
+        contentEl: otherContentEl,
+        getTooltipText: () => 'Other text',
+      });
+      movePointerInto(hostEl);
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      tooltip().dispatchEvent(new MouseEvent('mouseenter'));
+      pressEscape(document.body);
+
+      otherHostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(tooltip()).toBeNull();
+
+      otherHostEl.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      expect(tooltip()?.textContent).toBe('Other text');
+
+      cleanup();
+      cleanupOther();
     });
 
     it('hides on the next pointer leave after Escape hid it while the pointer was on the tooltip', () => {
