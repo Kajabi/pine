@@ -527,6 +527,11 @@
     padding-inline: var(--pine-dimension-150);
   }
 
+  .pds-combobox__chip-trigger-label {
+    align-items: center;
+    display: flex;
+  }
+
   .pds-combobox__chip-trigger-chevron {
     margin-inline-end: calc(var(--pine-dimension-025) * -1);
   }
