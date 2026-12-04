@@ -173,7 +173,7 @@ form.addEventListener('submit', (event) => {
     </pds-table-row>
     <pds-table-row>
       <pds-table-cell><code>pds-checkbox</code>, <code>pds-switch</code></pds-table-cell>
-      <pds-table-cell>Its <code>value</code> while checked, or <code>on</code> when it has no <code>value</code>. Nothing while unchecked, unless a <code>pds-switch</code> has an <code>unchecked-value</code>, which it sends instead.</pds-table-cell>
+      <pds-table-cell>Its <code>value</code> while checked, or <code>on</code> when it has no <code>value</code>. Nothing while unchecked, unless it has an <code>unchecked-value</code>, which it sends instead.</pds-table-cell>
     </pds-table-row>
     <pds-table-row>
       <pds-table-cell><code>pds-multiselect</code>, and <code>pds-select</code> with <code>multiple</code></pds-table-cell>
@@ -191,7 +191,7 @@ form.addEventListener('submit', (event) => {
 **Do:**
 
 - Give every control a `component-id`. It connects the visible label to the field. A `pds-input` without one has no accessible name.
-- Give every control you want submitted a `name`, set as an HTML attribute. The form leaves out a control without one. `pds-input`, `pds-textarea`, `pds-select`, `pds-checkbox`, `pds-switch` and `pds-datepicker` submit under their `name` attribute only, so a `name` set only as a property, as React 19 does for custom elements, leaves them out too. The `@pine-ds/react` components set the attribute for you.
+- Give every control you want submitted a `name`, set as an HTML attribute. The form leaves out a control without one. `pds-input`, `pds-textarea`, `pds-select` and `pds-datepicker` submit under their `name` attribute only, so a `name` set only as a property, as React 19 does for custom elements, leaves them out too. The `@pine-ds/react` components set the attribute for you.
 - Group related radios in a `pds-radio-group` with a `group-label` and a `name`. Screen readers read the `group-label` as the group's name, every radio in it gets the `name`, and the group shows one `error-message` for all of them.
 - Use `readonly` for a value people should see but not change, when the form should still send it. A `disabled` control isn't submitted. `pds-input`, `pds-textarea` and `pds-datepicker` have `readonly`.
 - Write boolean props as bare attributes, such as `disabled`, and remove the attribute to turn one off. On form-associated controls such as `pds-input`, any value turns it on, even `disabled="false"`. In React, pass `disabled`, or `disabled={isDisabled || undefined}`: React 18 writes `disabled={false}` on a custom element as `disabled="false"`, which disables the control and leaves it out of the form.

@@ -1,4 +1,5 @@
 import { html } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 export default {
   args: {
@@ -34,6 +35,7 @@ const BaseTemplate = (args) =>
     label=${args.label}
     name=${args.name}
     ?required=${args.required}
+    unchecked-value=${ifDefined(args.uncheckedValue)}
     value=${args.value}
     variant=${args.variant}
   />`;
