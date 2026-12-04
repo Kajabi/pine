@@ -33,7 +33,7 @@ Each Pine overlay handles focus on its own. Don't move focus out of an open moda
 - **`pds-drawer`** moves focus to its first control unless `initial-focus="none"` is set, and lets Tab move between the drawer and the page. Escape closes it from anywhere on the page. Focus returns to the control that opened it only if focus was inside the drawer.
 - **`pds-popover`** leaves focus on the trigger. Tab from the trigger moves into the content, and Tab from its last control moves on to whatever follows the popover. Escape closes it unless `popover-type="manual"` is set, and moves focus from the content back to the trigger.
 - **`pds-dropdown-menu`** leaves focus on the trigger. Tab or Down Arrow moves to the first item, and Tab past the last item closes the menu. Escape closes it and returns focus to the trigger.
-- **`pds-tooltip`** opens when its trigger takes focus and never takes focus itself. It closes when focus leaves the trigger. Escape doesn't close it.
+- **`pds-tooltip`** opens when its trigger takes focus and never takes focus itself. It closes when focus leaves the trigger or Escape is pressed. Escape hides it without moving focus, and a modal, popover or menu around the trigger closes on the next Escape.
 - **`pds-toast`** never takes focus, and Escape doesn't close it. Its message is in a `role="alert"` region.
 
 ---

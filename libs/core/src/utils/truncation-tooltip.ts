@@ -93,6 +93,20 @@ export function flattenedText(el: Element): string {
 /** CSS class prefix used for truncation tooltip portal elements */
 const TOOLTIP_CLASS = 'pds-truncation-tooltip';
 
+// Some browsers fire mouseenter on whatever a removed tooltip uncovers, though the pointer hasn't moved.
+// After Escape, that isn't a hover until the pointer moves.
+let hoverHeldByEscape = false;
+
+function holdHoverUntilPointerMoves(): void {
+  hoverHeldByEscape = true;
+  window.addEventListener('mousemove', releaseHover, true);
+}
+
+function releaseHover(): void {
+  hoverHeldByEscape = false;
+  window.removeEventListener('mousemove', releaseHover, true);
+}
+
 /**
  * Injects the truncation tooltip styles into the document head.
  * Uses the same design tokens as pds-tooltip for visual consistency.
@@ -195,6 +209,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   let isHovering = false;
   let isHoveringPortal = false;
   let isFocused = false;
+  let dismissed = false;
   let hideTimeout: ReturnType<typeof setTimeout> | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let resizeDebounce: ReturnType<typeof setTimeout> | null = null;
@@ -282,6 +297,8 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     portalEl.addEventListener('mouseenter', handlePortalMouseEnter);
     portalEl.addEventListener('mouseleave', handlePortalMouseLeave);
 
+    window.addEventListener('keydown', dismissOnEscape, true);
+
     positionTooltip().then(() => {
       if (portalEl) {
         portalEl.classList.add(`${TOOLTIP_CLASS}--visible`);
@@ -321,11 +338,13 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   }
 
   function removePortal(): void {
+    isHoveringPortal = false;
     if (stopWatchingPortalHost !== null) {
       stopWatchingPortalHost();
       stopWatchingPortalHost = null;
     }
     if (portalEl) {
+      window.removeEventListener('keydown', dismissOnEscape, true);
       portalEl.removeEventListener('mouseenter', handlePortalMouseEnter);
       portalEl.removeEventListener('mouseleave', handlePortalMouseLeave);
       portalEl.classList.remove(`${TOOLTIP_CLASS}--visible`);
@@ -350,7 +369,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   function showTooltip(): void {
     cancelHideTimeout();
-    if (!isOverflowing(contentEl)) return;
+    if (dismissed || !isOverflowing(contentEl)) return;
     createPortal();
   }
 
@@ -362,9 +381,18 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   // Hover and focus can't outlast a host that's no longer shown, so none of them keeps it open.
   function closeWithPortalHost(): void {
     isHovering = false;
-    isHoveringPortal = false;
     isFocused = false;
     cancelHideTimeout();
+    removePortal();
+  }
+
+  // Taken in the window's capture phase, before any overlay around the host hears it, so that overlay closes on the
+  // next Escape. The tooltip stays hidden until the pointer or focus leaves and comes back.
+  function dismissOnEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    dismissed = true;
+    holdHoverUntilPointerMoves();
     removePortal();
   }
 
@@ -386,11 +414,22 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   function handleMouseEnter(): void {
     isHovering = true;
+    if (hoverHeldByEscape) {
+      hostEl.addEventListener('mousemove', showOnHover);
+      return;
+    }
+    showOnHover();
+  }
+
+  function showOnHover(): void {
+    hostEl.removeEventListener('mousemove', showOnHover);
+    dismissed = false;
     showTooltip();
   }
 
   function handleMouseLeave(): void {
     isHovering = false;
+    hostEl.removeEventListener('mousemove', showOnHover);
     scheduleHide();
   }
 
@@ -419,6 +458,11 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     showTooltip();
   }
 
+  function handleFocusIn(event: FocusEvent): void {
+    dismissed = false;
+    showForVisibleFocus(event);
+  }
+
   // A key press after a click makes focus visible in place, with no new focusin. keyup, not
   // keydown, so Tab's focus move lands first; Escape asks to dismiss, never to reveal.
   function handleKeyUp(event: KeyboardEvent): void {
@@ -433,7 +477,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   hostEl.addEventListener('mouseenter', handleMouseEnter);
   hostEl.addEventListener('mouseleave', handleMouseLeave);
-  focusEl.addEventListener('focusin', showForVisibleFocus);
+  focusEl.addEventListener('focusin', handleFocusIn);
   focusEl.addEventListener('focusout', handleFocusOut);
   focusEl.addEventListener('keyup', handleKeyUp);
 
@@ -456,7 +500,8 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     }
     hostEl.removeEventListener('mouseenter', handleMouseEnter);
     hostEl.removeEventListener('mouseleave', handleMouseLeave);
-    focusEl.removeEventListener('focusin', showForVisibleFocus);
+    hostEl.removeEventListener('mousemove', showOnHover);
+    focusEl.removeEventListener('focusin', handleFocusIn);
     focusEl.removeEventListener('focusout', handleFocusOut);
     focusEl.removeEventListener('keyup', handleKeyUp);
     removePortal();

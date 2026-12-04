@@ -138,6 +138,71 @@ describe('pds-tooltip accessibility', () => {
   });
 });
 
+const isTooltipOpen = (page: E2EPage) => page.evaluate(() => !!document.querySelector('.pds-tooltip.pds-tooltip--is-open'));
+
+describe('pds-tooltip on Escape', () => {
+  it('hides on Escape with focus left on the trigger, and shows again once focus leaves and comes back', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-tooltip content="More information"><button id="trigger">Help</button></pds-tooltip><button id="after">After</button>');
+    await page.waitForSelector('pds-tooltip.hydrated');
+
+    await page.keyboard.press('Tab');
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await isTooltipOpen(page)).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('trigger');
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Tab');
+    await page.keyboard.up('Shift');
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('trigger');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
+  it('hides on Escape while the pointer stays on the trigger, and shows again once the pointer leaves and comes back', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-tooltip content="More information"><button id="trigger" style="width: 120px">Help</button></pds-tooltip>');
+    await page.waitForSelector('pds-tooltip.hydrated');
+
+    const box = await (await page.$('#trigger')).boundingBox();
+    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+
+    await page.keyboard.press('Escape');
+    await page.mouse.move(box.x + 30, box.y + box.height / 2);
+    await page.waitForChanges();
+    expect(await isTooltipOpen(page)).toBe(false);
+
+    await page.mouse.move(0, 0);
+    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+  });
+
+  it('leaves a tooltip held open by `opened` open, and the key unclaimed', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-tooltip content="More information" opened="true"><button id="trigger">Help</button></pds-tooltip>');
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+    await page.evaluate(() => {
+      window.addEventListener('keydown', (event) => {
+        (window as Window & { escapeClaimed?: boolean }).escapeClaimed = event.defaultPrevented;
+      });
+    });
+
+    await page.focus('#trigger');
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    expect(await isTooltipOpen(page)).toBe(true);
+    expect(await page.evaluate(() => (window as Window & { escapeClaimed?: boolean }).escapeClaimed)).toBe(false);
+  });
+});
+
 describe('pds-tooltip inside an open pds-modal', () => {
   // The modal moves focus to its first control after a short delay; waiting for that keeps it from
   // moving focus mid-test.
@@ -236,6 +301,42 @@ describe('pds-tooltip inside an open pds-modal', () => {
 
     expect(await page.evaluate(() => !!document.querySelector('.pds-tooltip.pds-tooltip--is-open'))).toBe(false);
     expect(await page.evaluate(() => (document.querySelector('pds-tooltip') as HTMLPdsTooltipElement).opened)).toBe(false);
+  });
+
+  it('closes only the hovered tooltip on the first Escape, and the modal on the next', async () => {
+    const page = await newE2EPage();
+    await openModal(page, `
+      <pds-modal component-id="review">
+        <button id="first">First</button>
+        <pds-tooltip content="Why this is disabled" placement="top"><button id="review">Review</button></pds-tooltip>
+      </pds-modal>`);
+    const modal = await page.find('pds-modal');
+    await page.hover('#review');
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await isTooltipOpen(page)).toBe(false);
+    expect(await modal.getProperty('open')).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('first');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await modal.getProperty('open')).toBe(false);
+  });
+
+  it('closes the modal on one Escape while no tooltip shows', async () => {
+    const page = await newE2EPage();
+    await openModal(page, `
+      <pds-modal component-id="review">
+        <button id="first">First</button>
+        <pds-tooltip content="Why this is disabled" placement="top"><button id="review">Review</button></pds-tooltip>
+      </pds-modal>`);
+    const modal = await page.find('pds-modal');
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await modal.getProperty('open')).toBe(false);
   });
 
   it("keeps Tab in the modal when the tooltip's content holds a link", async () => {

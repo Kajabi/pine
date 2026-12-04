@@ -1013,6 +1013,31 @@ describe('pds-filter truncation', () => {
     ).toBeNull();
   });
 
+  it('hides the tooltip on the first Escape with the popover open, and closes the popover on the next', async () => {
+    const page = await clippedFilter();
+    const closeEventSpy = await (await page.find('pds-filter')).spyOnEvent('pdsFilterClose');
+    const popoverOpen = () =>
+      page.$eval('pds-filter', (el) => el.shadowRoot.querySelector('.pds-filter__popover').matches(':popover-open'));
+
+    await page.$eval('pds-filter', (el) =>
+      el.shadowRoot.querySelector('button').focus({ focusVisible: true } as FocusOptions),
+    );
+    await page.keyboard.press('Enter');
+    await waitForPopoverOpen(page);
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+    await page.keyboard.press('Escape');
+    await settle(page);
+    expect(await tooltips(page)).toEqual([]);
+    expect(await popoverOpen()).toBe(true);
+    expect(closeEventSpy).toHaveReceivedEventTimes(0);
+
+    await page.keyboard.press('Escape');
+    await settle(page);
+    expect(await popoverOpen()).toBe(false);
+    expect(closeEventSpy).toHaveReceivedEventTimes(1);
+  });
+
   it('keeps the tooltip bound while opening the popover re-renders the trigger', async () => {
     const page = await clippedFilter();
 

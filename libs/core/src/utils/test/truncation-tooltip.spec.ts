@@ -353,6 +353,172 @@ describe('truncation-tooltip', () => {
     });
   });
 
+  describe('Escape', () => {
+    const tooltip = () => document.querySelector('.pds-truncation-tooltip');
+
+    function pressEscape(target: EventTarget): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    function movePointerInto(target: HTMLElement): void {
+      target.dispatchEvent(new MouseEvent('mouseenter'));
+      target.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    }
+
+    beforeEach(() => {
+      Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
+    });
+
+    afterEach(() => {
+      window.dispatchEvent(new MouseEvent('mousemove'));
+    });
+
+    it('hides a tooltip shown by keyboard focus and claims the key', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      focusIn(contentEl);
+
+      const event = pressEscape(contentEl);
+
+      expect(tooltip()).toBeNull();
+      expect(event.defaultPrevented).toBe(true);
+
+      cleanup();
+    });
+
+    it('hides a tooltip shown by hover, wherever focus is', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+
+      const event = pressEscape(document.body);
+
+      expect(tooltip()).toBeNull();
+      expect(event.defaultPrevented).toBe(true);
+
+      cleanup();
+    });
+
+    it('leaves the key alone while no tooltip shows', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+
+      expect(pressEscape(contentEl).defaultPrevented).toBe(false);
+
+      cleanup();
+    });
+
+    it('leaves the key alone after cleanup', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      cleanup();
+
+      expect(pressEscape(document.body).defaultPrevented).toBe(false);
+    });
+
+    it('keeps it hidden through other key presses while focus stays', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      focusIn(contentEl);
+
+      pressEscape(contentEl);
+      keyUp(contentEl, 'Escape');
+      keyUp(contentEl, 'ArrowRight');
+      advanceHideDelay();
+
+      expect(tooltip()).toBeNull();
+
+      cleanup();
+    });
+
+    it('keeps it hidden after a click focus that a later key press makes visible', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      focusIn(contentEl, { visible: false });
+
+      pressEscape(contentEl);
+      keyUp(contentEl, 'ArrowRight');
+
+      expect(tooltip()).toBeNull();
+
+      cleanup();
+    });
+
+    it('shows it again once focus leaves and comes back', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      focusIn(contentEl);
+      pressEscape(contentEl);
+
+      hostEl.dispatchEvent(new FocusEvent('focusout'));
+      advanceHideDelay();
+      focusIn(contentEl);
+
+      expect(tooltip()).not.toBeNull();
+
+      cleanup();
+    });
+
+    it('shows it again once the pointer leaves and comes back', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      pressEscape(document.body);
+
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+      movePointerInto(hostEl);
+
+      expect(tooltip()).not.toBeNull();
+
+      cleanup();
+    });
+
+    it('keeps the tooltip of text it uncovers under a still pointer hidden until the pointer moves', () => {
+      const otherHostEl = document.createElement('div');
+      const otherContentEl = document.createElement('div');
+      document.body.appendChild(otherHostEl);
+      otherHostEl.appendChild(otherContentEl);
+      Object.defineProperty(otherContentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(otherContentEl, 'clientWidth', { value: 100, configurable: true });
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      const cleanupOther = setupTruncationTooltip({
+        hostEl: otherHostEl,
+        contentEl: otherContentEl,
+        getTooltipText: () => 'Other text',
+      });
+      movePointerInto(hostEl);
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      tooltip().dispatchEvent(new MouseEvent('mouseenter'));
+      pressEscape(document.body);
+
+      otherHostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(tooltip()).toBeNull();
+
+      otherHostEl.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      expect(tooltip()?.textContent).toBe('Other text');
+
+      cleanup();
+      cleanupOther();
+    });
+
+    it('hides on the next pointer leave after Escape hid it while the pointer was on the tooltip', () => {
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      tooltip().dispatchEvent(new MouseEvent('mouseenter'));
+      pressEscape(document.body);
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+
+      expect(tooltip()).toBeNull();
+
+      cleanup();
+    });
+  });
+
   it('tests :focus-visible on the innermost focused element, not the retargeted host', () => {
     Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
     Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });

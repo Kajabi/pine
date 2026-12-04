@@ -195,7 +195,7 @@ modal.addEventListener('pdsModalClose', () => {
 By default, a modal closes on:
 - A click on its close button
 - A click outside the modal (on the backdrop)
-- Escape. When a control inside the modal is open (a combobox, dropdown menu, multiselect, datepicker or `pds-popover` with `popover-type="auto"`), the first Escape closes only that control; the next Escape closes the modal.
+- Escape. When a control inside the modal is open (a combobox, dropdown menu, multiselect, datepicker or `pds-popover` with `popover-type="auto"`), the first Escape closes only that control. So does a tooltip that shows inside the modal. The next Escape closes the modal.
 - The browser's own close request, such as a back gesture on Android.
 
 To have a control of your own take Escape, call `preventDefault()` on the Escape `keydown` from a listener on that control, and the modal stays open (see [Technical notes](#technical-notes)).

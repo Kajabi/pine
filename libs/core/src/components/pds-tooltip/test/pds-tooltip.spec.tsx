@@ -953,6 +953,57 @@ describe('pds-tooltip', () => {
     });
   });
 
+  describe('on Escape', () => {
+    const setUp = (attributes = '') =>
+      newSpecPage({
+        components: [PdsTooltip],
+        html: `<pds-tooltip content="Help"${attributes}><button>Trigger</button></pds-tooltip>`,
+      });
+
+    const pressEscape = (target: EventTarget): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    it('closes a tooltip that focus opened and claims the key', async () => {
+      const page = await setUp();
+      page.root?.querySelector('.pds-tooltip__trigger')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await page.waitForChanges();
+
+      const event = pressEscape(page.root!.querySelector('button')!);
+      await page.waitForChanges();
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect((page.root as HTMLPdsTooltipElement).opened).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+      expect(pressEscape(page.body).defaultPrevented).toBe(false);
+    });
+
+    it('leaves a tooltip held open by the opened prop open, and the key unclaimed', async () => {
+      const page = await setUp(' opened="true"');
+      await page.waitForChanges();
+
+      const event = pressEscape(page.body);
+      await page.waitForChanges();
+
+      expect(page.body.querySelector('.pds-tooltip')).toHaveClass('pds-tooltip--is-open');
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('leaves the key unclaimed once an open tooltip is removed from the page', async () => {
+      const page = await setUp();
+      page.root?.querySelector('.pds-tooltip__trigger')?.dispatchEvent(new MouseEvent('mouseenter'));
+      await page.waitForChanges();
+      expect(page.body.querySelector('.pds-tooltip')).not.toBeNull();
+
+      page.root!.remove();
+      await page.waitForChanges();
+
+      expect(pressEscape(page.body).defaultPrevented).toBe(false);
+    });
+  });
+
   it('should handle tooltip creation and removal properly', async () => {
     const page = await newSpecPage({
       components: [PdsTooltip],
