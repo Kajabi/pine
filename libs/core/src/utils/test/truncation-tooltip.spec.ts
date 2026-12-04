@@ -1,4 +1,4 @@
-import { bindTruncationTooltips, flattenedText, setupTruncationTooltip } from '../truncation-tooltip';
+import { bindTruncationTooltips, createTruncationTooltip, flattenedText, setupTruncationTooltip } from '../truncation-tooltip';
 
 // Mock ResizeObserver
 class MockResizeObserver {
@@ -1014,6 +1014,109 @@ describe('truncation-tooltip', () => {
       expect(document.querySelector('.pds-truncation-tooltip')).toBeNull();
 
       cleanup();
+    });
+  });
+
+  describe('createTruncationTooltip', () => {
+    const portal = () => document.querySelector('.pds-truncation-tooltip');
+    const overflow = () => {
+      Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
+    };
+    const create = () => createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false });
+
+    it('shows the tooltip on show while the text is clipped, with no hover or focus', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+    });
+
+    it('shows nothing on show while the text fits', () => {
+      const tooltip = create();
+
+      tooltip.show();
+
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('keeps a shown tooltip open after the pointer leaves, until hide', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+      expect(portal()).not.toBeNull();
+
+      tooltip.hide();
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('closes at once on hide, with no delay', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      tooltip.hide();
+
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('leaves a tooltip the pointer opened alone on hide', () => {
+      overflow();
+      const tooltip = create();
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      tooltip.hide();
+
+      expect(portal()).not.toBeNull();
+      tooltip.destroy();
+    });
+
+    it('keeps a tooltip the pointer is still over after hide', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      tooltip.hide();
+
+      expect(portal()).not.toBeNull();
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('removes a shown tooltip on destroy, and shows nothing on show after it', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      tooltip.destroy();
+      expect(portal()).toBeNull();
+
+      tooltip.show();
+      expect(portal()).toBeNull();
+    });
+
+    it('still backs setupTruncationTooltip, whose cleanup removes the tooltip', () => {
+      overflow();
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()).not.toBeNull();
+
+      cleanup();
+      expect(portal()).toBeNull();
     });
   });
 
