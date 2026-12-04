@@ -1,4 +1,5 @@
 import { newSpecPage } from '@stencil/core/testing';
+import type { SpecPage } from '@stencil/core/testing';
 import { PdsCheckbox } from '../pds-checkbox';
 import { danger } from '@pine-ds/icons/icons';
 
@@ -299,6 +300,141 @@ describe('pds-checkbox', () => {
     page.rootInstance.formDisabledCallback(true);
     await page.waitForChanges();
     expect(page.root.disabled).toBe(false);
+  });
+});
+
+describe('pds-checkbox form value', () => {
+  // updateFormValue skips ElementInternals in spec tests, so these check the value it would set; the e2e checks FormData.
+  const formValue = (page: SpecPage) => (page.rootInstance as unknown as { formValue: () => string | null }).formValue();
+
+  it('submits nothing while unchecked without unchecked-value', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree"></pds-checkbox>`,
+    });
+
+    expect(formValue(page)).toBeNull();
+  });
+
+  it('submits the value while checked, or "on" without one', async () => {
+    const withValue = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="yes" checked></pds-checkbox>`,
+    });
+    expect(formValue(withValue)).toBe('yes');
+
+    const withoutValue = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" checked></pds-checkbox>`,
+    });
+    expect(formValue(withoutValue)).toBe('on');
+  });
+
+  it('submits the unchecked value while unchecked, and the value once checked', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox>`,
+    });
+
+    expect(formValue(page)).toBe('0');
+
+    page.root.checked = true;
+    await page.waitForChanges();
+    expect(formValue(page)).toBe('1');
+  });
+
+  it('submits a blank unchecked value', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" unchecked-value=""></pds-checkbox>`,
+    });
+
+    expect(formValue(page)).toBe('');
+  });
+
+  it('submits the unchecked value while indeterminate and unchecked', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0" indeterminate></pds-checkbox>`,
+    });
+
+    expect(formValue(page)).toBe('0');
+  });
+
+  it('submits nothing while disabled and unchecked, even with unchecked-value', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" unchecked-value="0" disabled></pds-checkbox>`,
+    });
+
+    expect(formValue(page)).toBeNull();
+  });
+
+  // updateFormValue() no-ops while isSpecTest() is true, so form association has to be re-enabled
+  // for a test to observe what reaches ElementInternals.setFormValue().
+  const withFormAssociationEnabled = async (run: () => void | Promise<void>) => {
+    const previous = process.env.__STENCIL_SPEC_TESTS__;
+    process.env.__STENCIL_SPEC_TESTS__ = 'false';
+    try {
+      await run();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.__STENCIL_SPEC_TESTS__;
+      } else {
+        process.env.__STENCIL_SPEC_TESTS__ = previous;
+      }
+    }
+  };
+
+  it('keeps the unchecked value as restoration state while disabled, even though nothing submits', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0" disabled></pds-checkbox>`,
+    });
+
+    const setFormValue = jest.fn();
+    (page.rootInstance as any).internals = { setFormValue };
+
+    await withFormAssociationEnabled(() => {
+      (page.rootInstance as unknown as { updateFormValue: () => void }).updateFormValue();
+    });
+
+    expect(setFormValue).toHaveBeenCalledWith(null, '0');
+  });
+
+  it('keeps the input value attribute for the checked value only', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0"></pds-checkbox>`,
+    });
+
+    expect(page.root.shadowRoot.querySelector('input').getAttribute('value')).toBe('1');
+  });
+
+  it('reflects a name set as a property to the host, where the form reads it', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" label="Agree"></pds-checkbox>`,
+    });
+
+    page.root.name = 'agree';
+    await page.waitForChanges();
+    expect(page.root).toEqualAttribute('name', 'agree');
+  });
+
+  it('restores unchecked from an unchecked-value state and checked from the value', async () => {
+    const page = await newSpecPage({
+      components: [PdsCheckbox],
+      html: `<pds-checkbox component-id="agree" name="agree" label="Agree" value="1" unchecked-value="0" checked></pds-checkbox>`,
+    });
+
+    page.rootInstance.formStateRestoreCallback('0');
+    await page.waitForChanges();
+    expect(page.root.checked).toBe(false);
+
+    page.rootInstance.formStateRestoreCallback('1');
+    await page.waitForChanges();
+    expect(page.root.checked).toBe(true);
   });
 });
 

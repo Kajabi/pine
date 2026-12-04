@@ -281,6 +281,7 @@ export namespace Components {
         "label": string;
         "name": string;
         "required": boolean;
+        "uncheckedValue"?: string;
         "value": string;
         "variant": 'default' | 'pill';
     }
@@ -1640,6 +1641,7 @@ export namespace LocalJSX {
         "onPdsCheckboxChange"?: (event: PdsCheckboxCustomEvent<CheckboxChangeEventDetail>) => void;
         "onPdsCheckboxInput"?: (event: PdsCheckboxCustomEvent<CheckboxChangeEventDetail>) => void;
         "required"?: boolean;
+        "uncheckedValue"?: string;
         "value"?: string;
         "variant"?: 'default' | 'pill';
     }
@@ -1668,6 +1670,8 @@ export namespace LocalJSX {
         "name": string;
         // (undocumented)
         "required": boolean;
+        // (undocumented)
+        "uncheckedValue": string;
         // (undocumented)
         "value": string;
         // (undocumented)
