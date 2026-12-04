@@ -212,7 +212,9 @@ export class PdsCheckbox {
     if (isSpecTest()) return;
 
     if (this.internals && this.internals.setFormValue) {
-      this.internals.setFormValue(this.formValue());
+      // The restoration state keeps the unchecked value even while disabled, so a back-forward restore
+      // brings back an unchecked-then-disabled checkbox instead of losing it to a null state.
+      this.internals.setFormValue(this.formValue(), this.checkedValue());
     }
 
     // Set validity based on native checkbox validation (required + unchecked)
@@ -222,8 +224,13 @@ export class PdsCheckbox {
   // Unchecked sends uncheckedValue when set, even an empty string, otherwise nothing, and nothing while disabled.
   // The checked value isn't withheld while disabled, since that would change what existing forms submit.
   private formValue(): string | null {
+    if (this.disabled && !this.checked) return null;
+    return this.checkedValue();
+  }
+
+  private checkedValue(): string | null {
     if (this.checked) return this.value || 'on';
-    return this.disabled ? null : (this.uncheckedValue ?? null);
+    return this.uncheckedValue ?? null;
   }
 
   formStateRestoreCallback(state: string | FormData | null) {
