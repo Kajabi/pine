@@ -374,6 +374,7 @@ export class PdsTooltip {
     // Keep only SPA navigation listeners (not handled by autoUpdate)
     window.addEventListener('popstate', this.handleSpaNavigation, true);
     window.addEventListener('hashchange', this.handleSpaNavigation, true);
+
     window.addEventListener('keydown', this.handleEscape, true);
 
     // Start pathname change detection
@@ -518,6 +519,7 @@ export class PdsTooltip {
       // Remove only SPA navigation listeners (scroll/resize handled by autoUpdate)
       window.removeEventListener('popstate', this.handleSpaNavigation, true);
       window.removeEventListener('hashchange', this.handleSpaNavigation, true);
+
       window.removeEventListener('keydown', this.handleEscape, true);
 
       // Safely remove portal from DOM
