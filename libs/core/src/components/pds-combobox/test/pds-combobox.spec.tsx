@@ -5517,8 +5517,8 @@ describe('pds-combobox truncate', () => {
   };
 
   const tooltip = (page) => page.doc.querySelector('.pds-truncation-tooltip');
-  // The keyboard's tooltip opens after a timeout, once the list has placed and scrolled the option.
-  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  // The keyboard's tooltip opens after a delay, once the list has placed and scrolled the option.
+  const settle = () => new Promise(resolve => setTimeout(resolve, 200));
   const key = async (page, el: HTMLElement, name: string) => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
     await page.waitForChanges();
@@ -5616,6 +5616,37 @@ describe('pds-combobox truncate', () => {
     expect(text.hasAttribute('title')).toBe(false);
     // The trigger takes focus itself, so its label gets no tab stop.
     expect(text.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('hides the keyboard\'s tooltip while the list scrolls, and brings it back once the scrolling stops', async () => {
+    const { page, shadow } = await render('trigger="button" truncate');
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+
+    await key(page, trigger, 'ArrowDown');
+    shadow.querySelectorAll<HTMLElement>('.pds-combobox__option-text').forEach(text => measure(text, 400, 150));
+    await key(page, trigger, 'ArrowDown');
+    expect(tooltip(page)).not.toBeNull();
+
+    shadow.querySelector<HTMLElement>('.pds-combobox__listbox')!.dispatchEvent(new Event('scroll'));
+    expect(tooltip(page)).toBeNull();
+
+    await settle();
+    expect(tooltip(page)).not.toBeNull();
+  });
+
+  it('binds the trigger\'s tooltip again when the element is moved', async () => {
+    const { page, shadow } = await render('trigger="button" truncate');
+    const host = page.root!;
+
+    const parent = host.parentElement!;
+    host.remove();
+    parent.appendChild(host);
+    await page.waitForChanges();
+
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+    measure(shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger-text')!, 400, 150);
+    trigger.dispatchEvent(new Event('mouseenter'));
+    expect(tooltip(page)?.textContent).toBe(LONG);
   });
 
   it("drops the trigger's tooltip while the list is open", async () => {

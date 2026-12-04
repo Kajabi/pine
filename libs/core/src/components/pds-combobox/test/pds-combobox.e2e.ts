@@ -2619,8 +2619,40 @@ describe('pds-combobox', () => {
       await (await page.find('pds-combobox >>> [data-option-index="1"]')).hover();
       await waitForTooltip(page, `${LONG} with an icon`);
 
+      // Beside the panel and level with the option, so it covers none of the other options.
+      const place = await page.evaluate(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const listbox = root.querySelector('.pds-combobox__listbox')!.getBoundingClientRect();
+        const option = root.querySelector('[data-option-index="1"]')!.getBoundingClientRect();
+        const tooltip = document.querySelector('.pds-truncation-tooltip')!.getBoundingClientRect();
+        return { besidePanel: tooltip.left >= listbox.right, levelWithOption: tooltip.top < option.bottom && tooltip.bottom > option.top };
+      });
+      expect(place).toEqual({ besidePanel: true, levelWithOption: true });
+
       await (await page.find('pds-combobox >>> [data-option-index="2"]')).hover();
       await waitForTooltip(page, null);
+    });
+
+    it('shows one tooltip at a time on an option whose label and badge are both cut', async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="badged" label="Category" mode="select-only" trigger="button"
+            trigger-width="200px" dropdown-width="200px" truncate>
+            <option value="long" data-badge="A badge label long enough to be cut">${LONG}</option>
+          </pds-combobox>
+        </div>
+      `);
+      await page.waitForChanges();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, LONG);
+
+      const chip = await page.find('pds-combobox >>> .pds-combobox__option-badge');
+      await chip.hover();
+      await page.waitForChanges();
+      await page.waitForFunction(() => document.querySelectorAll('.pds-truncation-tooltip').length === 1);
     });
 
     it.each([
