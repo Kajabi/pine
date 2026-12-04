@@ -4460,7 +4460,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
         const placed = (el: Element | null) => {
           if (!el) return null;
           const rect = el.getBoundingClientRect();
-          return `${round(rect.width)}x${round(rect.height)} at ${round(rect.left - outer.left)}`;
+          return `${round(rect.width)}x${round(rect.height)} at ${round(rect.left - outer.left)},${round(rect.top - outer.top)}`;
         };
         return {
           box: `${round(outer.width)}x${round(outer.height)}`,
@@ -4468,6 +4468,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
           dot: placed(dot),
           caret: `${round(chevron.width)}x${round(chevron.height)}`,
           textStart: round(glyphs.left - outer.left),
+          textTop: round(glyphs.top - outer.top),
           textToCaret: round(chevron.left - glyphs.right),
           caretToEnd: round(outer.right - chevron.right),
         };
