@@ -5,7 +5,7 @@ import type { ChipSentimentType } from '@utils/types';
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
 import { closest } from '@utils/closest';
-import { bindTruncationTooltips, createTruncationTooltip, type TruncationTooltipControl } from '../../utils/truncation-tooltip';
+import { besideListbox, bindTruncationTooltips, createTruncationTooltip, type TruncationTooltipControl } from '../../utils/truncation-tooltip';
 import DOMPurify from 'dompurify';
 import { downSmall } from '@pine-ds/icons/icons';
 import {
@@ -29,6 +29,9 @@ import type {
   ComboboxLoadOptionsEventDetail,
   AsyncResponse,
 } from './combobox-interface';
+
+/** How long the keyboard's tooltip waits for the list to settle after the highlight moves or the list scrolls. */
+const KEYBOARD_TOOLTIP_DELAY = 150;
 
 /**
  * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set.
@@ -517,6 +520,9 @@ export class PdsCombobox implements BasePdsProps {
     if (this.el.attachInternals && !this.internals) {
       this.internals = this.el.attachInternals();
     }
+    // Moving the element reconnects it without rendering it again, after disconnectedCallback
+    // removed its tooltips.
+    this.syncTruncationTooltips();
   }
 
   /**
@@ -662,17 +668,19 @@ export class PdsCombobox implements BasePdsProps {
     texts.forEach(text => {
       if (this.optionTooltips.has(text)) return;
       const row = text.closest<HTMLElement>('[data-option-index]') ?? text;
-      // Options never take focus, so neither does their text: the keyboard reaches them through `show`.
-      this.optionTooltips.set(text, createTruncationTooltip({ hostEl: row, contentEl: text, manageTabIndex: false }));
+      // The text adds no tab stop: an option takes focus only where the arrow keys move focus onto it,
+      // and otherwise the keyboard reaches it through `show`. Beside the list, as a chip option's
+      // tooltip, so it never covers the option the keys move to next.
+      this.optionTooltips.set(text, createTruncationTooltip({ hostEl: row, contentEl: text, manageTabIndex: false, ...besideListbox(row) }));
     });
   }
 
   /**
-   * Moves the keyboard's tooltip to `tooltip`, or closes it. Opened after `delay`, once the list has
-   * been placed and has scrolled the option into view, so the text is measured and the tooltip
-   * anchored where the option ends up.
+   * Moves the keyboard's tooltip to `tooltip`, or closes it. Opened after `delay`, long enough for
+   * the list to be placed and to finish scrolling the option into view, so the text is measured and
+   * the tooltip anchored where the option ends up. A scroll in the meantime restarts the wait.
    */
-  private showKeyboardTooltip(tooltip: TruncationTooltipControl | undefined, { reopen = false, delay = 0 } = {}) {
+  private showKeyboardTooltip(tooltip: TruncationTooltipControl | undefined, { reopen = false, delay = KEYBOARD_TOOLTIP_DELAY } = {}) {
     if (tooltip === this.keyboardTooltip && !reopen) return;
     this.cancelKeyboardTooltipTimer();
     this.keyboardTooltip?.hide();
@@ -2765,7 +2773,7 @@ export class PdsCombobox implements BasePdsProps {
   private handleScroll = (e: Event) => {
     // The keyboard's tooltip is anchored where its option was: hide it while the list scrolls, and
     // bring it back beside the option once the scrolling stops.
-    if (this.keyboardTooltip !== undefined) this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true, delay: 150 });
+    if (this.keyboardTooltip !== undefined) this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true });
     if (!this.asyncUrl || !this.hasMore || this.loading) return;
 
     const target = e.target as HTMLElement;
