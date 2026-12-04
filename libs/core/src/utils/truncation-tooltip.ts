@@ -200,6 +200,26 @@ function isFocusVisible(el: Element): boolean {
  * @returns A cleanup function that removes all listeners, observers, and DOM elements.
  */
 export function setupTruncationTooltip(options: TruncationTooltipOptions): () => void {
+  return createTruncationTooltip(options).destroy;
+}
+
+export interface TruncationTooltipControl {
+  /**
+   * Shows the tooltip while the text is clipped, and keeps it open until `hide`,
+   * as keyboard focus does. For a place the keyboard reaches without moving
+   * focus, such as an option tracked with `aria-activedescendant`.
+   */
+  show(): void;
+  /** Undoes `show`. A pointer still over the host, or focus still in it, keeps the tooltip open. */
+  hide(): void;
+  /** Removes all listeners, observers, and DOM elements. */
+  destroy(): void;
+}
+
+/**
+ * `setupTruncationTooltip`, with the tooltip's opening in the caller's hands too.
+ */
+export function createTruncationTooltip(options: TruncationTooltipOptions): TruncationTooltipControl {
   const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
 
   injectStyles();
@@ -210,6 +230,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   let isHoveringPortal = false;
   let isFocused = false;
   let dismissed = false;
+  let isShownByCaller = false;
   let hideTimeout: ReturnType<typeof setTimeout> | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let resizeDebounce: ReturnType<typeof setTimeout> | null = null;
@@ -374,7 +395,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   }
 
   function hideTooltip(): void {
-    if (isHovering || isHoveringPortal || isFocused) return;
+    if (isHovering || isHoveringPortal || isFocused || isShownByCaller) return;
     removePortal();
   }
 
@@ -382,6 +403,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   function closeWithPortalHost(): void {
     isHovering = false;
     isFocused = false;
+    isShownByCaller = false;
     cancelHideTimeout();
     removePortal();
   }
@@ -481,9 +503,25 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   focusEl.addEventListener('focusout', handleFocusOut);
   focusEl.addEventListener('keyup', handleKeyUp);
 
-  // Return cleanup function
-  return () => {
+  // A new reveal, as a fresh focus is: it undoes an Escape that dismissed this tooltip before.
+  const show = (): void => {
+    if (disposed) return;
+    isShownByCaller = true;
+    dismissed = false;
+    showTooltip();
+  };
+
+  // At once, not after scheduleHide's delay: the caller is moving the tooltip somewhere else.
+  const hide = (): void => {
+    if (!isShownByCaller) return;
+    isShownByCaller = false;
+    cancelHideTimeout();
+    hideTooltip();
+  };
+
+  const destroy = (): void => {
     disposed = true;
+    isShownByCaller = false;
     cancelHideTimeout();
     if (resizeDebounce) {
       clearTimeout(resizeDebounce);
@@ -506,6 +544,8 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     focusEl.removeEventListener('keyup', handleKeyUp);
     removePortal();
   };
+
+  return { show, hide, destroy };
 }
 
 export interface TruncationTooltipBinding {
