@@ -38,7 +38,7 @@ Multiselects let users pick several options from a searchable dropdown list. The
 
 - On the trigger, `↓`, `↑`, `Enter` or `Space` opens the panel, with focus in its search field.
 - In the search field, typing filters the options. `↓` and `↑` move through them, and `Enter` selects or deselects the highlighted one.
-- `Escape` closes the panel and returns focus to the trigger.
+- `Escape` closes the panel and returns focus to the trigger. While the tooltip of clipped text shows, the first `Escape` hides it and the next one closes the panel.
 - Tab from the search input closes the panel and returns focus to the trigger, as Escape does, so the next Tab moves on to the next control. When the `footer` has a focusable control, Tab goes there first, and Tab from its last control closes the panel and moves on.
 - A selected item clipped by the panel width becomes a tab stop between the search input and the footer, and shows its full text in a tooltip. Tab moves through the clipped items before going on to the footer or the trigger, and Shift+Tab from the footer comes back to the last one.
 - With `option-actions`, `→` on the highlighted option runs its action; see [Option Actions](#option-actions).
