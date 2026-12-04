@@ -932,7 +932,7 @@ describe('pds-chip truncation tooltip on Escape', () => {
 
     await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowRight');
-    await waitOutHideDelay();
+    await page.waitForChanges();
     expect(await truncationTooltipText(page)).toBeNull();
     expect(await focusedClass(page)).toContain('pds-chip__label-text');
 
@@ -958,7 +958,7 @@ describe('pds-chip truncation tooltip on Escape', () => {
 
     await page.keyboard.press('Escape');
     await page.mouse.move(box.x + 20, box.y + box.height / 2);
-    await waitOutHideDelay();
+    await page.waitForChanges();
     expect(await truncationTooltipText(page)).toBeNull();
 
     await page.mouse.move(0, 0);
