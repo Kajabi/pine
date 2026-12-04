@@ -282,6 +282,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     // Allow the user to hover into the tooltip to select/copy text
     portalEl.addEventListener('mouseenter', handlePortalMouseEnter);
     portalEl.addEventListener('mouseleave', handlePortalMouseLeave);
+
     window.addEventListener('keydown', dismissOnEscape, true);
 
     positionTooltip().then(() => {
@@ -323,6 +324,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   }
 
   function removePortal(): void {
+    isHoveringPortal = false;
     if (stopWatchingPortalHost !== null) {
       stopWatchingPortalHost();
       stopWatchingPortalHost = null;
@@ -365,7 +367,6 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   // Hover and focus can't outlast a host that's no longer shown, so none of them keeps it open.
   function closeWithPortalHost(): void {
     isHovering = false;
-    isHoveringPortal = false;
     isFocused = false;
     cancelHideTimeout();
     removePortal();
@@ -377,8 +378,6 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     if (event.key !== 'Escape') return;
     event.preventDefault();
     dismissed = true;
-    isHoveringPortal = false;
-    cancelHideTimeout();
     removePortal();
   }
 
