@@ -93,6 +93,20 @@ export function flattenedText(el: Element): string {
 /** CSS class prefix used for truncation tooltip portal elements */
 const TOOLTIP_CLASS = 'pds-truncation-tooltip';
 
+// Some browsers fire mouseenter on whatever a removed tooltip uncovers, though the pointer hasn't moved.
+// After Escape, that isn't a hover until the pointer moves.
+let hoverHeldByEscape = false;
+
+function holdHoverUntilPointerMoves(): void {
+  hoverHeldByEscape = true;
+  window.addEventListener('mousemove', releaseHover, true);
+}
+
+function releaseHover(): void {
+  hoverHeldByEscape = false;
+  window.removeEventListener('mousemove', releaseHover, true);
+}
+
 /**
  * Injects the truncation tooltip styles into the document head.
  * Uses the same design tokens as pds-tooltip for visual consistency.
@@ -378,6 +392,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     if (event.key !== 'Escape') return;
     event.preventDefault();
     dismissed = true;
+    holdHoverUntilPointerMoves();
     removePortal();
   }
 
@@ -399,12 +414,22 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   function handleMouseEnter(): void {
     isHovering = true;
+    if (hoverHeldByEscape) {
+      hostEl.addEventListener('mousemove', showOnHover);
+      return;
+    }
+    showOnHover();
+  }
+
+  function showOnHover(): void {
+    hostEl.removeEventListener('mousemove', showOnHover);
     dismissed = false;
     showTooltip();
   }
 
   function handleMouseLeave(): void {
     isHovering = false;
+    hostEl.removeEventListener('mousemove', showOnHover);
     scheduleHide();
   }
 
@@ -475,6 +500,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     }
     hostEl.removeEventListener('mouseenter', handleMouseEnter);
     hostEl.removeEventListener('mouseleave', handleMouseLeave);
+    hostEl.removeEventListener('mousemove', showOnHover);
     focusEl.removeEventListener('focusin', handleFocusIn);
     focusEl.removeEventListener('focusout', handleFocusOut);
     focusEl.removeEventListener('keyup', handleKeyUp);
