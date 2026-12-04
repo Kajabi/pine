@@ -572,7 +572,7 @@ The full label stays available:
 
 - The trigger's accessible name and value, and each option's name, are the full label; truncation only changes how it looks.
 - When the trigger's or an option's label is cut, hovering it with a pointer shows the full label in a `title`. A `title` doesn't show on keyboard focus or touch, so keyboard and touch users see only the cut text; keep labels that must be read in full short enough to fit. See [Truncation](#truncation) for where the `title` shows.
-- A cut chip option shows its full label in a tooltip instead, on hover or when the arrow keys move focus onto it. The arrow keys move focus onto options only with a button or chip trigger, and not with `dropdown-mount="body"`, `panel-search`, or `flyout` and `drill-in` groups, where the tooltip shows on hover only.
+- A cut chip option shows its full label in a tooltip instead, on hover or when the arrow keys move focus onto it. The arrow keys move focus onto options only with a button or chip trigger, and not with `dropdown-mount="body"`, `panel-search`, or `flyout` and `drill-in` groups, where the tooltip shows on hover only. The tooltip opens beside the panel, except in `flyout` and `drill-in` groups, where it opens above the chip and can cover the option above it.
 
 Without `truncate` (wraps):
 
