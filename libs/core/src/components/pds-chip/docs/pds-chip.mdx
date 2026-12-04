@@ -511,7 +511,7 @@ Hovering a clipped label shows the full text in a tooltip. What keyboard focus d
 - **In a listbox that uses `aria-activedescendant`**: the options never take focus, so the tooltip shows on hover only.
 - **Inside an `aria-hidden="true"` element**: the chip adds no tab stop, and the tooltip shows on hover only.
 
-Focus from a click doesn't hold the tooltip open once the pointer leaves. In a listbox option, the tooltip sits beside the listbox, level with the option, so it doesn't cover the other options.
+Escape hides the tooltip without moving focus, and a modal or popover around the chip closes on the next Escape. Focus from a click doesn't hold the tooltip open once the pointer leaves. In a listbox option, the tooltip sits beside the listbox, level with the option, so it doesn't cover the other options.
 
 Inside a control, use the default `text` variant, as in the example below.
 
