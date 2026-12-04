@@ -919,6 +919,137 @@ describe('pds-chip after its host classes and styles are stripped', () => {
   });
 });
 
+describe('pds-chip truncation tooltip on Escape', () => {
+  const focusedClass = (page: E2EPage) => page.$eval('pds-chip', (el) => el.shadowRoot.activeElement?.className ?? null);
+
+  it('hides on Escape with focus left on the label, and shows again once focus leaves and comes back', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-chip max-width="80px">${LONG_LABEL}</pds-chip><button id="after">After</button>`);
+    await page.waitForSelector('pds-chip.hydrated');
+
+    await page.keyboard.press('Tab');
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowRight');
+    await waitOutHideDelay();
+    expect(await truncationTooltipText(page)).toBeNull();
+    expect(await focusedClass(page)).toContain('pds-chip__label-text');
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('Tab');
+    await page.keyboard.up('Shift');
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+    expect(await focusedClass(page)).toContain('pds-chip__label-text');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
+  it('hides on Escape while the pointer stays on the chip, and shows again once the pointer leaves and comes back', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-chip max-width="80px">${LONG_LABEL}</pds-chip>`);
+    await page.waitForSelector('pds-chip.hydrated');
+
+    const box = await (await page.$('pds-chip')).boundingBox();
+    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+    await page.keyboard.press('Escape');
+    await page.mouse.move(box.x + 20, box.y + box.height / 2);
+    await waitOutHideDelay();
+    expect(await truncationTooltipText(page)).toBeNull();
+
+    await page.mouse.move(0, 0);
+    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+  });
+
+  describe('inside an open pds-modal', () => {
+    const openModal = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-modal component-id="tags">
+          <button id="first">First</button>
+          <pds-chip max-width="80px">${LONG_LABEL}</pds-chip>
+        </pds-modal>`);
+      const modal = await page.find('pds-modal');
+      await modal.callMethod('showModal');
+      // The modal moves focus to its first control after a short delay.
+      await page.waitForFunction(() => document.activeElement?.id === 'first');
+      await page.waitForSelector('pds-chip.hydrated');
+      return { page, modal };
+    };
+
+    it('closes only the tooltip on the first Escape, and the modal on the next', async () => {
+      const { page, modal } = await openModal();
+      await page.keyboard.press('Tab');
+      await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await truncationTooltipText(page)).toBeNull();
+      expect(await modal.getProperty('open')).toBe(true);
+      expect(await focusedClass(page)).toContain('pds-chip__label-text');
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await modal.getProperty('open')).toBe(false);
+    });
+
+    it('closes the modal on one Escape while no tooltip shows', async () => {
+      const { page, modal } = await openModal();
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await modal.getProperty('open')).toBe(false);
+    });
+  });
+
+  // The menu takes Escape in document's capture phase, so this is where the tooltip has to get it first.
+  describe('inside an open pds-dropdown-menu', () => {
+    const openMenu = async (label: string) => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-dropdown-menu>
+          <button slot="trigger" id="trigger">Toggle Menu</button>
+          <pds-dropdown-menu-item><pds-chip max-width="80px">${label}</pds-chip></pds-dropdown-menu-item>
+        </pds-dropdown-menu>`);
+      await page.waitForSelector('pds-dropdown-menu-item.hydrated');
+      await page.click('#trigger');
+      await page.keyboard.press('ArrowDown');
+      await page.waitForChanges();
+      return page;
+    };
+    const menuExpanded = (page: E2EPage) => page.$eval('#trigger', (trigger) => trigger.getAttribute('aria-expanded'));
+
+    it('closes only the tooltip on the first Escape, and the menu on the next', async () => {
+      const page = await openMenu(LONG_LABEL);
+      await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await truncationTooltipText(page)).toBeNull();
+      expect(await menuExpanded(page)).toBe('true');
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('PDS-DROPDOWN-MENU-ITEM');
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await menuExpanded(page)).toBe('false');
+    });
+
+    it('closes the menu on one Escape while no tooltip shows', async () => {
+      const page = await openMenu('Short');
+      expect(await truncationTooltipText(page)).toBeNull();
+
+      await page.keyboard.press('Escape');
+      await page.waitForChanges();
+      expect(await menuExpanded(page)).toBe('false');
+    });
+  });
+});
+
 describe('pds-chip inside an open pds-modal', () => {
   it('shows its truncation tooltip above the modal', async () => {
     const page = await newE2EPage();
