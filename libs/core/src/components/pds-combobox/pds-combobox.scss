@@ -553,6 +553,7 @@
   border: var(--pine-border-width) solid transparent;
   border-radius: var(--pine-border-radius-full);
   display: inline-block;
+  flex-shrink: 0;
   height: var(--pine-dimension-2xs);
   margin-inline-end: var(--pine-dimension-2xs);
   width: var(--pine-dimension-2xs);
