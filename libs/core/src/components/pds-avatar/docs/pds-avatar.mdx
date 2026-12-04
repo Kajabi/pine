@@ -161,6 +161,8 @@ Set `dropdown` to render the avatar as a button. It opens nothing on its own and
 
 An avatar that displays a user's profile image. If no image is provided, a default user icon is shown. Set `alt` to the person's name.
 
+If the image fails to load, the avatar shows its `initials`, or the default user icon when it has none, and `alt` names it just as it named the image.
+
 <DocCanvas
   mdxSource={{
     react: `<PdsAvatar alt="Demi Wilkinson" image="https://example.com/images/demi-wilkinson.jpg"></PdsAvatar>`,

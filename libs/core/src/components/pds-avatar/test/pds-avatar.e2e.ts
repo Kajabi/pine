@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-avatar', () => {
@@ -137,5 +137,220 @@ describe('pds-avatar badge label', () => {
     await page.setContent('<pds-avatar badge="true" initials="QJ"></pds-avatar>');
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
+  });
+});
+
+describe('pds-avatar image fallback', () => {
+  const svg = (attributes: string) =>
+    'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="64" height="64" fill="#c58b5a"/></svg>`);
+  const good = svg('width="64" height="64"');
+  // A data URL that is not an image, so it fails to decode without a network request.
+  const broken = 'data:image/png;base64,bm90LWFuLWltYWdl';
+
+  const isSettled = () =>
+    Array.from(document.querySelectorAll('pds-avatar')).every(
+      (avatar) =>
+        avatar.classList.contains('hydrated') &&
+        Array.from(avatar.shadowRoot.querySelectorAll('img')).every((img) => img.complete) &&
+        Array.from(avatar.shadowRoot.querySelectorAll('pds-icon')).every((icon) => icon.classList.contains('hydrated')),
+    );
+
+  // Waits for every avatar's image to finish, then for the render a failure triggers and the
+  // fallback icon it may add.
+  const settle = async (page: E2EPage) => {
+    await page.waitForFunction(isSettled);
+    await page.waitForChanges();
+    await page.waitForFunction(isSettled);
+  };
+
+  const shownBy = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (avatar) => {
+      const shown = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').firstElementChild;
+      return {
+        hasImageClass: avatar.classList.contains('pds-avatar--has-image'),
+        tag: shown.tagName.toLowerCase(),
+      };
+    });
+
+  // The full tree, since the `interestingOnly` filter drops a named image that has children,
+  // such as a labelled `pds-icon`.
+  const namedNodes = async (page: E2EPage, selector: string) => {
+    const snapshot = await page.accessibility.snapshot({ root: await page.$(selector), interestingOnly: false });
+    const nodes: string[] = [];
+    const walk = (node: typeof snapshot) => {
+      if (!node) return;
+      if (node.name && node.role !== 'InlineTextBox') nodes.push(`${node.role} "${node.name}"`);
+      (node.children ?? []).forEach(walk);
+    };
+    walk(snapshot);
+    return nodes;
+  };
+
+  // Loads `image` once outside the avatar before appending it, so its own image finds the
+  // result cached. `swallowErrors` keeps the image's native `error` from reaching the component.
+  const appendAfterPreload = (page: E2EPage, attributes: Record<string, string>, { swallowErrors = false } = {}) =>
+    page.evaluate(
+      async (attrs, swallow) => {
+        await new Promise((resolve) => {
+          const preload = new Image();
+          preload.onload = preload.onerror = resolve;
+          preload.src = attrs.image;
+        });
+        const avatar = document.createElement('pds-avatar');
+        if (swallow) avatar.shadowRoot.addEventListener('error', (event) => event.stopPropagation(), true);
+        Object.entries(attrs).forEach(([name, value]) => avatar.setAttribute(name, value));
+        document.body.appendChild(avatar);
+      },
+      attributes,
+      swallowErrors,
+    );
+
+  const backgroundOf = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (avatar) => getComputedStyle(avatar.shadowRoot.querySelector('[part="asset-wrapper"]')).backgroundColor);
+
+  it.each(['light', 'dark'])('falls back to the initials, or the default icon without them, when the image fails to load (%s)', async (theme) => {
+    const page = await newE2EPage();
+    await page.setContent(`
+        <div data-theme="${theme}">
+          <pds-avatar id="initials" alt="Jane Doe" image="${broken}" initials="JD"></pds-avatar>
+          <pds-avatar id="icon" alt="Jane Doe" image="${broken}"></pds-avatar>
+          <pds-avatar id="without-image" initials="JD"></pds-avatar>
+        </div>
+      `);
+    await settle(page);
+
+    expect(await shownBy(page, '#initials')).toEqual({ hasImageClass: false, tag: 'svg' });
+    expect(await shownBy(page, '#icon')).toEqual({ hasImageClass: false, tag: 'pds-icon' });
+    const background = theme === 'dark' ? 'rgb(26, 26, 25)' : 'rgb(252, 252, 252)';
+    expect(await backgroundOf(page, '#without-image')).toBe(background);
+    expect(await backgroundOf(page, '#initials')).toBe(background);
+    expect(await backgroundOf(page, '#icon')).toBe(background);
+    expect(await namedNodes(page, '#initials')).toEqual(['image "Jane Doe"']);
+    expect(await namedNodes(page, '#icon')).toEqual(['image "Jane Doe"']);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('shows what an avatar without an image shows when a failed image has no alt', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-avatar id="initials" image="${broken}" initials="JD"></pds-avatar>
+      <pds-avatar id="icon" image="${broken}"></pds-avatar>
+    `);
+    await settle(page);
+
+    expect(await namedNodes(page, '#initials')).toEqual(['StaticText "JD"']);
+    expect(await namedNodes(page, '#icon')).toEqual([]);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it.each([
+    ['initials', 'initials="JD"'],
+    ['default icon', ''],
+  ])('keeps the dropdown trigger, badge and status working around the %s fallback', async (_, initials) => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-avatar id="dropdown" alt="Jane Doe" badge="true" dropdown="true" image="${broken}" ${initials} trigger-label="Account menu"></pds-avatar>
+      <pds-avatar id="badge" alt="Jane Doe" badge="true" image="${broken}" ${initials}></pds-avatar>
+      <pds-avatar id="status" alt="Jane Doe" image="${broken}" ${initials} status="online" status-ring="true"></pds-avatar>
+    `);
+    await settle(page);
+
+    expect(await namedNodes(page, '#dropdown')).toEqual(['button "Account menu"', 'image "Jane Doe"']);
+    expect(await namedNodes(page, '#badge')).toEqual(['image "Jane Doe"', 'image "Verified"']);
+    expect(await namedNodes(page, '#status')).toEqual(['image "Jane Doe"', 'image "online status"']);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('falls back when the image already failed before the component could listen', async () => {
+    const page = await newE2EPage();
+    // A cached failure is settled before the badge icon loads and lets the first-load check run;
+    // the error event is swallowed, so only that check can find it.
+    await page.setContent('<div></div>');
+    await appendAfterPreload(page, { alt: 'Jane Doe', badge: 'true', image: broken, initials: 'JD' }, { swallowErrors: true });
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('falls back when an already-failed image changes to the same URL spelled differently before decoding settles', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div></div>');
+    // Holds every `decode()` back until the test settles it, so the change lands first.
+    await page.evaluate(() => {
+      const { decode } = HTMLImageElement.prototype;
+      HTMLImageElement.prototype.decode = function () {
+        return new Promise((resolve, reject) => ((window as unknown as { settleDecode: () => void }).settleDecode = () => decode.call(this).then(resolve, reject)));
+      };
+    });
+    await appendAfterPreload(page, { alt: 'Jane Doe', badge: 'true', image: broken.replace('data:', 'DATA:'), initials: 'JD' }, { swallowErrors: true });
+    await page.waitForFunction(() => typeof (window as unknown as { settleDecode?: () => void }).settleDecode === 'function');
+
+    await page.$eval('pds-avatar', (avatar: HTMLPdsAvatarElement, src) => (avatar.image = src), broken);
+    await page.waitForChanges();
+    await page.evaluate(() => (window as unknown as { settleDecode: () => void }).settleDecode());
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
+  });
+
+  it('keeps an image that is already loaded on first render', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div></div>');
+    await appendAfterPreload(page, { image: good, initials: 'JD' });
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
+  });
+
+  it('tries a new image after the previous one failed', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-avatar alt="Jane Doe" image="${broken}" initials="JD"></pds-avatar>`);
+    await settle(page);
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
+
+    await page.$eval('pds-avatar', (avatar: HTMLPdsAvatarElement, src) => (avatar.image = src), good);
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
+    expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').naturalWidth)).toBe(64);
+    expect(await namedNodes(page, 'pds-avatar')).toEqual(['image "Jane Doe"']);
+  });
+
+  it('falls back when the image changes to the same URL spelled differently and then fails', async () => {
+    const page = await newE2EPage();
+    // `img.src` reads an uppercase scheme back lowercased, so Stencil leaves the new spelling unwritten.
+    const upperCased = good.replace('data:', 'DATA:');
+    await page.setContent(`<pds-avatar alt="Jane Doe" image="${upperCased}" initials="JD"></pds-avatar>`);
+    await settle(page);
+
+    await page.$eval('pds-avatar', (avatar: HTMLPdsAvatarElement, src) => (avatar.image = src), good);
+    await page.waitForChanges();
+    expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').getAttribute('src'))).toBe(upperCased);
+    await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').dispatchEvent(new Event('error')));
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: false, tag: 'svg' });
+    expect(await namedNodes(page, 'pds-avatar')).toEqual(['image "Jane Doe"']);
+  });
+
+  it('ignores an error for the old image that arrives before the new image renders', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-avatar alt="Jane Doe" image="${good}" initials="JD"></pds-avatar>`);
+    await settle(page);
+
+    await page.$eval(
+      'pds-avatar',
+      (avatar: HTMLPdsAvatarElement, src) => {
+        const img = avatar.shadowRoot.querySelector('img');
+        avatar.image = src;
+        img.dispatchEvent(new Event('error'));
+      },
+      svg('width="32" height="32"'),
+    );
+    await settle(page);
+
+    expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
+    expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').naturalWidth)).toBe(32);
   });
 });
