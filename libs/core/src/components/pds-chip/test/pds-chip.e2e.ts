@@ -931,7 +931,6 @@ describe('pds-chip truncation tooltip on Escape', () => {
     await page.waitForSelector('.pds-truncation-tooltip--visible');
 
     await page.keyboard.press('Escape');
-    await page.keyboard.press('ArrowRight');
     await page.waitForChanges();
     expect(await truncationTooltipText(page)).toBeNull();
     expect(await focusedClass(page)).toContain('pds-chip__label-text');
@@ -945,6 +944,23 @@ describe('pds-chip truncation tooltip on Escape', () => {
 
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
+  });
+
+  // A key press turns click focus visible in place, which would otherwise reveal the tooltip again.
+  it('stays hidden after Escape when a key press makes the label\'s click focus visible', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-chip max-width="80px">${LONG_LABEL}</pds-chip>`);
+    await page.waitForSelector('pds-chip.hydrated');
+
+    await page.click('pds-chip');
+    await page.waitForSelector('.pds-truncation-tooltip--visible');
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForChanges();
+
+    expect(await truncationTooltipText(page)).toBeNull();
+    expect(await focusedClass(page)).toContain('pds-chip__label-text');
   });
 
   it('hides on Escape while the pointer stays on the chip, and shows again once the pointer leaves and comes back', async () => {
