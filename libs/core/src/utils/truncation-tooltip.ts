@@ -40,6 +40,14 @@ export interface TruncationTooltipOptions {
    * tab stop nested in it, beside `hostEl`, doesn't.
    */
   focusEl?: HTMLElement;
+  /**
+   * Whether keyboard focus on `focusEl` shows the tooltip (default: true).
+   *
+   * Set to `false` when the caller shows it from the keyboard itself, through `show`, such as for an
+   * option the keys move focus onto: the caller waits for the list to settle, where focus would show
+   * it at once and anchor it where the option was before it scrolled.
+   */
+  showOnFocus?: boolean;
 }
 
 // Controls that clipped text can sit inside that already take focus, so the text adds no tab stop of its own.
@@ -252,7 +260,7 @@ export interface TruncationTooltipControl {
  * which removes all listeners, observers, and DOM elements.
  */
 export function createTruncationTooltip(options: TruncationTooltipOptions): TruncationTooltipControl {
-  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
+  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl, showOnFocus = true } = options;
 
   injectStyles();
 
@@ -491,6 +499,13 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
     showTooltip();
   }
 
+  // Over the text again after another tooltip closed this one, with no new mouseenter: the host is
+  // still hovered, as when the pointer moves from a cut badge back to the cut label beside it.
+  function handleMouseOver(event: MouseEvent): void {
+    if (portalEl || !isHovering || hoverHeldByEscape) return;
+    if (event.composedPath().includes(contentEl)) showOnHover();
+  }
+
   function handleMouseLeave(): void {
     isHovering = false;
     hostEl.removeEventListener('mousemove', showOnHover);
@@ -541,16 +556,21 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
 
   hostEl.addEventListener('mouseenter', handleMouseEnter);
   hostEl.addEventListener('mouseleave', handleMouseLeave);
-  focusEl.addEventListener('focusin', handleFocusIn);
-  focusEl.addEventListener('focusout', handleFocusOut);
-  focusEl.addEventListener('keyup', handleKeyUp);
+  hostEl.addEventListener('mouseover', handleMouseOver);
+  if (showOnFocus) {
+    focusEl.addEventListener('focusin', handleFocusIn);
+    focusEl.addEventListener('focusout', handleFocusOut);
+    focusEl.addEventListener('keyup', handleKeyUp);
+  }
 
   // A new reveal, as a fresh focus is: it undoes an Escape that dismissed this tooltip before.
   const show = (): void => {
     if (disposed) return;
     isShownByCaller = true;
     dismissed = false;
-    showTooltip();
+    // Already open, from hover: the host may have moved since, so anchor it again.
+    if (portalEl) void positionTooltip();
+    else showTooltip();
   };
 
   // At once, not after scheduleHide's delay: the caller is moving the tooltip somewhere else.
@@ -580,6 +600,7 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
     }
     hostEl.removeEventListener('mouseenter', handleMouseEnter);
     hostEl.removeEventListener('mouseleave', handleMouseLeave);
+    hostEl.removeEventListener('mouseover', handleMouseOver);
     hostEl.removeEventListener('mousemove', showOnHover);
     focusEl.removeEventListener('focusin', handleFocusIn);
     focusEl.removeEventListener('focusout', handleFocusOut);
