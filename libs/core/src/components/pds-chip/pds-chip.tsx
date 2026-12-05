@@ -159,6 +159,11 @@ export class PdsChip {
       const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
       // Hidden from assistive tech, a tab stop would be focusable with no name; hover still reveals it.
       const hidden = this.el.closest('[aria-hidden="true"]') !== null;
+      // A chip beside other content in an option's row, such as a badge, leaves the row's focus to
+      // whatever owns the row: it would open at once, before the list settles. A chip that is the
+      // row's whole content, a chip option, still opens on it.
+      const besideRowContent =
+        wrapper !== null && wrapper.matches('[role="option"], [role="treeitem"]') && wrapper.textContent?.trim() !== this.el.textContent?.trim();
       this.truncationCleanup = setupTruncationTooltip({
         hostEl: this.el,
         contentEl: this.labelTextEl,
@@ -169,6 +174,7 @@ export class PdsChip {
         manageTabIndex: this.effectiveVariant !== 'dropdown' && !wrapper && !hidden,
         // A wrapping control sits outside the host, so its focus never reaches the host's listener.
         focusEl: wrapper ?? this.el,
+        showOnFocus: !besideRowContent,
         ...besideListbox(wrapper),
       });
       this.tooltipBoundEl = this.labelTextEl;
