@@ -48,6 +48,11 @@ export interface TruncationTooltipOptions {
    * it at once and anchor it where the option was before it scrolled.
    */
   showOnFocus?: boolean;
+  /**
+   * Whether there's clipped text to reveal (default: `contentEl` overflows). Pass it when the
+   * tooltip also reveals text outside `contentEl`, such as a badge beside it.
+   */
+  isClipped?: () => boolean;
 }
 
 // Controls that clipped text can sit inside that already take focus, so the text adds no tab stop of its own.
@@ -262,7 +267,7 @@ export interface TruncationTooltipControl {
  * which removes all listeners, observers, and DOM elements.
  */
 export function createTruncationTooltip(options: TruncationTooltipOptions): TruncationTooltipControl {
-  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl, showOnFocus = true } = options;
+  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl, showOnFocus = true, isClipped = () => isOverflowing(contentEl) } = options;
 
   injectStyles();
 
@@ -314,7 +319,7 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
         resizeDebounce = null;
         syncTabIndex();
         // If tooltip is showing but text no longer overflows, hide it
-        if (portalEl && portalEl.isConnected && !isOverflowing(contentEl)) {
+        if (portalEl && portalEl.isConnected && !isClipped()) {
           hideTooltip();
         }
       }, 100);
@@ -435,7 +440,7 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
 
   function showTooltip(): void {
     cancelHideTimeout();
-    if (dismissed || !isOverflowing(contentEl)) return;
+    if (dismissed || !isClipped()) return;
     createPortal();
   }
 
