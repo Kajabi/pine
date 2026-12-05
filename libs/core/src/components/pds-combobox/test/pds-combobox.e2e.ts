@@ -2712,6 +2712,57 @@ describe('pds-combobox', () => {
       expect(place).toEqual({ besideFlyout: true });
     });
 
+    it('reveals a cut badge beside a label that fits from the keyboard, in one tooltip beside the list', async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="badged" label="Category" mode="select-only" trigger="button"
+            trigger-width="200px" dropdown-width="200px" truncate>
+            <option value="short" data-badge="A badge label long enough to be cut">Event</option>
+          </pds-combobox>
+        </div>
+      `);
+      await page.waitForChanges();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      await waitForTooltip(page, 'Event, A badge label long enough to be cut');
+
+      // The badge's own tooltip leaves the row's focus to the option's, so only one opens, and beside the list.
+      const tooltips = await page.evaluate(() => {
+        const list = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__listbox')!.getBoundingClientRect();
+        return Array.from(document.querySelectorAll('.pds-truncation-tooltip')).map(tooltip => tooltip.getBoundingClientRect().left >= list.right);
+      });
+      expect(tooltips).toEqual([true]);
+    });
+
+    it("keeps the keyboard's flyout tooltip closed once the flyout hides with its row", async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="grouped" label="Category" mode="select-only" trigger="button" group-display="flyout"
+            trigger-width="200px" dropdown-width="200px" max-height="160px" truncate>
+            ${Array.from({ length: 20 }, (_, i) => `<optgroup label="Group ${i}"><option value="o${i}">${LONG} ${i}</option></optgroup>`).join('')}
+          </pds-combobox>
+        </div>
+      `);
+      await page.waitForChanges();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction(() => !!document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__group-row--highlighted'));
+      await page.keyboard.press('ArrowRight');
+      await waitForTooltip(page, `${LONG} 0`);
+
+      // Group 0's row leaves the list, so its flyout hides; the tooltip mustn't come back beside it.
+      await page.evaluate(() => {
+        document.querySelector('pds-combobox')!.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__listbox')!.scrollTop = 600;
+      });
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__flyout')!).visibility === 'hidden');
+      await new Promise(resolve => setTimeout(resolve, 500));
+      expect(await visibleTooltip(page)).toBeNull();
+    });
+
     it("shows no tooltip for the keyboard's option once it's scrolled out of the list's view", async () => {
       const page = await newE2EPage();
       await page.setViewport({ width: 1200, height: 800 });

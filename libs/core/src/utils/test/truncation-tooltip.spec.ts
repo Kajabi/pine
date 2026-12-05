@@ -1211,6 +1211,15 @@ describe('truncation-tooltip', () => {
       tooltip.destroy();
     });
 
+    it('shows on show when isClipped says so, though contentEl fits', () => {
+      const tooltip = createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false, isClipped: () => true });
+
+      tooltip.show();
+
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+    });
+
     it('shows nothing on focus with showOnFocus false, and still shows on show', () => {
       overflow();
       const tooltip = createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false, showOnFocus: false });
