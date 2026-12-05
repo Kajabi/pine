@@ -39,10 +39,15 @@ const KEYBOARD_TOOLTIP_DELAY = 150;
  */
 function optionTooltipText(row: HTMLElement, text: HTMLElement): string {
   const label = flattenedText(text).trim();
+  const badge = cutBadgeOf(row);
+  return badge === null ? label : `${label}, ${badge.textContent?.trim() ?? ''}`;
+}
+
+/** The option's badge chip when its label is cut, or null. */
+function cutBadgeOf(row: HTMLElement): HTMLElement | null {
   const badge = row.querySelector<HTMLElement>('.pds-combobox__option-badge');
   const badgeText = badge?.shadowRoot?.querySelector<HTMLElement>('.pds-chip__label-text');
-  if (!badge || !badgeText || badgeText.scrollWidth <= badgeText.clientWidth) return label;
-  return `${label}, ${badge.textContent?.trim() ?? ''}`;
+  return badge && badgeText && badgeText.scrollWidth > badgeText.clientWidth ? badge : null;
 }
 
 /**
@@ -50,6 +55,8 @@ function optionTooltipText(row: HTMLElement, text: HTMLElement): string {
  * such as a flyout beside the list, ends the search: the list behind it doesn't clip it.
  */
 function isInScrollView(el: HTMLElement): boolean {
+  // Hidden, as a flyout whose row left the list is, it has nothing to anchor to.
+  if (getComputedStyle(el).visibility === 'hidden') return false;
   for (let parent = el.parentElement; parent !== null; parent = parent.parentElement) {
     const style = getComputedStyle(parent);
     if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
@@ -710,6 +717,8 @@ export class PdsCombobox implements BasePdsProps {
         manageTabIndex: false,
         showOnFocus: false,
         getTooltipText: () => optionTooltipText(row, text),
+        // A cut badge alone opens it too: the badge's own tooltip leaves the row's focus to this one.
+        isClipped: () => text.scrollWidth > text.clientWidth || cutBadgeOf(row) !== null,
         ...besideListbox(row),
       }));
     });
