@@ -571,8 +571,8 @@ By default, a long label wraps in the button trigger and in the options. Set `tr
 The full label stays available:
 
 - The trigger's accessible name and value, and each option's name, are the full label; truncation only changes how it looks.
-- When the button trigger's or a text option's label is cut, a tooltip shows the full label: on the trigger, on hover and when it takes keyboard focus while the list is closed; on an option, on hover and when the arrow keys highlight it. Touch shows only the cut text, so keep labels that must be read in full short enough to fit. See [Truncation](#truncation) for where the tooltip shows.
-- A cut chip option shows its full label in a tooltip instead, on hover or when the arrow keys move focus onto it. The arrow keys move focus onto options only with a button or chip trigger, and not with `dropdown-mount="body"`, `panel-search`, or `flyout` and `drill-in` groups, where the tooltip shows on hover only. The tooltip opens beside the panel, except in `flyout` and `drill-in` groups, where it opens above the chip and can cover the option above it.
+- When the button trigger's or a text option's label is cut, a tooltip shows the full label: on the trigger, on hover and when it takes keyboard focus while the list is closed; on an option, on hover and when the arrow keys highlight it. When the option's badge is cut too, the option's tooltip shows the badge after the label. Touch shows only the cut text, so keep labels that must be read in full short enough to fit. See [Truncation](#truncation) for where the tooltip shows.
+- A cut chip option shows its full label in a tooltip instead, on hover or when the arrow keys move focus onto it. The arrow keys move focus onto options only with a button or chip trigger, and not with `dropdown-mount="body"`, `panel-search`, or `flyout` and `drill-in` groups, where the tooltip shows on hover only. The tooltip opens beside the panel, level with the option, or in `flyout` and `drill-in` panels beside the group that holds it.
 
 Without `truncate` (wraps):
 
@@ -2253,7 +2253,7 @@ With `dropdown-mount="body"`, the dropdown is mounted inside the nearest `<dialo
 
 ### Truncation
 
-`truncate` reflects, so the host can shrink below the label's width in a flex row on its own. A label that fits shows no tooltip. A cut label's tooltip shows while the pointer is anywhere over the trigger or the option's row. An option's opens beside the panel, level with the option, so it never covers the other options; in `flyout` and `drill-in` groups it opens above the option instead, and can cover the option above it. It's Pine's truncation tooltip, as on `pds-text` and `pds-chip`, so it follows the theme. The trigger's tooltip closes while the list is open, so it never sits beside an option's.
+`truncate` reflects, so the host can shrink below the label's width in a flex row on its own. A label that fits shows no tooltip. A cut label's tooltip shows while the pointer is anywhere over the trigger or the option's row. An option's opens beside the panel, level with the option, so it never covers the other options; in `flyout` and `drill-in` panels, beside the group or tree that holds the option. It's Pine's truncation tooltip, as on `pds-text` and `pds-chip`, so it follows the theme. The trigger's tooltip closes while the list is open, so it never sits beside an option's.
 
 ### Drill-in visuals
 
