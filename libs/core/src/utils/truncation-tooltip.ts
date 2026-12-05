@@ -56,13 +56,15 @@ export const FOCUSABLE_WRAPPER =
   'a[href], button, summary, pds-button, pds-link, pds-tab, pds-dropdown-menu-item, [role="option"], [role="treeitem"]';
 
 /**
- * Places a tooltip for an option beside its listbox, level with the option, so it never covers
- * the other options. Anything that isn't an option in a listbox, such as a row in a tree, keeps
- * the default placement.
+ * Places a tooltip for an option beside its list, level with the option, so it never covers the
+ * other options: beside the listbox for an option, and beside the group or tree that holds it for
+ * a row in a tree, such as a flyout's. Anything else keeps the default placement.
  */
 export function besideListbox(wrapper: HTMLElement | null): Pick<TruncationTooltipOptions, 'placement' | 'reference'> {
-  const option = wrapper?.matches('[role="option"]') ? wrapper : null;
-  const listbox = option?.closest('[role="listbox"]');
+  const option = wrapper?.matches('[role="option"], [role="treeitem"]') ? wrapper : null;
+  const listbox = option?.matches('[role="option"]')
+    ? option.closest('[role="listbox"]')
+    : option?.parentElement?.closest('[role="group"], [role="tree"]');
   if (!option || !listbox) return {};
 
   return {
@@ -459,7 +461,7 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
   }
 
   // Taken in the window's capture phase, before any overlay around the host hears it, so that overlay closes on the
-  // next Escape. The tooltip stays hidden until the pointer or focus leaves and comes back.
+  // next Escape. The tooltip stays hidden until the pointer or focus leaves and comes back, or a caller's `show`.
   function dismissOnEscape(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -501,9 +503,10 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
 
   // Over the text again after another tooltip closed this one, with no new mouseenter: the host is
   // still hovered, as when the pointer moves from a cut badge back to the cut label beside it.
+  // Not showOnHover: that's a fresh hover, and would undo an Escape the pointer hasn't left since.
   function handleMouseOver(event: MouseEvent): void {
     if (portalEl || !isHovering || hoverHeldByEscape) return;
-    if (event.composedPath().includes(contentEl)) showOnHover();
+    if (event.composedPath().includes(contentEl)) showTooltip();
   }
 
   function handleMouseLeave(): void {
@@ -544,8 +547,9 @@ export function createTruncationTooltip(options: TruncationTooltipOptions): Trun
 
   // A key press after a click makes focus visible in place, with no new focusin. keyup, not
   // keydown, so Tab's focus move lands first; Escape asks to dismiss, never to reveal.
+  // Also while focused with the tooltip closed, as after another tooltip closed it: a key brings it back.
   function handleKeyUp(event: KeyboardEvent): void {
-    if (isFocused || event.key === 'Escape') return;
+    if ((isFocused && portalEl) || event.key === 'Escape') return;
     showForVisibleFocus(event);
   }
 
