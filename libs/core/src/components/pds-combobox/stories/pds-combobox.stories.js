@@ -19,6 +19,7 @@ export default {
     invalid: false,
     maxHeight: null,
     mode: 'filter',
+    required: false,
     trigger: 'input',
     triggerVariant: 'secondary',
     triggerWidth: 'fit-content',
@@ -53,6 +54,7 @@ const BaseTemplate = (args) => html`
   label=${args.label}
   placeholder=${args.placeholder}
   mode=${args.mode}
+  ?required=${args.required}
   trigger=${args.trigger}
   trigger-variant=${args.triggerVariant}
   trigger-width=${args.triggerWidth}
@@ -98,6 +100,17 @@ ErrorMessage.args = {
   placeholder: 'placeholder_text',
   errorMessage: 'Please choose an animal.',
   invalid: true,
+};
+
+export const Required = BaseTemplate.bind();
+Required.args = {
+  componentId: 'combobox-required-story',
+  name: 'favoriteAnimal',
+  label: 'Favorite Animal',
+  placeholder: 'placeholder_text',
+  helperMessage: 'Choose an animal.',
+  required: true,
+  value: 'panda',
 };
 
 export const ButtonTrigger = BaseTemplate.bind();
