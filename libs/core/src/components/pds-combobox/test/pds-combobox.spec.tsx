@@ -5795,6 +5795,27 @@ describe('native change event', () => {
     expect(change).not.toHaveBeenCalled();
   });
 
+  it('reads the picked value on change when the option is picked again after a script cleared the value', async () => {
+    const page = await render();
+    const option = createMockOption('cat', 'cat');
+    page.rootInstance.optionEls = [option];
+    page.rootInstance.allItems = [option];
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+
+    (page.root as HTMLPdsComboboxElement).value = '';
+    await page.waitForChanges();
+
+    const values: string[] = [];
+    page.doc.addEventListener('change', (event) => values.push((event.target as HTMLPdsComboboxElement).value));
+
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+
+    expect(values).toEqual(['cat']);
+    expect((page.root as HTMLPdsComboboxElement).value).toBe('cat');
+  });
+
   it('does not fire change from clear(), as setting the value from script does not', async () => {
     const page = await render();
     await pick(page, 'cat');
