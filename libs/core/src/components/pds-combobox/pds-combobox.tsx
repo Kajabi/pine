@@ -511,6 +511,7 @@ export class PdsCombobox implements BasePdsProps {
   /** Deferred so portal teardown runs after Stencil reconciles `isOpen === false`. */
   private deferredPortalTeardownId?: ReturnType<typeof setTimeout>;
   private internals?: ElementInternals;
+  private validityAnchorEl?: HTMLElement;
   private isUpdatingFromSelection: boolean = false;
   private abortController?: AbortController;
   private fetchDebounceTimer?: number;
@@ -653,6 +654,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   componentDidRender() {
+    // A `trigger` change renders a new trigger element, which the browser's message has to point at.
+    if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
+
     if (this.usesBodyPortal && this.isOpen) {
       this.syncBodyPortal();
     }
@@ -972,6 +976,7 @@ export class PdsCombobox implements BasePdsProps {
   @Watch('required')
   @Watch('requiredMessage')
   protected updateValidity() {
+    this.validityAnchorEl = this.triggerEl;
     if (isSpecTest() || !this.internals?.setValidity) return;
 
     if (this.required && !this.disabled && !this.value) {
