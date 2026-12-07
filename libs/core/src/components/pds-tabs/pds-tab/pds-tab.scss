@@ -66,7 +66,7 @@ pds-tab {
     font-weight: var(--pine-font-weight-medium);
     letter-spacing: var(--pine-letter-spacing);
     line-height: var(--pine-line-height-body);
-    padding-block-end: 11px;
+    padding-block-end: var(--pine-dimension-150);
     position: relative;
 
     &::after {
@@ -93,7 +93,7 @@ pds-tab {
     background-color: var(--color-background-tab);
     border-radius: calc(var(--pine-dimension-xs) * 1.25) calc(var(--pine-dimension-xs) * 1.25) var(--pine-dimension-none) var(--pine-dimension-none);
     color: var(--pine-color-text-secondary);
-    padding: 8px 16px 13px;
+    padding: var(--pine-dimension-xs) var(--pine-dimension-sm) var(--pine-dimension-150);
 
     &.is-active,
     &[aria-selected='true'] {
@@ -126,7 +126,7 @@ pds-tab {
   }
 
   .pds-tab__content {
-    padding-block-end: 7px;
+    padding-block-end: var(--pine-dimension-xs);
   }
 
   .pds-tab-edge {
@@ -168,7 +168,7 @@ pds-tab {
     background-color: var(--pine-color-background-muted);
     border-radius: 50px;
     color: var(--pine-color-text);
-    padding: 6px 15px;
+    padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
 
     &.is-active,
     &[aria-selected='true'] {
