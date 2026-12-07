@@ -477,12 +477,14 @@ describe('pds-box hidden', () => {
   const allShown = Object.fromEntries(names.map((name) => [name, variants[name].shown]));
   const globalStylesheet = expect.stringMatching(/\/pine-core\.css$/);
 
-  const newHiddenBoxesPage = async () => {
+  const hiddenBoxes = names
+    .map((name) => `<pds-box data-variant="${name}" ${variants[name].attributes} hidden></pds-box>`)
+    .join('');
+
+  const newHydratedPage = async (html: string) => {
     const page = await newE2EPage();
     await page.setViewport({ width: 1000, height: 800 });
-    await page.setContent(
-      names.map((name) => `<pds-box data-variant="${name}" ${variants[name].attributes} hidden></pds-box>`).join(''),
-    );
+    await page.setContent(html);
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll('pds-box')).every((box) => box.classList.contains('hydrated')),
     );
@@ -520,7 +522,7 @@ describe('pds-box hidden', () => {
     );
 
   it('hides the box from its own styles, without Pine\'s global stylesheet', async () => {
-    const page = await newHiddenBoxesPage();
+    const page = await newHydratedPage(hiddenBoxes);
     expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
     const hidingSelectors = await page.$eval('pds-box', (box) =>
       Array.from(document.styleSheets)
@@ -535,7 +537,7 @@ describe('pds-box hidden', () => {
   });
 
   it('hides the box the same way with Pine\'s global stylesheet', async () => {
-    const page = await newHiddenBoxesPage();
+    const page = await newHydratedPage(hiddenBoxes);
     const linked = await page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => (link as HTMLLinkElement).href));
     expect(linked).toEqual([globalStylesheet]);
 
@@ -543,9 +545,7 @@ describe('pds-box hidden', () => {
   });
 
   it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<pds-box display="flex" hidden="until-found">Findable text</pds-box>');
-    await page.waitForFunction(() => document.querySelector('pds-box').classList.contains('hydrated'));
+    const page = await newHydratedPage('<pds-box display="flex" hidden="until-found">Findable text</pds-box>');
     expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
 
     const style = await page.$eval('pds-box', (box) => {
