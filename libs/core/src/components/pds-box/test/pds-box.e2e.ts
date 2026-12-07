@@ -545,7 +545,7 @@ describe('pds-box hidden', () => {
   });
 
   it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
-    const page = await newHydratedPage('<pds-box display="flex" hidden="until-found">Findable text</pds-box>');
+    const page = await newHydratedPage('<pds-box display="flex" hidden="Until-Found">Findable text</pds-box>');
     expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
 
     const style = await page.$eval('pds-box', (box) => {
