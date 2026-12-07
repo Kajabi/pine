@@ -2,7 +2,7 @@ import { downSmall, remove } from '@pine-ds/icons/icons';
 import { Component, Host, h, Prop, Event, EventEmitter, Element } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import type { ChipSentimentType, ChipSizeType, ChipVariantType } from '@utils/types';
-import { FOCUSABLE_WRAPPER, setupTruncationTooltip, type TruncationTooltipOptions } from '../../utils/truncation-tooltip';
+import { besideListbox, FOCUSABLE_WRAPPER, setupTruncationTooltip } from '../../utils/truncation-tooltip';
 import { normalizeColorValue } from '../../utils/utils';
 
 const SENTIMENT_DOT_COLORS: Record<string, string> = {
@@ -15,24 +15,6 @@ const SENTIMENT_DOT_COLORS: Record<string, string> = {
   success: 'var(--pine-chip-color-success-dot)',
   warning: 'var(--pine-chip-color-warning-dot)',
 };
-
-// Beside the listbox and level with the option, so the tooltip never covers the other options.
-function besideListbox(wrapper: HTMLElement | null): Pick<TruncationTooltipOptions, 'placement' | 'reference'> {
-  const option = wrapper?.matches('[role="option"]') ? wrapper : null;
-  const listbox = option?.closest('[role="listbox"]');
-  if (!option || !listbox) return {};
-
-  return {
-    placement: 'right',
-    reference: {
-      getBoundingClientRect: () => {
-        const { top, bottom, height } = option.getBoundingClientRect();
-        const { left, right, width } = listbox.getBoundingClientRect();
-        return { x: left, y: top, top, left, bottom, right, width, height };
-      },
-    },
-  };
-}
 
 /**
  * @slot (default) - The chip's label text.
@@ -177,6 +159,11 @@ export class PdsChip {
       const wrapper = this.el.closest<HTMLElement>(FOCUSABLE_WRAPPER);
       // Hidden from assistive tech, a tab stop would be focusable with no name; hover still reveals it.
       const hidden = this.el.closest('[aria-hidden="true"]') !== null;
+      // A chip beside other content in an option's row, such as a badge, leaves the row's focus to
+      // whatever owns the row: it would open at once, before the list settles. A chip that is the
+      // row's whole content, a chip option, still opens on it.
+      const besideRowContent =
+        wrapper !== null && wrapper.matches('[role="option"], [role="treeitem"]') && wrapper.textContent?.trim() !== this.el.textContent?.trim();
       this.truncationCleanup = setupTruncationTooltip({
         hostEl: this.el,
         contentEl: this.labelTextEl,
@@ -187,6 +174,7 @@ export class PdsChip {
         manageTabIndex: this.effectiveVariant !== 'dropdown' && !wrapper && !hidden,
         // A wrapping control sits outside the host, so its focus never reaches the host's listener.
         focusEl: wrapper ?? this.el,
+        showOnFocus: !besideRowContent,
         ...besideListbox(wrapper),
       });
       this.tooltipBoundEl = this.labelTextEl;
