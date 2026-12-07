@@ -521,3 +521,30 @@ describe('pds-textarea accessibility', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-textarea native change event', () => {
+  it('fires one change on its form after pdsTextareaChange once the user types and leaves the field, and none on reset', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-textarea component-id="notes" label="Notes" name="notes"></pds-textarea><button type="button">Next</button></form>');
+    await page.$eval('form', (form: HTMLFormElement) => {
+      const events: string[] = [];
+      (window as unknown as { events: string[] }).events = events;
+      form.addEventListener('pdsTextareaChange', () => events.push('pdsTextareaChange'));
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLPdsTextareaElement;
+        events.push(`change:${target.tagName.toLowerCase()}:${target.value}`);
+      });
+    });
+
+    await (await page.find('pds-textarea >>> textarea')).type('Ship it');
+    await page.keyboard.press('Tab');
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { events: string[] }).events)).toEqual([
+      'pdsTextareaChange',
+      'change:pds-textarea:Ship it',
+    ]);
+  });
+});
