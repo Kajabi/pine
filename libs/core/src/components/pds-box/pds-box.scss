@@ -9,9 +9,10 @@ pds-box {
 
   display: block;
 
-  // Element selector outranks the display classes below, which beat the browser's own [hidden] rule
+  // Element selector outranks the display classes below, which beat the browser's own [hidden] rule.
+  // until-found is left to the browser, which keeps the box so find-in-page can reveal it.
   /* stylelint-disable-next-line selector-no-qualifying-type */
-  &[hidden] {
+  &[hidden]:not([hidden='until-found' i]) {
     display: none;
   }
 }
