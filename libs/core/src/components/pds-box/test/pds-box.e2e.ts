@@ -479,6 +479,7 @@ describe('pds-box hidden', () => {
 
   const newHiddenBoxesPage = async () => {
     const page = await newE2EPage();
+    await page.setViewport({ width: 1000, height: 800 });
     await page.setContent(
       names.map((name) => `<pds-box data-variant="${name}" ${variants[name].attributes} hidden></pds-box>`).join(''),
     );
