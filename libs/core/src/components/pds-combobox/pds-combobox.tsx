@@ -2462,12 +2462,15 @@ export class PdsCombobox implements BasePdsProps {
    * restore is skipped instead of yanking it back to the trigger. Focus that fell back to `<body>`
    * or to the combobox's own host element in the meantime -- the browser's default when this same
    * teardown removed whatever actually held it, such as a filter input or a body-portaled panel --
-   * doesn't count as that, and still gets restored to the trigger.
+   * doesn't count as that, and still gets restored to the trigger. The host is read from the
+   * combobox's own root, since inside another component's shadow DOM `document.activeElement` is
+   * that component's host instead.
    */
   private restoreFocusToTrigger() {
     setTimeout(() => {
       const active = document.activeElement;
-      if (active && active !== document.body && active !== this.el && active !== this.inputEl && active !== this.triggerEl) return;
+      const rootActive = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
+      if (active && active !== document.body && rootActive !== this.el) return;
 
       if (this.inputEl) {
         this.inputEl.focus({ preventScroll: true });
@@ -2507,17 +2510,18 @@ export class PdsCombobox implements BasePdsProps {
    * selected option or the first enabled one once there's something to highlight it (nothing is
    * highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't
    * turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers.
-   * Does nothing while already open, disabled, or while the host is hidden (e.g. `display: none`)
-   * -- nothing would be able to focus out of it again to close it.
+   * Does nothing while already open, disabled, or while the trigger can't take focus (a hidden,
+   * `inert` or `visibility: hidden` host) -- nothing would be able to focus out of it again to
+   * close it.
    */
   @Method()
   async open() {
     if (this.disabled || this.isOpen) return;
-    // checkVisibility is undefined in Stencil's mock-doc test environment; skip the guard there
-    // rather than fail every spec test that opens the dropdown.
-    if (this.el.checkVisibility && !this.el.checkVisibility()) return;
 
     this.setFocus();
+    // Read from the combobox's own root: document.activeElement stops at the outermost shadow
+    // host. Stencil's mock-doc doesn't move focus, so spec tests skip the check.
+    if (!isSpecTest() && (this.el.getRootNode() as Document | ShadowRoot).activeElement !== this.el) return;
     this.openDropdown();
     if (this.trigger === 'button' || this.trigger === 'chip') {
       this.isArrowKeyNavigationMode = true;
