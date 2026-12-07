@@ -527,13 +527,19 @@ describe('pds-box hidden', () => {
   it('hides the box from its own styles, without Pine\'s global stylesheet', async () => {
     const page = await newHydratedPage(hiddenBoxes);
     expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
-    const hidingSelectors = await page.$eval('pds-box', (box) =>
-      Array.from(document.styleSheets)
+    const hidingSelectors = await page.$eval('pds-box', (box) => {
+      const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
+        Array.from(rules).flatMap((rule) => {
+          if (rule instanceof CSSStyleRule) return [rule];
+          return rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [];
+        });
+
+      return Array.from(document.styleSheets)
         .concat(document.adoptedStyleSheets)
-        .flatMap((sheet) => Array.from(sheet.cssRules))
-        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.style.display === 'none' && box.matches(rule.selectorText))
-        .map((rule) => rule.selectorText),
-    );
+        .flatMap((sheet) => styleRules(sheet.cssRules))
+        .filter((rule) => rule.style.display === 'none' && box.matches(rule.selectorText))
+        .map((rule) => rule.selectorText);
+    });
     expect(hidingSelectors).toEqual(['pds-box[hidden]:not([hidden="until-found" i])']);
 
     await expectHiddenToToggle(page);
