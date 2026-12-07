@@ -2203,17 +2203,17 @@ In this example, a click listener on the Reset button calls `clear()` on the com
 
 ### Programmatic Open and Close
 
-Call `open()` to open the dropdown the same way a click or an opening key on the trigger would — focusing the trigger (a real click or key is already focused there), listing the options, fetching the first page with `async-url` if nothing has loaded yet, and highlighting the selected option or the first one. Call `close()` to close it without picking anything, the same way losing focus would; an uncommitted typed filter reverts to the selected option's label, and focus returns to the trigger if it was inside the dropdown. Both do nothing when the dropdown is already in that state, and `open()` does nothing while `disabled`.
+Call `open()` to open the dropdown the same way a click on the trigger would — focusing the trigger, listing the options, fetching the first page with `async-url` if nothing has loaded yet, and highlighting the selected option or the first enabled one once there's something to highlight (nothing is highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers. Call `close()` to close it without picking anything, the same way losing focus would; an uncommitted typed filter reverts to the selected option's label, and focus returns to the trigger if it was inside the dropdown. Both do nothing when the dropdown is already in that state; `open()` also does nothing while `disabled`, or while the trigger can't take focus, such as a hidden host.
 
-Use these when something other than the trigger itself should open or close the dropdown — for example, a button that reveals a hidden combobox and opens it in the same action, instead of requiring a second click.
+Use these when something other than the trigger itself should open or close the dropdown — for example, a toolbar button that opens it without a click on the trigger, or a step in a guided flow that closes it once a choice is made elsewhere.
 
-In this example, the "Reveal and open" button shows the combobox and opens it; "Close" closes it without picking an option.
+In this example, "Open" opens the dropdown; "Close" closes it without picking an option.
 
 <DocCanvas
   mdxSource={{
-    webComponent: `<pds-button id="combobox-open-reveal" variant="secondary" size="small">Reveal and open</pds-button>
+    webComponent: `<pds-button id="combobox-open-open" variant="secondary" size="small">Open</pds-button>
 
-<pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal" style="display: none;">
+<pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal">
   <option value="cat">Cat</option>
   <option value="dog">Dog</option>
   <option value="panda">Panda</option>
@@ -2222,36 +2222,24 @@ In this example, the "Reveal and open" button shows the combobox and opens it; "
 <pds-button id="combobox-open-close" variant="secondary" size="small">Close</pds-button>
 
 <script>
-  document.querySelector('#combobox-open-reveal').addEventListener('click', () => {
-    const combobox = document.querySelector('#combobox-open');
-    combobox.style.display = '';
-    combobox.open();
+  document.querySelector('#combobox-open-open').addEventListener('click', () => {
+    document.querySelector('#combobox-open').open();
   });
   document.querySelector('#combobox-open-close').addEventListener('click', () => {
     document.querySelector('#combobox-open').close();
   });
 </script>`,
     react: `const comboboxRef = useRef(null);
-const [revealed, setRevealed] = useState(false);
 
-<PdsButton
-  variant="secondary"
-  size="small"
-  onClick={() => {
-    setRevealed(true);
-    comboboxRef.current?.open();
-  }}
->
-  Reveal and open
+<PdsButton variant="secondary" size="small" onClick={() => comboboxRef.current?.open()}>
+  Open
 </PdsButton>
 
-{revealed && (
-  <PdsCombobox ref={comboboxRef} componentId="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal">
-    <option value="cat">Cat</option>
-    <option value="dog">Dog</option>
-    <option value="panda">Panda</option>
-  </PdsCombobox>
-)}
+<PdsCombobox ref={comboboxRef} componentId="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal">
+  <option value="cat">Cat</option>
+  <option value="dog">Dog</option>
+  <option value="panda">Panda</option>
+</PdsCombobox>
 
 <PdsButton variant="secondary" size="small" onClick={() => comboboxRef.current?.close()}>
   Close
@@ -2259,14 +2247,11 @@ const [revealed, setRevealed] = useState(false);
   }}
 >
   <div>
-    <pds-button id="combobox-open-reveal" variant="secondary" size="small" onClick={() => {
+    <pds-button id="combobox-open-open" variant="secondary" size="small" onClick={() => {
       const el = document.querySelector('#combobox-open');
-      if (el) {
-        el.style.display = '';
-        el.open();
-      }
-    }}>Reveal and open</pds-button>
-    <pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal" style={{ display: 'none', marginTop: 'var(--pine-dimension-sm)' }}>
+      if (el) el.open();
+    }}>Open</pds-button>
+    <pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal" style={{ marginTop: 'var(--pine-dimension-sm)' }}>
       <option value="cat">Cat</option>
       <option value="dog">Dog</option>
       <option value="panda">Panda</option>
