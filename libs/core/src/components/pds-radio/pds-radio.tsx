@@ -178,7 +178,8 @@ export class PdsRadio {
 
   // The input shares the host's tree, so the host's IDs resolve from it as they are, even to elements added later.
   private describedBy(): string | undefined {
-    const hostIds = this.el.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+    // HTML splits ID lists on ASCII whitespace only, and an ID may contain a no-break space.
+    const hostIds = this.el.getAttribute('aria-describedby')?.split(/[\t\n\f\r ]+/) ?? [];
     const ids = [...hostIds, assignDescription(this.componentId, this.invalid, this.helperMessage, this.errorMessage)];
     return [...new Set(ids.filter(Boolean))].join(' ') || undefined;
   }
