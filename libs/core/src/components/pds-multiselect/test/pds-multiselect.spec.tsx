@@ -3824,3 +3824,47 @@ describe('pds-multiselect moved or removed while open', () => {
     expect(stops[0]).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('native change event', () => {
+  const render = async () => {
+    const page = await newSpecPage({ components: [PdsMultiselect], html: `<pds-multiselect component-id="tags"></pds-multiselect>` });
+    page.rootInstance.internalOptions = [
+      { id: '1', text: 'Option 1' },
+      { id: '2', text: 'Option 2' },
+    ];
+    await page.waitForChanges();
+    return page;
+  };
+
+  it('fires a bubbling change from the host after pdsMultiselectChange, with the new values', async () => {
+    const page = await render();
+    const events: string[] = [];
+    page.root?.addEventListener('pdsMultiselectChange', () => events.push('pdsMultiselectChange'));
+    page.doc.addEventListener('change', (event) => {
+      const target = event.target as HTMLPdsMultiselectElement;
+      events.push(`change:${target.tagName.toLowerCase()}:${[...target.value].join(',')}`);
+    });
+
+    page.rootInstance.toggleOption({ id: '1', text: 'Option 1' });
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsMultiselectChange', 'change:pds-multiselect:1']);
+  });
+
+  it('does not fire change from clear(), as setting the value from script does not', async () => {
+    const page = await render();
+    page.rootInstance.toggleOption({ id: '1', text: 'Option 1' });
+    await page.waitForChanges();
+
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsMultiselectChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    await (page.root as HTMLPdsMultiselectElement).clear();
+    await page.waitForChanges();
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+});

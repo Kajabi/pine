@@ -577,3 +577,34 @@ describe('pds-switch', () => {
     });
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsSwitchChange, with the new checked state', async () => {
+    const page = await newSpecPage({ components: [PdsSwitch], html: `<pds-switch component-id="opt-in" label="Opt in"></pds-switch>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsSwitchChange', () => events.push('pdsSwitchChange'));
+    page.doc.addEventListener('change', (event) => {
+      const target = event.target as HTMLElement & { checked: boolean };
+      events.push(`change:${target.tagName.toLowerCase()}:${target.checked}`);
+    });
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsSwitchChange', 'change:pds-switch:true']);
+  });
+
+  it('does not fire change while disabled', async () => {
+    const page = await newSpecPage({ components: [PdsSwitch], html: `<pds-switch component-id="opt-in" label="Opt in" disabled></pds-switch>` });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});

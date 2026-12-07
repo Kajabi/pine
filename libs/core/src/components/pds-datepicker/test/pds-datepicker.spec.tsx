@@ -587,3 +587,39 @@ describe('pds-datepicker', () => {
     });
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsDatepickerChange, with the picked value', async () => {
+    const page = await newSpecPage({
+      components: [PdsDatepicker, PdsInput],
+      html: `<pds-datepicker component-id="due" value="2026-12-10"></pds-datepicker>`,
+    });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsDatepickerChange', () => events.push('pdsDatepickerChange'));
+    page.doc.addEventListener('change', (event) => {
+      if (event.target !== page.root) return;
+      events.push(`change:${(event.target as HTMLPdsDatepickerElement).value}`);
+    });
+
+    await (page.root as HTMLPdsDatepickerElement).open();
+    await page.waitForChanges();
+    (cal(page)?.querySelector('[data-date="2026-12-20"]') as HTMLElement).click();
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsDatepickerChange', 'change:2026-12-20']);
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({
+      components: [PdsDatepicker, PdsInput],
+      html: `<pds-datepicker component-id="due"></pds-datepicker>`,
+    });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsDatepickerElement).value = '2026-12-25';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});

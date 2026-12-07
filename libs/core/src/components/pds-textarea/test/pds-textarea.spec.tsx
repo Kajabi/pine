@@ -1145,3 +1145,22 @@ it('should set focus on the input element when setFocus is called', async() => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsTextareaChange, with the new value', async () => {
+    const page = await newSpecPage({ components: [PdsTextarea], html: `<pds-textarea component-id="notes"></pds-textarea>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsTextareaChange', () => events.push('pdsTextareaChange'));
+    page.doc.addEventListener('change', (event) => {
+      events.push(`change:${(event.target as HTMLElement).tagName.toLowerCase()}:${(event.target as HTMLPdsTextareaElement).value}`);
+    });
+
+    const textarea = page.root?.shadowRoot?.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = 'typed';
+    textarea.dispatchEvent(new Event('input'));
+    textarea.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsTextareaChange', 'change:pds-textarea:typed']);
+  });
+});

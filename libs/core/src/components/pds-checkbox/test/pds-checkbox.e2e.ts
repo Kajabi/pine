@@ -736,3 +736,22 @@ describe('pds-checkbox pill variant', () => {
     expect(after.height).toBe(before.height);
   });
 });
+
+describe('pds-checkbox native change event', () => {
+  it('reaches a change listener on its form when the user toggles it', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-checkbox component-id="opt-in" label="Opt in" name="opt_in"></pds-checkbox></form>');
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLPdsCheckboxElement;
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.checked}`);
+      });
+    });
+
+    await (await page.find('pds-checkbox >>> input')).click();
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-checkbox:true']);
+  });
+});

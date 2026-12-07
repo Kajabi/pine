@@ -1127,3 +1127,33 @@ describe('pds-input', () => {
     }
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsChange, with the new value', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsChange', () => events.push('pdsChange'));
+    page.doc.addEventListener('change', (event) => {
+      events.push(`change:${(event.target as HTMLPdsInputElement).tagName.toLowerCase()}:${(event.target as HTMLPdsInputElement).value}`);
+    });
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.value = 'typed';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsChange', 'change:pds-input:typed']);
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsInputElement).value = 'set';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});

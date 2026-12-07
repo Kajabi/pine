@@ -480,3 +480,34 @@ describe('pds-checkbox pill variant', () => {
     );
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsCheckboxChange, with the new checked state', async () => {
+    const page = await newSpecPage({ components: [PdsCheckbox], html: `<pds-checkbox component-id="opt-in" label="Opt in"></pds-checkbox>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsCheckboxChange', () => events.push('pdsCheckboxChange'));
+    page.doc.addEventListener('change', (event) => {
+      const target = event.target as HTMLElement & { checked: boolean };
+      events.push(`change:${target.tagName.toLowerCase()}:${target.checked}`);
+    });
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsCheckboxChange', 'change:pds-checkbox:true']);
+  });
+
+  it('does not fire change while disabled', async () => {
+    const page = await newSpecPage({ components: [PdsCheckbox], html: `<pds-checkbox component-id="opt-in" label="Opt in" disabled></pds-checkbox>` });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});
