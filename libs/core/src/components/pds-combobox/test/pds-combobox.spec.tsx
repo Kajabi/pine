@@ -5610,6 +5610,190 @@ describe('pds-combobox validation messages', () => {
   });
 });
 
+describe('pds-combobox required', () => {
+  const DEFAULT_MESSAGE = 'Please select an option.';
+
+  const setUp = async (attributes = 'required') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="animal" name="animal" label="Animal" ${attributes}></pds-combobox>`,
+    });
+    page.root.options = [
+      { id: 'cat', text: 'Cat' },
+      { id: 'dog', text: 'Dog' },
+    ];
+    await page.waitForChanges();
+    const setValidity = jest.fn();
+    page.rootInstance.internals = { setFormValue: jest.fn(), setValidity };
+    const trigger = page.root.shadowRoot.querySelector('input');
+    return { page, component: page.rootInstance, setValidity, trigger };
+  };
+
+  const lastCall = (mock: jest.Mock) => mock.mock.calls[mock.mock.calls.length - 1];
+
+  const act = (page: { waitForChanges: () => Promise<void> }, change: () => unknown) =>
+    withFormAssociationEnabled(async () => {
+      await change();
+      await page.waitForChanges();
+    });
+
+  it.each([
+    ['input', '', 'input'],
+    ['button', 'trigger="button" mode="select-only"', '.pds-combobox__button-trigger'],
+    ['chip', 'trigger="chip" mode="select-only"', '.pds-combobox__chip-trigger'],
+  ])('reports valueMissing with the default message, anchored to the %s trigger', async (_, attributes, selector) => {
+    const { page, component, setValidity } = await setUp(`required ${attributes}`);
+    const trigger = page.root.shadowRoot.querySelector(selector);
+    expect(trigger).not.toBeNull();
+
+    await act(page, () => component.clear());
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('reports the required-message text', async () => {
+    const { page, component, setValidity, trigger } = await setUp('required required-message="Choisissez une option."');
+
+    await act(page, () => component.clear());
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, 'Choisissez une option.', trigger]);
+  });
+
+  it('falls back to the default for an empty required-message attribute', async () => {
+    const { page, component, setValidity, trigger } = await setUp('required required-message=""');
+
+    await act(page, () => component.clear());
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a whitespace-only string', '   '],
+    ['null', null],
+    ['undefined', undefined],
+  ])('falls back to the default for %s', async (_, value) => {
+    const { page, setValidity, trigger } = await setUp('required required-message="Choose one."');
+
+    await act(page, () => {
+      (page.root as any).requiredMessage = value;
+    });
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('reports the new message when required-message changes', async () => {
+    const { page, setValidity, trigger } = await setUp();
+
+    await act(page, () => page.root.setAttribute('required-message', 'Choisissez une option.'));
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, 'Choisissez une option.', trigger]);
+  });
+
+  it('updates validity when required is turned off and back on', async () => {
+    const { page, setValidity, trigger } = await setUp();
+
+    await act(page, () => {
+      page.root.required = false;
+    });
+    expect(lastCall(setValidity)).toEqual([{}]);
+
+    await act(page, () => {
+      page.root.required = true;
+    });
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('is valid once an option is picked, and missing again after clear()', async () => {
+    const { page, component, setValidity, trigger } = await setUp();
+
+    await act(page, () => component.handleOptionClick(component.optionEls[1]));
+    expect(lastCall(setValidity)).toEqual([{}]);
+
+    await act(page, () => component.clear());
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('is valid with a value set from script, and missing again when it is emptied', async () => {
+    const { page, setValidity, trigger } = await setUp();
+
+    await act(page, () => {
+      page.root.value = 'dog';
+    });
+    expect(lastCall(setValidity)).toEqual([{}]);
+
+    await act(page, () => {
+      page.root.value = '';
+    });
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('is valid while disabled, and missing again once enabled', async () => {
+    const { page, setValidity, trigger } = await setUp();
+
+    await act(page, () => {
+      page.root.disabled = true;
+    });
+    expect(lastCall(setValidity)).toEqual([{}]);
+
+    await act(page, () => {
+      page.root.disabled = false;
+    });
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('is valid while a disabled fieldset disables it, and missing again once enabled', async () => {
+    const { page, component, setValidity, trigger } = await setUp();
+    const fieldset = page.doc.createElement('fieldset');
+    page.root.parentNode.insertBefore(fieldset, page.root);
+    fieldset.appendChild(page.root);
+    fieldset.setAttribute('disabled', '');
+
+    await act(page, () => component.formDisabledCallback(true));
+    expect(lastCall(setValidity)).toEqual([{}]);
+
+    fieldset.removeAttribute('disabled');
+    await act(page, () => component.formDisabledCallback(false));
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('is missing after a form reset, even with a value before it', async () => {
+    const { page, component, setValidity, trigger } = await setUp('required value="dog"');
+
+    await act(page, () => component.formResetCallback());
+
+    expect(lastCall(setValidity)).toEqual([{ valueMissing: true }, DEFAULT_MESSAGE, trigger]);
+  });
+
+  it('reports valid on every update without required', async () => {
+    const { page, component, setValidity } = await setUp('');
+
+    await act(page, () => component.clear());
+    await act(page, () => {
+      page.root.disabled = true;
+    });
+
+    expect(setValidity.mock.calls.length).toBeGreaterThan(0);
+    expect(setValidity.mock.calls.every(call => call.length === 1 && Object.keys(call[0]).length === 0)).toBe(true);
+  });
+
+  it.each([
+    ['input', ''],
+    ['button', 'trigger="button" mode="select-only"'],
+    ['chip', 'trigger="chip" mode="select-only"'],
+  ])('renders the %s trigger the same with or without required', async (_, attributes) => {
+    const render = async (extra: string) => {
+      const { root } = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="animal" label="Animal" ${attributes} ${extra}><option value="cat">Cat</option></pds-combobox>`,
+      });
+      return root.shadowRoot.innerHTML;
+    };
+
+    expect(await render('required')).toBe(await render(''));
+  });
+});
+
 describe('pds-combobox truncate', () => {
   const LONG = 'Assessment for the quarterly onboarding cohort';
 

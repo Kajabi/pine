@@ -4671,6 +4671,258 @@ describe('pds-combobox form reset', () => {
   });
 });
 
+describe('pds-combobox required', () => {
+  const DEFAULT_MESSAGE = 'Please select an option.';
+  const MISSING = { valueMissing: true, message: DEFAULT_MESSAGE, formValid: false };
+  const VALID = { valueMissing: false, message: '', formValid: true };
+  type WithInternals = HTMLPdsComboboxElement & { testInternals?: ElementInternals };
+
+  // A form-associated element's validity lives on its ElementInternals, which the host doesn't expose.
+  const exposeInternals = (page: E2EPage) =>
+    page.evaluateOnNewDocument(() => {
+      const attach = HTMLElement.prototype.attachInternals;
+      HTMLElement.prototype.attachInternals = function (this: WithInternals) {
+        const internals = attach.call(this);
+        this.testInternals = internals;
+        return internals;
+      };
+    });
+
+  const setUp = async (attributes = 'required', options = '<option value="cat">Cat</option><option value="dog">Dog</option>') => {
+    const page = await newE2EPage();
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    // The test build fetches named icons, such as the input trigger's, from a path it doesn't serve.
+    page.on('console', message => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
+    });
+    await exposeInternals(page);
+    await page.setContent(`
+      <form>
+        <pds-combobox component-id="animal" label="Animal" name="animal" ${attributes}>${options}</pds-combobox>
+        <button type="submit">Save</button>
+      </form>
+    `);
+    await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+    await page.waitForChanges();
+    return { page, errors };
+  };
+
+  const state = (page: E2EPage) =>
+    page.$eval('pds-combobox', (el: WithInternals) => ({
+      valueMissing: el.testInternals!.validity.valueMissing,
+      message: el.testInternals!.validationMessage,
+      formValid: el.closest('form')!.checkValidity(),
+    }));
+
+  const update = async (page: E2EPage, change: (el: HTMLPdsComboboxElement) => unknown) => {
+    await page.$eval('pds-combobox', change);
+    await page.waitForChanges();
+  };
+
+  const pickDog = async (page: E2EPage) => {
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
+    await page.waitForChanges();
+  };
+
+  it('is missing with the default message while nothing is selected, with no errors or axe violations', async () => {
+    const { page, errors } = await setUp();
+
+    expect(await state(page)).toEqual(MISSING);
+    expect(errors).toEqual([]);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('blocks submission until an option is picked', async () => {
+    const { page } = await setUp();
+    await page.evaluate(() => {
+      const log: string[] = [];
+      (window as unknown as { log: string[] }).log = log;
+      const form = document.querySelector('form')!;
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        log.push(`submit:${new FormData(form).get('animal')}`);
+      });
+      document.querySelector('pds-combobox')!.addEventListener('invalid', () => log.push('invalid'));
+    });
+    const log = () => page.evaluate(() => (window as unknown as { log: string[] }).log);
+
+    await page.click('button[type="submit"]');
+    await page.waitForChanges();
+    expect(await log()).toEqual(['invalid']);
+
+    await pickDog(page);
+    await page.click('button[type="submit"]');
+    await page.waitForChanges();
+    expect(await log()).toEqual(['invalid', 'submit:dog']);
+  });
+
+  it('is valid once an option is picked, and missing again after clear()', async () => {
+    const { page } = await setUp();
+
+    await pickDog(page);
+    expect(await state(page)).toEqual(VALID);
+
+    await update(page, el => el.clear());
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it('counts typed text only once an option is picked', async () => {
+    const { page } = await setUp();
+    const input = await page.find('pds-combobox >>> input');
+
+    await input.type('do');
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(MISSING);
+
+    // "do" leaves Dog as the only option listed.
+    await (await page.find('pds-combobox >>> [data-option-index="0"]')).click();
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(VALID);
+
+    await input.type('xyz');
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(VALID);
+  });
+
+  it('is valid with a value it starts with', async () => {
+    const { page } = await setUp('required value="dog"');
+
+    expect(await state(page)).toEqual(VALID);
+  });
+
+  it('is valid with a value whose async-url options have not loaded, and missing without one', async () => {
+    const withValue = await setUp('required async-url="/api/animals" value="ada"', '');
+    expect(await state(withValue.page)).toEqual(VALID);
+
+    const withoutValue = await setUp('required async-url="/api/animals"', '');
+    expect(await state(withoutValue.page)).toEqual(MISSING);
+  });
+
+  it('reports required-message, and its new text when it changes', async () => {
+    const { page } = await setUp('required required-message="Choisissez un animal."');
+    expect(await state(page)).toEqual({ ...MISSING, message: 'Choisissez un animal.' });
+
+    await update(page, el => {
+      el.requiredMessage = 'Choisissez une option.';
+    });
+    expect(await state(page)).toEqual({ ...MISSING, message: 'Choisissez une option.' });
+  });
+
+  it('falls back to the default, without throwing, for an empty or null required-message', async () => {
+    const { page, errors } = await setUp('required required-message=""');
+    expect(await state(page)).toEqual(MISSING);
+
+    await update(page, el => {
+      el.requiredMessage = 'Choose one.';
+    });
+    await update(page, el => {
+      (el as HTMLElement & { requiredMessage: string | null }).requiredMessage = null;
+    });
+    expect(await state(page)).toEqual(MISSING);
+    expect(errors).toEqual([]);
+  });
+
+  it('updates when required is turned off and back on', async () => {
+    const { page } = await setUp();
+
+    await update(page, el => {
+      el.required = false;
+    });
+    expect(await state(page)).toEqual(VALID);
+
+    await update(page, el => {
+      el.required = true;
+    });
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it('is valid while the disabled attribute is set, and missing again once it is removed', async () => {
+    const { page } = await setUp('required disabled');
+    expect(await state(page)).toEqual(VALID);
+
+    await update(page, el => el.removeAttribute('disabled'));
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it('is valid while the disabled property is true, and missing again once it is false', async () => {
+    const { page } = await setUp();
+
+    await update(page, el => {
+      el.disabled = true;
+    });
+    expect(await state(page)).toEqual(VALID);
+
+    await update(page, el => {
+      el.disabled = false;
+    });
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it('is valid in a disabled fieldset, and missing again once the fieldset is enabled', async () => {
+    const { page } = await setUp();
+    await page.evaluate(() => {
+      const fieldset = document.createElement('fieldset');
+      const combobox = document.querySelector('pds-combobox')!;
+      combobox.before(fieldset);
+      fieldset.append(combobox);
+      fieldset.disabled = true;
+    });
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(VALID);
+
+    await page.evaluate(() => {
+      document.querySelector('fieldset')!.disabled = false;
+    });
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it('is missing after a form reset, even when it started with a value', async () => {
+    const { page } = await setUp('required value="dog"');
+    expect(await state(page)).toEqual(VALID);
+
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+    expect(await state(page)).toEqual(MISSING);
+  });
+
+  it.each([
+    ['input', '', 'input'],
+    ['button', 'trigger="button" mode="select-only"', '.pds-combobox__button-trigger'],
+    ['button with panel-search', 'trigger="button" mode="select-only" panel-search', '.pds-combobox__button-trigger'],
+    ['chip', 'trigger="chip" mode="select-only"', '.pds-combobox__chip-trigger'],
+  ])('reportValidity() focuses the %s trigger without opening it', async (_, attributes, selector) => {
+    const { page } = await setUp(`required ${attributes}`);
+    // A chip trigger selects its first option on load.
+    await update(page, el => el.clear());
+
+    const report = await page.$eval(
+      'pds-combobox',
+      (el: HTMLPdsComboboxElement, triggerSelector: string) => {
+        const valid = el.closest('form')!.reportValidity();
+        const trigger = el.shadowRoot!.querySelector(triggerSelector)!;
+        return { valid, focused: el.shadowRoot!.activeElement === trigger };
+      },
+      selector,
+    );
+    await page.waitForChanges();
+
+    expect(report).toEqual({ valid: false, focused: true });
+    expect(await page.$eval('pds-combobox', (el, triggerSelector: string) =>
+      el.shadowRoot!.querySelector(triggerSelector)!.getAttribute('aria-expanded'), selector)).toBe('false');
+  });
+
+  it('is valid and submits an empty value without required', async () => {
+    const { page } = await setUp('');
+
+    expect(await state(page)).toEqual(VALID);
+    expect(await page.$eval('form', (form: HTMLFormElement) => new FormData(form).get('animal'))).toBe('');
+  });
+});
+
 describe('pds-combobox Tab out of the open list', () => {
   // The innermost id on the focus path into shadow roots; a trigger's id is its component-id.
   const focusedId = (page: E2EPage) =>
