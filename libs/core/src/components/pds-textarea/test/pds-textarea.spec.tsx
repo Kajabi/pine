@@ -1163,4 +1163,33 @@ describe('native change event', () => {
 
     expect(events).toEqual(['pdsTextareaChange', 'change:pds-textarea:typed']);
   });
+
+  it('does not fire change for a value set from script while focused, though pdsTextareaChange emits on blur', async () => {
+    const page = await newSpecPage({ components: [PdsTextarea], html: `<pds-textarea component-id="notes"></pds-textarea>` });
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsTextareaChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    const textarea = page.root?.shadowRoot?.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.dispatchEvent(new Event('focus'));
+    (page.root as HTMLPdsTextareaElement).value = 'set';
+    await page.waitForChanges();
+    textarea.dispatchEvent(new Event('blur'));
+    await page.waitForChanges();
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({ components: [PdsTextarea], html: `<pds-textarea component-id="notes"></pds-textarea>` });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsTextareaElement).value = 'set';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
 });

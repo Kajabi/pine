@@ -2181,3 +2181,24 @@ describe('pds-datepicker', () => {
     });
   });
 });
+
+describe('pds-datepicker native change event', () => {
+  it('reaches a change listener on its form exactly once when the user types a date and leaves the field', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-datepicker component-id="due" label="Due" name="due"></pds-datepicker><button type="button">Next</button></form>');
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLElement & { value: unknown };
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.value}`);
+      });
+    });
+
+    await (await page.find('pds-datepicker >>> pds-input >>> input')).type('2026-12-20');
+    await page.keyboard.press('Enter');
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-datepicker:2026-12-20']);
+  });
+});

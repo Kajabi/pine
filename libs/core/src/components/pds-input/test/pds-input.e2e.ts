@@ -403,3 +403,25 @@ describe('pds-input reduced motion', () => {
     await expectRespectsReducedMotion(page, 'pds-input', '.pds-input__field');
   });
 });
+
+describe('pds-input native change event', () => {
+  it('reaches a change listener on its form once the user types and leaves the field, and not on reset', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-input component-id="name" label="Name" name="name"></pds-input><button type="button">Next</button></form>');
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLElement & { value: unknown };
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.value}`);
+      });
+    });
+
+    await (await page.find('pds-input >>> input')).type('Ada');
+    await page.keyboard.press('Tab');
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-input:Ada']);
+  });
+});

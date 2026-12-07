@@ -1256,4 +1256,19 @@ describe('native change event', () => {
 
     expect(events).toEqual(['pdsSelectChange', 'change:pds-select:2']);
   });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({ components: [PdsSelect], html: `<pds-select component-id="field-1"></pds-select>` });
+    const option = { value: '2', selected: false } as HTMLOptionElement;
+    page.rootInstance.selectEl = {
+      options: { length: 1, item: () => option, [Symbol.iterator]: function* () { yield option; } },
+    } as unknown as HTMLSelectElement;
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsSelectElement).value = '2';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
 });

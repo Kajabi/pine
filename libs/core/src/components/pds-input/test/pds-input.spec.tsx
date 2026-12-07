@@ -1146,6 +1146,24 @@ describe('native change event', () => {
     expect(events).toEqual(['pdsChange', 'change:pds-input:typed']);
   });
 
+  it('does not fire change for a value set from script while focused, though pdsChange emits on blur', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    (page.root as HTMLPdsInputElement).value = 'set';
+    await page.waitForChanges();
+    input.dispatchEvent(new Event('blur'));
+    await page.waitForChanges();
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+
   it('does not fire change when the value is set from script', async () => {
     const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
     const change = jest.fn();

@@ -5669,6 +5669,21 @@ describe('native change event', () => {
     expect(events).toEqual(['pdsComboboxChange', 'change:pds-combobox:cat']);
   });
 
+  it('does not fire change when the user picks the option already selected', async () => {
+    const page = await render();
+    await pick(page, 'cat');
+
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsComboboxChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    await pick(page, 'cat');
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+
   it('does not fire change from clear(), as setting the value from script does not', async () => {
     const page = await render();
     await pick(page, 'cat');

@@ -3851,6 +3851,20 @@ describe('native change event', () => {
     expect(events).toEqual(['pdsMultiselectChange', 'change:pds-multiselect:1']);
   });
 
+  it('fires change when the user removes a pill', async () => {
+    const page = await render();
+    page.rootInstance.toggleOption({ id: '1', text: 'Option 1' });
+    await page.waitForChanges();
+
+    const values: string[] = [];
+    page.doc.addEventListener('change', (event) => values.push([...(event.target as HTMLPdsMultiselectElement).value].join(',')));
+
+    page.rootInstance.handlePillRemove({ id: '1', text: 'Option 1' })();
+    await page.waitForChanges();
+
+    expect(values).toEqual(['']);
+  });
+
   it('does not fire change from clear(), as setting the value from script does not', async () => {
     const page = await render();
     page.rootInstance.toggleOption({ id: '1', text: 'Option 1' });
