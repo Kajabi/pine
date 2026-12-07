@@ -34,6 +34,8 @@ const BaseTemplate = (args) => html`
   margin-inline-start="${ifDefined(args.marginInlineStart)}"
   margin-inline-end="${ifDefined(args.marginInlineEnd)}"
   margin-block-end="${ifDefined(args.marginBlockEnd)}"
+  max-height="${ifDefined(args.maxHeight)}"
+  max-width="${ifDefined(args.maxWidth)}"
   min-width="${ifDefined(args.minWidth)}"
   offset="${ifDefined(args.offset)}"
   offset-xs="${ifDefined(args.offsetXs)}"

@@ -32,6 +32,7 @@ Box is our primitive layout component. It is intended to be used as a building b
 - Spacing below a heading or paragraph. Use the `gutter` prop on [Text](/docs/components-text--docs).
 - Spacing siblings apart with `margin-*` props. Use `gap` on the parent box.
 - Styling a `pds-row` column. Put border, padding, background and shadow on a `pds-box` inside the column, so they don't replace or enclose the row's gutter.
+- `max-width` on a `pds-row` column. It replaces the cap that comes with the column's `size`, so the column can grow past its share of the row. Put it on a `pds-box` inside the column.
 - Sizing `pds-row` columns with `flex`. A column starts at `width: 100%`, so `flex="grow"`, `flex="none"` or `flex="shrink"` gives an unsized column a full line. Use `size` props.
 - Combining `fit` with `size` or `auto`. Use `size` inside `pds-row` and `fit` everywhere else.
 - A base `size` below `12` on columns that should stack on small screens. The base prop applies at every width, so `size="6"` is half the screen on a phone too. Use a breakpoint size such as `size-md="6"`, and keep a narrow base size for a column that should stay narrow at every width, such as an icon gutter. See [Size](#size).
@@ -43,6 +44,7 @@ Box is our primitive layout component. It is intended to be used as a building b
 - `pds-box` adds no role or semantics. Use headings, lists and landmark elements, such as `nav` or a `pds-container` with `tag`, to structure the content.
 - Reading and focus order follow the DOM order. No `pds-box` prop reorders its children, so write the markup in the order the content should be read.
 - A dashed border is a visual cue only. When a box is an empty placeholder, add text that says what goes there.
+- A `max-height` in `px` doesn't grow with the text size, so enlarged text overflows the box. Set it in `rem`, or let the content set the height.
 
 ## Properties
 
@@ -1062,6 +1064,25 @@ A base `size` below `12` is a narrow column **on the smallest screen** too: `siz
   </pds-box>
 </DocCanvas>
 
+#### Max Width and Max Height
+`max-width` and `max-height` cap the box's size, as any CSS length such as `480px` or `50%`. With [`fit`](#fit), the box fills its parent up to its `max-width`. A box doesn't scroll or clip its content, so content taller than `max-height` overflows it. To cap a page's content at a readable width, use a [Container](/docs/components-layout-container--docs).
+
+<DocCanvas
+  mdxSource={{
+    react: `import { PdsBox } from '@pine-ds/react';
+
+<PdsBox fit maxWidth="480px" border padding="sm">
+  Fills its parent's width, up to 480px
+</PdsBox>`,
+    webComponent: `<pds-box fit max-width="480px" border="true" padding="sm">
+  Fills its parent's width, up to 480px
+</pds-box>`
+  }}>
+  <pds-box fit max-width="480px" border="true" padding="sm">
+    Fills its parent's width, up to 480px
+  </pds-box>
+</DocCanvas>
+
 #### Flex
 The `flex` prop controls how a box grows or shrinks within its container. It accepts both predefined values and custom CSS flex values.
 
@@ -1224,6 +1245,7 @@ Common custom flex patterns:
 - **A box that isn't inside another box** shrinks to its content. Add `fit` (or `display="flex"`) when it should fill its container, such as a page section, a card body or a footer whose `justify-content` should spread its children.
 - **A box in a `direction="column"` parent** stretches to the parent's width, as long as the parent doesn't set `align-items`. Once the parent sets `align-items` to anything other than `stretch`, each child shrinks to its content. Add `fit` to a child that should still span the column.
 - **A column parent sizes to its widest child.** A child with `fit` can only fill what its parent has, so a column that should span the page needs `fit` on the column too.
+- **`max-width` caps the fill.** See [Max Width and Max Height](#max-width-and-max-height).
 - **Don't combine `fit` with `size` or `auto`.** Use `size` inside `pds-row` and `fit` everywhere else.
 
 In a `direction="column"` parent that sets `align-items`, a child without `fit` shrinks to its content, so `justify-content` has no room to work. With `fit`, it spans the column:
