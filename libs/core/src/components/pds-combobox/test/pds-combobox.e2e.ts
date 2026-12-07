@@ -4915,6 +4915,23 @@ describe('pds-combobox required', () => {
       el.shadowRoot!.querySelector(triggerSelector)!.getAttribute('aria-expanded'), selector)).toBe('false');
   });
 
+  it('moves its anchor to the new trigger when trigger changes after load', async () => {
+    const { page } = await setUp();
+
+    await update(page, el => {
+      el.mode = 'select-only';
+      el.trigger = 'button';
+    });
+
+    expect(
+      await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
+        const valid = el.closest('form')!.reportValidity();
+        const trigger = el.shadowRoot!.querySelector('.pds-combobox__button-trigger');
+        return { valid, focused: trigger !== null && el.shadowRoot!.activeElement === trigger };
+      }),
+    ).toEqual({ valid: false, focused: true });
+  });
+
   it('is valid and submits an empty value without required', async () => {
     const { page } = await setUp('');
 
