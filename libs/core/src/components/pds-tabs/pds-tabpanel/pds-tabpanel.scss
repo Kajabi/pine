@@ -13,6 +13,13 @@
   block-size: 100%;
 }
 
+// Tab strips nested in a panel keep their own padding instead of inheriting the outer strip's.
+pds-tabpanel {
+  --pds-tab-padding-block-end: initial;
+  --pds-tab-padding-block-start: initial;
+  --pds-tab-padding-inline: initial;
+}
+
 .pds-tabpanel {
   display: none;
   margin-top: var(--tabs-dimension-panel-margin-top);

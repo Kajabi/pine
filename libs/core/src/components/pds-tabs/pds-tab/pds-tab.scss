@@ -1,4 +1,9 @@
 pds-tab {
+  /**
+   * @prop --pds-tab-padding-block-start: The padding above the tab's label. Set it on `pds-tabs` so every tab in that strip matches. A `pds-tab` with its own value is taller than the rest, and the rest center beside it instead of sitting on the strip's bottom edge. A tab strip nested in a `pds-tabpanel` doesn't inherit it. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the primary variant. Pill tabs, which have a fixed height, ignore it.
+   * @prop --pds-tab-padding-inline: The padding on each side of the tab's label. Set it on `pds-tabs` for every tab in that strip, or on one `pds-tab`. A tab strip nested in a `pds-tabpanel` doesn't inherit it. Defaults to `--pine-dimension-sm` in the availability and filter variants and `0` in the others.
+   * @prop --pds-tab-padding-block-end: The padding below the tab's label. In the primary variant it sits between the label and the active indicator, so the indicator stays on the tab's bottom edge. In the availability variant it sits below the indicator. Set it on `pds-tabs` so every tab in that strip matches. A `pds-tab` with its own value is taller than the rest, and the rest center beside it instead of sitting on the strip's bottom edge. A tab strip nested in a `pds-tabpanel` doesn't inherit it. Defaults to `--pine-dimension-150` in the primary and availability variants and `--pine-dimension-xs` in the filter variant. Pill tabs, which have a fixed height, ignore it.
+   */
   align-items: center;
   display: inline-flex;
   position: relative;
@@ -19,7 +24,6 @@ pds-tab {
   color: inherit;
   cursor: pointer;
   font-family: inherit;
-  padding: var(--pine-dimension-none);
 }
 
 .pds-tab {
@@ -28,6 +32,9 @@ pds-tab {
   align-items: center;
   color: var(--pine-color-text-secondary);
   display: inline-flex;
+  padding-block-end: var(--pine-dimension-none);
+  padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-none));
+  padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-none));
   position: relative;
   text-decoration: none;
   white-space: nowrap;
@@ -66,7 +73,8 @@ pds-tab {
     font-weight: var(--pine-font-weight-medium);
     letter-spacing: var(--pine-letter-spacing);
     line-height: var(--pine-line-height-body);
-    padding-block-end: 11px;
+    // Padding the label rather than the tab keeps the primary indicator on the tab's bottom edge.
+    padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-150));
     position: relative;
 
     &::after {
@@ -93,7 +101,9 @@ pds-tab {
     background-color: var(--color-background-tab);
     border-radius: calc(var(--pine-dimension-xs) * 1.25) calc(var(--pine-dimension-xs) * 1.25) var(--pine-dimension-none) var(--pine-dimension-none);
     color: var(--pine-color-text-secondary);
-    padding: 8px 16px 13px;
+    padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-150));
+    padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
+    padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
     &.is-active,
     &[aria-selected='true'] {
@@ -126,7 +136,7 @@ pds-tab {
   }
 
   .pds-tab__content {
-    padding-block-end: 7px;
+    padding-block-end: var(--pine-dimension-xs);
   }
 
   .pds-tab-edge {
@@ -168,7 +178,9 @@ pds-tab {
     background-color: var(--pine-color-background-muted);
     border-radius: 50px;
     color: var(--pine-color-text);
-    padding: 6px 15px;
+    padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-xs));
+    padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
+    padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
     &.is-active,
     &[aria-selected='true'] {
@@ -217,6 +229,8 @@ pds-tab {
     flex: 1;
     height: 34px;
     justify-content: center;
+    // The height is fixed, so block padding would only push the label off-center.
+    padding-block: var(--pine-dimension-none);
 
     .pds-tab__content {
       align-items: center;
