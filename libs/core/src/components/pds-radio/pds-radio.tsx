@@ -160,6 +160,8 @@ export class PdsRadio {
     this.hostKeeper.connect(this.el);
     // Expose type property on the element instance to match native form element behavior
     exposeTypeProperty(this.el, () => this._type);
+    // An aria-describedby set while the radio was detached never reaches the observer.
+    forceUpdate(this);
 
     if (typeof MutationObserver === 'undefined') return;
 
