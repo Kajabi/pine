@@ -2135,6 +2135,124 @@ describe('pds-combobox', () => {
       expect(component.filteredItems).toHaveLength(3);
       expect(component.highlightedIndex).toBe(-1);
     });
+
+    it('open opens the dropdown, the same as a click on the trigger', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      expect(component.isOpen).toBe(false);
+
+      await component.open();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(true);
+    });
+
+    it('open does nothing while already open', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      component.isOpen = true;
+      component.highlightedIndex = 2;
+      await page.waitForChanges();
+
+      await component.open();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(true);
+      expect(component.highlightedIndex).toBe(2);
+    });
+
+    it('open does nothing while disabled', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox" disabled></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+
+      await component.open();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(false);
+    });
+
+    it('open sets arrow-key navigation mode for the button trigger', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox" trigger="button"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+
+      await component.open();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(true);
+      expect((component as any).isArrowKeyNavigationMode).toBe(true);
+    });
+
+    it('close closes an open dropdown', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      component.isOpen = true;
+      await page.waitForChanges();
+
+      await component.close();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(false);
+    });
+
+    it('close does nothing while already closed', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      component.highlightedIndex = 3;
+      await page.waitForChanges();
+
+      await component.close();
+      await page.waitForChanges();
+
+      expect(component.highlightedIndex).toBe(3);
+    });
+
+    it('close reverts an uncommitted typed filter to the selected option label', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      const mockOptions = [createMockOption('cat', 'Cat')];
+      component.optionEls = mockOptions;
+      component.allItems = mockOptions;
+      (component as any).setSelectedOption(mockOptions[0]);
+      component.value = 'cat';
+      component.isOpen = true;
+      component.displayText = 'ca';
+      await page.waitForChanges();
+
+      await component.close();
+      await page.waitForChanges();
+
+      expect(component.isOpen).toBe(false);
+      expect(component.displayText).toBe('Cat');
+      expect(component.value).toBe('cat');
+    });
   });
 
   describe('Combined Features', () => {

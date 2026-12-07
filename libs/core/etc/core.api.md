@@ -310,6 +310,7 @@ export namespace Components {
         "chipLarge": boolean;
         "chipSentiment": ChipSentimentType;
         "clear": () => Promise<void>;
+        "close": () => Promise<void>;
         "componentId": string;
         "customOptionLayouts": boolean;
         "customTriggerContent": boolean;
@@ -335,6 +336,7 @@ export namespace Components {
         "mode": 'filter' | 'select-only';
         "name"?: string;
         "noOptionsFoundLabel": string;
+        "open": () => Promise<void>;
         "options"?: ComboboxOption[];
         "panelSearch": boolean;
         "placeholder"?: string;

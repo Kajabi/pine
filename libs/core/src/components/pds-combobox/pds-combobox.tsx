@@ -2491,6 +2491,47 @@ export class PdsCombobox implements BasePdsProps {
     }
   }
 
+  /**
+   * Opens the dropdown, the same as a click or an opening key on the trigger: lists the options,
+   * fetches the first page with `async-url` if nothing has loaded, and highlights the selected
+   * option or the first one. Does nothing while already open or disabled.
+   */
+  @Method()
+  async open() {
+    if (this.disabled || this.isOpen) return;
+
+    this.openDropdown();
+    if (this.trigger === 'button' || this.trigger === 'chip') {
+      this.isArrowKeyNavigationMode = true;
+    }
+    setTimeout(() => {
+      this.openDropdownPositioning();
+      if (this.trigger === 'input' && this.expandFilterListWhileOpen && this.inputEl) {
+        this.inputEl.select();
+      }
+    }, 0);
+  }
+
+  /**
+   * Closes the dropdown without picking an option, the same as it closing when focus leaves the
+   * combobox: a typed filter that was never committed reverts to the selected option's label. Does
+   * nothing while already closed.
+   */
+  @Method()
+  async close() {
+    if (!this.isOpen) return;
+
+    this.isOpen = false;
+    this.highlightedIndex = -1;
+    this.clearExpandFilterList();
+    this.isArrowKeyNavigationMode = false;
+    this.updateAriaActiveDescendant();
+
+    if (this.selectedOption && this.displayText !== this.getOptionLabel(this.selectedOption)) {
+      this.displayText = this.getOptionLabel(this.selectedOption);
+    }
+  }
+
   private clearSelection() {
     this.displayText = '';
     this.setSelectedOption(null);

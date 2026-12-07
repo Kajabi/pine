@@ -75,6 +75,18 @@ Type: `Promise<void>`
 
 
 
+### `close() => Promise<void>`
+
+Closes the dropdown without picking an option, the same as it closing when focus leaves the
+combobox: a typed filter that was never committed reverts to the selected option's label. Does
+nothing while already closed.
+
+#### Returns
+
+Type: `Promise<void>`
+
+
+
 ### `getSelectedValue() => Promise<string | null>`
 
 Returns the `value` of the selected option, or `null` when none is selected.
@@ -82,6 +94,18 @@ Returns the `value` of the selected option, or `null` when none is selected.
 #### Returns
 
 Type: `Promise<string>`
+
+
+
+### `open() => Promise<void>`
+
+Opens the dropdown, the same as a click or an opening key on the trigger: lists the options,
+fetches the first page with `async-url` if nothing has loaded, and highlights the selected
+option or the first one. Does nothing while already open or disabled.
+
+#### Returns
+
+Type: `Promise<void>`
 
 
 
