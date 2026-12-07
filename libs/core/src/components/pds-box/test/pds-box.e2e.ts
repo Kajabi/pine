@@ -374,6 +374,14 @@ describe('pds-box layout', () => {
           <pds-box id="none" fit max-width="none"></pds-box>
           <span style="flex: none; width: 200px"></span>
         </div>
+        <div style="display: flex; width: 400px">
+          <pds-box id="none-upper" fit max-width="NONE"></pds-box>
+          <span style="flex: none; width: 200px"></span>
+        </div>
+        <div style="display: flex; width: 400px">
+          <pds-box id="none-padded" fit-md max-width=" None "></pds-box>
+          <span style="flex: none; width: 200px"></span>
+        </div>
       `);
 
       expect(boxes.fixed).toMatchObject({ maxWidth: '300px', width: 300 });
@@ -385,6 +393,8 @@ describe('pds-box layout', () => {
       // In a flex row, fit's min-width keeps the box from shrinking for its sibling.
       expect(boxes.row).toMatchObject({ maxWidth: '300px', width: 300 });
       expect(boxes.none).toMatchObject({ maxWidth: 'none', minWidth: '100%', width: 400 });
+      expect(boxes['none-upper']).toMatchObject({ maxWidth: 'none', minWidth: '100%', width: 400 });
+      expect(boxes['none-padded']).toMatchObject({ maxWidth: 'none', minWidth: '100%', width: 400 });
     });
 
     it('leaves the box\'s sizing unchanged without max-width or max-height, a nested box included', async () => {
