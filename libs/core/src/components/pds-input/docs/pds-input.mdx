@@ -409,6 +409,7 @@ Prepend and append elements are placed outside the input container, next to the 
 
 - Provide a `name` so the value is submitted with the form. An empty field is left out of `FormData`, where a native input would submit an empty string.
 - Use the `value` prop with `onPdsInput` when you need a controlled field; omit `value` for uncontrolled forms.
+- A native `change` event also fires from the component right after `pdsChange`, so a `change` listener on the form or the document hears it, as it would a native `<input>`.
 - A value that fails `required`, `pattern`, `min`, `max`, `step`, `minlength` or its `type`'s check stops the form from submitting, as on a native input. `maxlength` stops people typing past the limit instead. The input doesn't set `invalid` itself, so set `invalid` and `error-message` when you show an error.
 - Resetting the form clears the value to an empty string, not back to the `value` it started with.
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs).
