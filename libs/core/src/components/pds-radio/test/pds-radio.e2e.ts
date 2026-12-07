@@ -338,6 +338,141 @@ describe('pds-radio accessibility', () => {
   });
 });
 
+describe('pds-radio aria-describedby on the host', () => {
+  const render = async (html: string) => {
+    const page = await newE2EPage();
+    await page.setContent(html);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('pds-radio, pds-radio-group, pds-text')).every((el) => el.classList.contains('hydrated')),
+    );
+    return page;
+  };
+
+  const description = async (page: E2EPage, selector = 'pds-radio') => {
+    const input = await page.evaluateHandle((hostSelector) => document.querySelector(`${hostSelector} input`) as HTMLElement, selector);
+    return (await page.accessibility.snapshot({ root: input, interestingOnly: false }))?.description;
+  };
+
+  const describedBy = (page: E2EPage, selector = 'pds-radio') =>
+    page.$eval(`${selector} input`, (input) => input.getAttribute('aria-describedby'));
+
+  const setHostDescribedBy = async (page: E2EPage, value: string | null) => {
+    await page.$eval(
+      'pds-radio',
+      (el, next) => (next === null ? el.removeAttribute('aria-describedby') : el.setAttribute('aria-describedby', next)),
+      value,
+    );
+    await page.waitForChanges();
+  };
+
+  it('describes the input with the text the host points at, then its own message, with no axe violations', async () => {
+    const page = await render(`
+      <pds-text id="plan-note" tag="p">Prices include tax.</pds-text>
+      <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly." aria-describedby="plan-note"></pds-radio>
+    `);
+    expect(await description(page)).toBe('Prices include tax. Billed yearly.');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
+  it('follows a host attribute set after render, changed, then removed', async () => {
+    const page = await render(`
+      <p id="plan-note">Prices include tax.</p>
+      <p id="trial-note">Includes a 14-day trial.</p>
+      <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly."></pds-radio>
+    `);
+
+    await setHostDescribedBy(page, 'plan-note');
+    expect(await description(page)).toBe('Prices include tax. Billed yearly.');
+
+    await setHostDescribedBy(page, 'trial-note plan-note');
+    expect(await description(page)).toBe('Includes a 14-day trial. Prices include tax. Billed yearly.');
+
+    await setHostDescribedBy(page, null);
+    expect(await describedBy(page)).toBe('pro__helper-message');
+    expect(await description(page)).toBe('Billed yearly.');
+  });
+
+  it('follows a host attribute changed while detached, and later changes once reattached', async () => {
+    const page = await render(`
+      <p id="plan-note">Prices include tax.</p>
+      <p id="trial-note">Includes a 14-day trial.</p>
+      <div id="new-parent"></div>
+      <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly."></pds-radio>
+    `);
+
+    await page.evaluate(() => {
+      const radio = document.querySelector('pds-radio')!;
+      radio.remove();
+      radio.setAttribute('aria-describedby', 'plan-note');
+      document.getElementById('new-parent')!.appendChild(radio);
+    });
+    await page.waitForChanges();
+    expect(await description(page)).toBe('Prices include tax. Billed yearly.');
+
+    await setHostDescribedBy(page, 'trial-note');
+    expect(await description(page)).toBe('Includes a 14-day trial. Billed yearly.');
+  });
+
+  it('drops the description entirely once the host attribute is removed with no own message', async () => {
+    const page = await render(`
+      <p id="plan-note">Prices include tax.</p>
+      <pds-radio component-id="pro" label="Pro" aria-describedby="plan-note"></pds-radio>
+    `);
+    expect(await description(page)).toBe('Prices include tax.');
+
+    await setHostDescribedBy(page, null);
+    expect(await describedBy(page)).toBeNull();
+    expect(await description(page)).toBeFalsy();
+  });
+
+  it('keeps its error message after the host IDs once it becomes invalid', async () => {
+    const page = await render(`
+      <p id="plan-note">Prices include tax.</p>
+      <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly." aria-describedby="plan-note"></pds-radio>
+    `);
+
+    await page.$eval('pds-radio', (el: HTMLPdsRadioElement) => {
+      el.errorMessage = 'Pick a plan';
+      el.invalid = true;
+    });
+    await page.waitForChanges();
+
+    expect(await description(page)).toBe('Prices include tax. Pick a plan');
+  });
+
+  it('picks up a described element added after render', async () => {
+    const page = await render('<pds-radio component-id="pro" label="Pro" aria-describedby="late-note"></pds-radio>');
+
+    await page.evaluate(() => {
+      const note = document.createElement('p');
+      note.id = 'late-note';
+      note.textContent = 'Added later.';
+      document.body.appendChild(note);
+    });
+
+    expect(await description(page)).toBe('Added later.');
+  });
+
+  it('describes a radio inside a pds-radio-group and leaves the group description on the group', async () => {
+    const page = await render(`
+      <p id="pro-note">Includes a 14-day trial.</p>
+      <pds-radio-group name="plan" component-id="plan" group-label="Plan" helper-message="You can change plans later.">
+        <pds-radio component-id="free" value="free" label="Free"></pds-radio>
+        <pds-radio component-id="pro" value="pro" label="Pro" helper-message="Billed yearly." aria-describedby="pro-note"></pds-radio>
+      </pds-radio-group>
+    `);
+
+    expect(await description(page, 'pds-radio[component-id="pro"]')).toBe('Includes a 14-day trial. Billed yearly.');
+    expect(await describedBy(page, 'pds-radio[component-id="free"]')).toBeNull();
+    expect(await page.$eval('pds-radio-group', (group) => group.getAttribute('aria-describedby'))).toBe('plan__helper-message');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+});
+
 describe('pds-radio reduced motion', () => {
   it('zeroes out the image-container transition under prefers-reduced-motion', async () => {
     const page = await newE2EPage();
