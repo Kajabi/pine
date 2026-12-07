@@ -338,48 +338,38 @@ describe('pds-radio', () => {
 
 describe('pds-radio aria-describedby on the host', () => {
   const inputDescribedBy = async (html: string) => {
-    const page = await newSpecPage({ components: [PdsRadio], html });
-    return {
-      host: page.root?.getAttribute('aria-describedby'),
-      input: page.root?.querySelector('input')?.getAttribute('aria-describedby'),
-    };
+    const { root } = await newSpecPage({ components: [PdsRadio], html });
+    return root?.querySelector('input')?.getAttribute('aria-describedby');
   };
 
   it('describes the input with the host IDs, then its own helper message, and leaves them on the host', async () => {
-    const { host, input } = await inputDescribedBy(
-      `<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="plan-note pricing"></pds-radio>`,
-    );
+    const { root } = await newSpecPage({
+      components: [PdsRadio],
+      html: `<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="plan-note pricing"></pds-radio>`,
+    });
 
-    expect(input).toBe('plan-note pricing pro__helper-message');
-    expect(host).toBe('plan-note pricing');
+    expect(root?.querySelector('input')?.getAttribute('aria-describedby')).toBe('plan-note pricing pro__helper-message');
+    expect(root?.getAttribute('aria-describedby')).toBe('plan-note pricing');
   });
 
   it('puts its own error message after the host IDs while invalid', async () => {
-    const { input } = await inputDescribedBy(
+    expect(await inputDescribedBy(
       `<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" invalid error-message="Pick a plan" aria-describedby="plan-note"></pds-radio>`,
-    );
-
-    expect(input).toBe('plan-note pro__error-message');
+    )).toBe('plan-note pro__error-message');
   });
 
   it('describes the input with the host IDs alone without a message', async () => {
-    const { input } = await inputDescribedBy(`<pds-radio component-id="pro" label="Pro" aria-describedby="plan-note"></pds-radio>`);
-
-    expect(input).toBe('plan-note');
+    expect(await inputDescribedBy(`<pds-radio component-id="pro" label="Pro" aria-describedby="plan-note"></pds-radio>`)).toBe('plan-note');
   });
 
   it('lists its own message once when the host already names it', async () => {
-    const { input } = await inputDescribedBy(
+    expect(await inputDescribedBy(
       `<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="pro__helper-message plan-note"></pds-radio>`,
-    );
-
-    expect(input).toBe('pro__helper-message plan-note');
+    )).toBe('pro__helper-message plan-note');
   });
 
   it('ignores a blank host attribute', async () => {
-    const { input } = await inputDescribedBy(`<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="  "></pds-radio>`);
-
-    expect(input).toBe('pro__helper-message');
+    expect(await inputDescribedBy(`<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="  "></pds-radio>`)).toBe('pro__helper-message');
   });
 });
 

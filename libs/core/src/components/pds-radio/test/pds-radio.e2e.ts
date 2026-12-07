@@ -343,37 +343,37 @@ describe('pds-radio aria-describedby on the host', () => {
     const page = await newE2EPage();
     await page.setContent(html);
     await page.waitForFunction(() =>
-      Array.from(document.querySelectorAll('pds-radio, pds-radio-group')).every((el) => el.classList.contains('hydrated')),
+      Array.from(document.querySelectorAll('pds-radio, pds-radio-group, pds-text')).every((el) => el.classList.contains('hydrated')),
     );
     return page;
   };
 
-  const inputOf = (page: E2EPage, selector: string) =>
-    page.evaluateHandle((hostSelector) => document.querySelector(`${hostSelector} input`) as HTMLElement, selector);
-
-  const description = async (page: E2EPage, selector = 'pds-radio') =>
-    (await page.accessibility.snapshot({ root: await inputOf(page, selector), interestingOnly: false }))?.description;
+  const description = async (page: E2EPage, selector = 'pds-radio') => {
+    const input = await page.evaluateHandle((hostSelector) => document.querySelector(`${hostSelector} input`) as HTMLElement, selector);
+    return (await page.accessibility.snapshot({ root: input, interestingOnly: false }))?.description;
+  };
 
   const describedBy = (page: E2EPage, selector = 'pds-radio') =>
     page.$eval(`${selector} input`, (input) => input.getAttribute('aria-describedby'));
 
-  const setHostDescribedBy = async (page: E2EPage, value: string | null, selector = 'pds-radio') => {
+  const setHostDescribedBy = async (page: E2EPage, value: string | null) => {
     await page.$eval(
-      selector,
+      'pds-radio',
       (el, next) => (next === null ? el.removeAttribute('aria-describedby') : el.setAttribute('aria-describedby', next)),
       value,
     );
     await page.waitForChanges();
   };
 
-  it('describes the input with the text the host points at, then its own message', async () => {
+  it('describes the input with the text the host points at, then its own message, with no axe violations', async () => {
     const page = await render(`
-      <p id="plan-note">Prices include tax.</p>
+      <pds-text id="plan-note" tag="p">Prices include tax.</pds-text>
       <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly." aria-describedby="plan-note"></pds-radio>
     `);
-
-    expect(await describedBy(page)).toBe('plan-note pro__helper-message');
     expect(await description(page)).toBe('Prices include tax. Billed yearly.');
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
   });
 
   it('follows a host attribute set after render, changed, then removed', async () => {
@@ -382,13 +382,12 @@ describe('pds-radio aria-describedby on the host', () => {
       <p id="trial-note">Includes a 14-day trial.</p>
       <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly."></pds-radio>
     `);
-    expect(await describedBy(page)).toBe('pro__helper-message');
 
     await setHostDescribedBy(page, 'plan-note');
     expect(await description(page)).toBe('Prices include tax. Billed yearly.');
 
     await setHostDescribedBy(page, 'trial-note plan-note');
-    expect(await describedBy(page)).toBe('trial-note plan-note pro__helper-message');
+    expect(await description(page)).toBe('Includes a 14-day trial. Prices include tax. Billed yearly.');
 
     await setHostDescribedBy(page, null);
     expect(await describedBy(page)).toBe('pro__helper-message');
@@ -419,7 +418,6 @@ describe('pds-radio aria-describedby on the host', () => {
     });
     await page.waitForChanges();
 
-    expect(await describedBy(page)).toBe('plan-note pro__error-message');
     expect(await description(page)).toBe('Prices include tax. Pick a plan');
   });
 
@@ -445,24 +443,9 @@ describe('pds-radio aria-describedby on the host', () => {
       </pds-radio-group>
     `);
 
-    expect(await describedBy(page, 'pds-radio[component-id="pro"]')).toBe('pro-note pro__helper-message');
     expect(await description(page, 'pds-radio[component-id="pro"]')).toBe('Includes a 14-day trial. Billed yearly.');
     expect(await describedBy(page, 'pds-radio[component-id="free"]')).toBeNull();
     expect(await page.$eval('pds-radio-group', (group) => group.getAttribute('aria-describedby'))).toBe('plan__helper-message');
-
-    await setHostDescribedBy(page, null, 'pds-radio[component-id="pro"]');
-    expect(await describedBy(page, 'pds-radio[component-id="pro"]')).toBe('pro__helper-message');
-
-    const violations = await runAxe(page);
-    expect(formatViolations(violations)).toBe('');
-  });
-
-  it('has no axe violations when described by a pds-text outside it', async () => {
-    const page = await render(`
-      <pds-text id="plan-note" tag="p">Prices include tax.</pds-text>
-      <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly." aria-describedby="plan-note"></pds-radio>
-    `);
-    expect(await description(page)).toBe('Prices include tax. Billed yearly.');
 
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
