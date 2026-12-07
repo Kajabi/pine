@@ -5756,3 +5756,79 @@ describe('pds-combobox form reset', () => {
     }
   });
 });
+
+describe('native change event', () => {
+  const render = () => newSpecPage({ components: [PdsCombobox], html: `<pds-combobox component-id="pets"></pds-combobox>` });
+  const pick = async (page: Awaited<ReturnType<typeof render>>, value: string) => {
+    const option = createMockOption(value, value);
+    page.rootInstance.optionEls = [option];
+    page.rootInstance.allItems = [option];
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+  };
+
+  it('fires a bubbling change from the host after pdsComboboxChange, with the picked value', async () => {
+    const page = await render();
+    const events: string[] = [];
+    page.root?.addEventListener('pdsComboboxChange', () => events.push('pdsComboboxChange'));
+    page.doc.addEventListener('change', (event) => {
+      events.push(`change:${(event.target as HTMLElement).tagName.toLowerCase()}:${(event.target as HTMLPdsComboboxElement).value}`);
+    });
+
+    await pick(page, 'cat');
+
+    expect(events).toEqual(['pdsComboboxChange', 'change:pds-combobox:cat']);
+  });
+
+  it('does not fire change when the user picks the option already selected', async () => {
+    const page = await render();
+    await pick(page, 'cat');
+
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsComboboxChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    await pick(page, 'cat');
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('reads the picked value on change when the option is picked again after a script cleared the value', async () => {
+    const page = await render();
+    const option = createMockOption('cat', 'cat');
+    page.rootInstance.optionEls = [option];
+    page.rootInstance.allItems = [option];
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+
+    (page.root as HTMLPdsComboboxElement).value = '';
+    await page.waitForChanges();
+
+    const values: string[] = [];
+    page.doc.addEventListener('change', (event) => values.push((event.target as HTMLPdsComboboxElement).value));
+
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+
+    expect(values).toEqual(['cat']);
+    expect((page.root as HTMLPdsComboboxElement).value).toBe('cat');
+  });
+
+  it('does not fire change from clear(), as setting the value from script does not', async () => {
+    const page = await render();
+    await pick(page, 'cat');
+
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsComboboxChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    await (page.root as HTMLPdsComboboxElement).clear();
+    await page.waitForChanges();
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+});

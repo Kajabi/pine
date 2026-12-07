@@ -175,6 +175,7 @@ Use `aria-describedby` on `pds-switch` when the text that describes it sits outs
 - Set `unchecked-value` when the form needs an explicit off value, such as `"0"` for a server that expects one. An unchecked switch then submits it under `name`, so you don't need a hidden input beside it. An empty string submits a blank value. A disabled switch submits nothing, whether `disabled` is set as an attribute or a property.
 - Use `value` (default `"on"`) to differentiate multiple switches that share the same `name`.
 - To react to a toggle, listen for `pdsSwitchChange` (`onPdsSwitchChange` in React) and read the new state from `event.target.checked`.
+- A native `change` event also fires from the component right after `pdsSwitchChange`, so a `change` listener on the form or the document hears it, as it would a native checkbox.
 - `required` doesn't stop the form from submitting while the switch is off. Check it yourself before submitting, and set `invalid` and `error-message` to show the error.
 - Resetting the form doesn't change the switch: it stays on or off, as it was before the reset.
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs).

@@ -587,3 +587,90 @@ describe('pds-datepicker', () => {
     });
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsDatepickerChange, with the picked value', async () => {
+    const page = await newSpecPage({
+      components: [PdsDatepicker, PdsInput],
+      html: `<pds-datepicker component-id="due" value="2026-12-10"></pds-datepicker>`,
+    });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsDatepickerChange', () => events.push('pdsDatepickerChange'));
+    page.doc.addEventListener('change', (event) => {
+      if (event.target !== page.root) return;
+      events.push(`change:${(event.target as HTMLPdsDatepickerElement).value}`);
+    });
+
+    await (page.root as HTMLPdsDatepickerElement).open();
+    await page.waitForChanges();
+    (cal(page)?.querySelector('[data-date="2026-12-20"]') as HTMLElement).click();
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsDatepickerChange', 'change:2026-12-20']);
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({
+      components: [PdsDatepicker, PdsInput],
+      html: `<pds-datepicker component-id="due"></pds-datepicker>`,
+    });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsDatepickerElement).value = '2026-12-25';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  // Text typed with the calendar open is pending until it closes. A close the user didn't cause
+  // still commits it, with pdsDatepickerChange, but a native control would fire no change for it.
+  describe('when a close from script commits a typed date', () => {
+    const typeWithCalendarOpen = async () => {
+      const page = await newSpecPage({
+        components: [PdsDatepicker, PdsInput],
+        html: `<form><pds-datepicker component-id="due" value="2026-12-10"></pds-datepicker></form>`,
+      });
+      const root = page.body.querySelector('pds-datepicker') as HTMLPdsDatepickerElement;
+      const events: string[] = [];
+      root.addEventListener('pdsDatepickerChange', (event: CustomEvent) => events.push(`pdsDatepickerChange:${event.detail.value}`));
+      // On the host, not the document: a removed datepicker is no longer in the document.
+      root.addEventListener('change', () => events.push('change'));
+
+      await root.open();
+      await page.waitForChanges();
+      root.shadowRoot
+        ?.querySelector('pds-input')
+        ?.dispatchEvent(new CustomEvent('pdsInput', { detail: { value: '2026-12-20' } }));
+      await page.waitForChanges();
+      return { page, root, events };
+    };
+
+    it('fires no change on close()', async () => {
+      const { page, root, events } = await typeWithCalendarOpen();
+
+      await root.close();
+      await page.waitForChanges();
+
+      expect(events).toEqual(['pdsDatepickerChange:2026-12-20']);
+    });
+
+    it('fires no change when disabled', async () => {
+      const { page, root, events } = await typeWithCalendarOpen();
+
+      root.disabled = true;
+      await page.waitForChanges();
+
+      expect(events).toEqual(['pdsDatepickerChange:2026-12-20']);
+    });
+
+    it('fires no change when removed', async () => {
+      const { page, root, events } = await typeWithCalendarOpen();
+
+      root.remove();
+      await page.waitForChanges();
+
+      expect(events).toEqual(['pdsDatepickerChange:2026-12-20']);
+    });
+  });
+});

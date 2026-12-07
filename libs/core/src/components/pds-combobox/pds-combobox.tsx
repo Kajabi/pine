@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, h, Host, Prop, State, Watch, Method } from '@stencil/core';
 import type { BasePdsProps } from '@utils/interfaces';
-import { assignDescription, isSpecTest, messageId } from '../../utils/form';
+import { assignDescription, emitNativeChange, isSpecTest, messageId } from '../../utils/form';
 import type { ChipSentimentType } from '@utils/types';
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
@@ -365,6 +365,11 @@ export class PdsCombobox implements BasePdsProps {
    * `button` and `chip` triggers), even the option already selected. `detail` has `value`, the option's `value` as a string.
    * `clear()` emits it too, with an empty `value`, when something was selected or typed. Typing in the field only
    * filters the list and doesn't emit it.
+   *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the component,
+   * its form or the document hears it as it would a native `<select>`. Like a native `<select>`, it doesn't fire when the
+   * user picks the option already selected. `clear()` doesn't fire it either, as setting a native control's value from
+   * script doesn't.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
@@ -2809,13 +2814,19 @@ export class PdsCombobox implements BasePdsProps {
   private handleOptionClick(option: HTMLOptionElement) {
     if (isOptionDisabled(option)) return;
     if (this.selectedIcon === null) this.fadesValueIn = true;
+    // A native select fires no change when the option already selected is picked again.
+    const changed = option.value !== this.value;
     // Update reactive state - single source of truth
     // The @Watch('selectedOption') will handle displayText, value, and form internals
     this.setSelectedOption(option);
+    // Re-picking the option already selected doesn't run the selectedOption watcher, so a value
+    // cleared from script would otherwise stay empty while both change events report the pick.
+    this.value = option.value;
 
     this.isOpen = false;
     this.clearExpandFilterList();
     this.pdsComboboxChange.emit({ value: option.value });
+    if (changed) emitNativeChange(this.el);
   }
 
   /** The row shown while options load: at the top of the list, or of a drilled-in group's options. */

@@ -163,6 +163,7 @@ Wrap related pills in a `fieldset` with a `legend` so the group has a name, and 
 - Set `unchecked-value` when the form needs an explicit off value, such as `"0"` for a server that expects one. An unchecked checkbox then submits it under `name`, so you don't need a hidden input beside it. An empty string submits a blank value. Unlike a hidden input, a disabled checkbox doesn't submit its `unchecked-value`, whether `disabled` is set as an attribute or a property.
 - Give every checkbox in a group a distinct `value` so the server can differentiate selections.
 - To react to a toggle, listen for `pdsCheckboxChange` (`onPdsCheckboxChange` in React) and read the new state from `event.detail.checked`.
+- A native `change` event also fires from the component right after `pdsCheckboxChange`, so a `change` listener on the form or the document hears it, as it would a native checkbox.
 - With `required`, the form won't submit while the box is unchecked, as with a native checkbox. The checkbox doesn't set `invalid` itself, so set `invalid` and `error-message` when you show an error.
 - Resetting the form doesn't change the checkbox: it stays checked or unchecked, as it was before the reset.
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs).

@@ -1,5 +1,5 @@
 import { Component, Element, Event, EventEmitter, h, Host, Method, Prop, State, Watch } from '@stencil/core';
-import { assignDescription, isSpecTest, messageId, reportNativeValidity } from '../../utils/form';
+import { assignDescription, emitNativeChange, isSpecTest, messageId, reportNativeValidity } from '../../utils/form';
 import { inheritAriaAttributes } from '@utils/attributes';
 import type { Attributes } from '@utils/attributes';
 import { InputChangeEventDetail, InputInputEventDetail } from './input-interface';
@@ -72,6 +72,10 @@ export class PdsInput {
   /**
    * Emitted when the user changes the value and then presses `Enter` or leaves the field.
    * `detail` has `value`, as a string, and `event`, the native event behind it, usually `change`.
+   *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<input>`. It doesn't fire for a value set from script, even
+   * when this event does on leaving the field.
    *
    * This event will not emit when programmatically setting the `value` property, unless the field has focus at the time;
    * then it emits when the field loses focus.
@@ -427,8 +431,11 @@ export class PdsInput {
     this.emitInputChange(ev);
   };
 
+  // Only the inner input's own change fires the native one: the blur path below also catches a
+  // value set from script while focused, and a native input fires no change for that.
   private onChangeEvent = (ev: Event) => {
     this.emitValueChange(ev);
+    emitNativeChange(this.el);
   };
 
   private onBlurEvent = (ev: FocusEvent) => {

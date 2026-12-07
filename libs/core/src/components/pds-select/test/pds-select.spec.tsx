@@ -1236,3 +1236,39 @@ describe('option sync', () => {
     expect(frames.has(pending)).toBe(false);
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsSelectChange, with the new value', async () => {
+    const page = await newSpecPage({ components: [PdsSelect], html: `<pds-select component-id="field-1"></pds-select>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsSelectChange', () => events.push('pdsSelectChange'));
+    page.doc.addEventListener('change', (event) => {
+      events.push(`change:${(event.target as HTMLElement).tagName.toLowerCase()}:${(event.target as HTMLPdsSelectElement).value}`);
+    });
+
+    const option = { value: '2', selected: true } as HTMLOptionElement;
+    const select = {
+      options: { length: 1, item: () => option, [Symbol.iterator]: function* () { yield option; } },
+    } as unknown as HTMLSelectElement;
+    page.rootInstance.selectEl = select;
+    page.rootInstance.onSelectUpdate({ target: select } as unknown as Event);
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsSelectChange', 'change:pds-select:2']);
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({ components: [PdsSelect], html: `<pds-select component-id="field-1"></pds-select>` });
+    const option = { value: '2', selected: false } as HTMLOptionElement;
+    page.rootInstance.selectEl = {
+      options: { length: 1, item: () => option, [Symbol.iterator]: function* () { yield option; } },
+    } as unknown as HTMLSelectElement;
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsSelectElement).value = '2';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});

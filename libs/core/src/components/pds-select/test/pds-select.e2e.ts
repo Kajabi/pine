@@ -353,3 +353,33 @@ describe('pds-select after its host classes and styles are stripped', () => {
     await expectStylingSurvivesStrip(page, 'pds-select', { removeAttributes: ['aria-disabled'] });
   });
 });
+
+describe('pds-select native change event', () => {
+  it('reaches a change listener on its form when the user picks an option, and not on reset', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-select component-id="size" label="Size" name="size">
+          <option value="s">Small</option>
+          <option value="m">Medium</option>
+        </pds-select>
+      </form>
+    `);
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLElement & { value: unknown };
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.value}`);
+      });
+    });
+
+    const select = await page.$('pds-select >>> select');
+    await select!.select('m');
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => form.reset());
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-select:m']);
+  });
+});

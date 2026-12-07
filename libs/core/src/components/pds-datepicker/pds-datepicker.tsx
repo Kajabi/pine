@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, h, Host, Method, Prop, State, Watch } from '@stencil/core';
 import { autoUpdate, computePosition, flip, hide, offset, shift, size } from '@floating-ui/dom';
 import { calendarSimple, caretDown, caretLeft, caretRight, check, remove } from '@pine-ds/icons/icons';
-import { isSpecTest } from '../../utils/form';
+import { emitNativeChange, isSpecTest } from '../../utils/form';
 import { formatMessage, resolveLocale } from '../../i18n';
 import type { PlacementType } from '@utils/types';
 import type { DatepickerChangeEventDetail, DatepickerPreset } from './datepicker-interface';
@@ -122,6 +122,8 @@ export class PdsDatepicker {
   private timesBeforeTyping?: [string, string];
   /** Set while the datepicker commits a value itself, as opposed to one set from outside. */
   private committing = false;
+  /** Set while a close that script caused commits pending text: a native control fires no `change` for it. */
+  private commitFromScript = false;
   /** Whether focus is in the datepicker or its calendar, for pdsFocus and pdsBlur. */
   private hasFocus = false;
 
@@ -395,6 +397,9 @@ export class PdsDatepicker {
    * with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has
    * `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.
    *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<input type="date">`.
+   *
    * It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form
    * reset clears the date. This event will not emit when programmatically setting the `value` property.
    */
@@ -453,7 +458,7 @@ export class PdsDatepicker {
    */
   @Method()
   async close() {
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
   }
 
   /**
@@ -534,7 +539,7 @@ export class PdsDatepicker {
   }
 
   disconnectedCallback() {
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
     this.portal?.remove();
   }
 
@@ -713,9 +718,15 @@ export class PdsDatepicker {
     document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
   }
 
-  private closeCalendar(returnFocus: boolean) {
+  /** `fromScript`, for a close the user didn't cause: pending text commits without a native `change`. */
+  private closeCalendar(returnFocus: boolean, { fromScript = false } = {}) {
     if (!this.isOpen) return;
-    this.commitPendingText();
+    this.commitFromScript = fromScript;
+    try {
+      this.commitPendingText();
+    } finally {
+      this.commitFromScript = false;
+    }
     this.timesBeforeTyping = undefined;
 
     this.isOpen = false;
@@ -792,7 +803,10 @@ export class PdsDatepicker {
     // Always, not only when the value changes: fixing a typo back to the same value has to clear
     // the invalid state the form holds, and the value watcher won't fire for an unchanged value.
     this.updateFormValue();
-    if (changed) this.pdsDatepickerChange.emit({ value: next, ...detail });
+    if (!changed) return;
+
+    this.pdsDatepickerChange.emit({ value: next, ...detail });
+    if (!this.commitFromScript) emitNativeChange(this.el);
   }
 
   /** Commits one date, or a range with its start, end and matching preset. */
@@ -1443,7 +1457,7 @@ export class PdsDatepicker {
     // The value may already be empty, so its watcher wouldn't clear typed text.
     this.text = '';
     this.textError = '';
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
     this.updateFormValue();
   }
 
@@ -1451,12 +1465,12 @@ export class PdsDatepicker {
   @Watch('disabled')
   @Watch('readonly')
   protected interactivityChanged() {
-    if (!this.isInteractive) this.closeCalendar(false);
+    if (!this.isInteractive) this.closeCalendar(false, { fromScript: true });
   }
 
   formDisabledCallback(disabled: boolean) {
     this.disabled = disabled;
-    if (disabled) this.closeCalendar(false);
+    if (disabled) this.closeCalendar(false, { fromScript: true });
   }
 
   formStateRestoreCallback(state: string | FormData | null) {

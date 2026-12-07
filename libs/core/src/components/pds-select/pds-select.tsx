@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, Host, h, Prop, Watch } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
-import { assignDescription, isSpecTest, messageId, exposeTypeProperty, reportNativeValidity } from '../../utils/form';
+import { assignDescription, emitNativeChange, isSpecTest, messageId, exposeTypeProperty, reportNativeValidity } from '../../utils/form';
 import { danger, enlarge } from '@pine-ds/icons/icons';
 
 /** The tags of an option list in order, optgroup contents included: equal shapes can be patched in place. */
@@ -124,6 +124,9 @@ export class PdsSelect {
   /**
    * Emitted when the user changes the selection. `detail` is the native `change` event, so read the new value
    * from the select's `value`: a string, or an array with `multiple`.
+   *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<select>`.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
@@ -310,6 +313,7 @@ export class PdsSelect {
     }
 
     this.pdsSelectChange.emit(e as InputEvent);
+    emitNativeChange(this.el);
   };
 
   private onBlur = (ev: FocusEvent) => {

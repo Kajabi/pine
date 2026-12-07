@@ -1127,3 +1127,51 @@ describe('pds-input', () => {
     }
   });
 });
+
+describe('native change event', () => {
+  it('fires a bubbling change from the host after pdsChange, with the new value', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const events: string[] = [];
+    page.root?.addEventListener('pdsChange', () => events.push('pdsChange'));
+    page.doc.addEventListener('change', (event) => {
+      events.push(`change:${(event.target as HTMLPdsInputElement).tagName.toLowerCase()}:${(event.target as HTMLPdsInputElement).value}`);
+    });
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.value = 'typed';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+    await page.waitForChanges();
+
+    expect(events).toEqual(['pdsChange', 'change:pds-input:typed']);
+  });
+
+  it('does not fire change for a value set from script while focused, though pdsChange emits on blur', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const pdsChange = jest.fn();
+    const change = jest.fn();
+    page.root?.addEventListener('pdsChange', pdsChange);
+    page.doc.addEventListener('change', change);
+
+    const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    (page.root as HTMLPdsInputElement).value = 'set';
+    await page.waitForChanges();
+    input.dispatchEvent(new Event('blur'));
+    await page.waitForChanges();
+
+    expect(pdsChange).toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('does not fire change when the value is set from script', async () => {
+    const page = await newSpecPage({ components: [PdsInput], html: `<pds-input component-id="field"></pds-input>` });
+    const change = jest.fn();
+    page.doc.addEventListener('change', change);
+
+    (page.root as HTMLPdsInputElement).value = 'set';
+    await page.waitForChanges();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+});

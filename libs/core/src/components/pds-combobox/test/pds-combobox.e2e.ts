@@ -5049,3 +5049,32 @@ describe('pds-combobox opened from the keyboard before its list renders', () => 
     ).toEqual({ side: 'top', scrollY: 0 });
   });
 });
+
+describe('pds-combobox native change event', () => {
+  it('reaches a change listener on its form when the user picks an option', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <form>
+        <pds-combobox component-id="animal" label="Animal" name="animal">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      </form>
+    `);
+    await page.waitForChanges();
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLPdsComboboxElement;
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.value}`);
+      });
+    });
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-combobox:dog']);
+  });
+});
