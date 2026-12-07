@@ -418,12 +418,16 @@ describe('pds-combobox', () => {
       expect(expanded).toBe('false');
     });
 
-    // A hidden host can't take focus, so open() must not leave the dropdown stuck open with
-    // nothing focused to eventually focus it out and close it again.
-    it("open() does nothing while the host can't take focus, such as a hidden combobox", async () => {
+    // A host that can't take focus must not leave the dropdown stuck open with nothing focused to
+    // eventually focus it out and close it again. checkVisibility() alone passes the last two.
+    it.each([
+      ['hidden', 'style="display: none;"'],
+      ['inert', 'inert'],
+      ['visibility: hidden', 'style="visibility: hidden;"'],
+    ])("open() does nothing while the host can't take focus: %s", async (_how, attributes) => {
       const page = await newE2EPage();
       await page.setContent(`
-        <pds-combobox component-id="animals" label="Animal" style="display: none;">
+        <pds-combobox component-id="animals" label="Animal" ${attributes}>
           <option value="cat">Cat</option>
           <option value="dog">Dog</option>
         </pds-combobox>
@@ -503,6 +507,52 @@ describe('pds-combobox', () => {
       );
 
       expect(await activeElementClass(page)).toContain('pds-combobox__button-trigger');
+    });
+
+    // Same as above, inside another component's shadow root, where document.activeElement is that
+    // component's host rather than the combobox.
+    it('close() moves focus from the panel search back to the button trigger inside another shadow root', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <script>
+          customElements.define('x-combobox-host', class extends HTMLElement {
+            connectedCallback() {
+              this.attachShadow({ mode: 'open' }).innerHTML = \`
+                <pds-combobox component-id="animals" label="Animal" trigger="button" panel-search mode="select-only">
+                  <option value="cat">Cat</option>
+                  <option value="dog">Dog</option>
+                </pds-combobox>
+              \`;
+            }
+          });
+        </script>
+        <x-combobox-host></x-combobox-host>
+      `);
+      await page.waitForChanges();
+      const nestedActiveClass = () =>
+        page.evaluate(() => {
+          const combobox = document.querySelector('x-combobox-host')!.shadowRoot!.querySelector('pds-combobox')!;
+          return (combobox.shadowRoot!.activeElement as HTMLElement | null)?.className ?? '';
+        });
+
+      await page.evaluate(() => {
+        const combobox = document.querySelector('x-combobox-host')!.shadowRoot!.querySelector('pds-combobox')!;
+        (combobox.shadowRoot!.querySelector('.pds-combobox__button-trigger') as HTMLElement).click();
+      });
+      await page.waitForFunction(() => {
+        const combobox = document.querySelector('x-combobox-host')!.shadowRoot!.querySelector('pds-combobox')!;
+        return combobox.shadowRoot!.activeElement?.matches('.pds-combobox__panel-search-input');
+      });
+
+      await page.evaluate(() =>
+        (document.querySelector('x-combobox-host')!.shadowRoot!.querySelector('pds-combobox') as HTMLPdsComboboxElement).close(),
+      );
+      await page.waitForFunction(() => {
+        const combobox = document.querySelector('x-combobox-host')!.shadowRoot!.querySelector('pds-combobox')!;
+        return combobox.shadowRoot!.activeElement?.matches('.pds-combobox__button-trigger');
+      });
+
+      expect(await nestedActiveClass()).toContain('pds-combobox__button-trigger');
     });
 
     // Same as above, but with `dropdown-mount="body"` so the panel search lives in the body
