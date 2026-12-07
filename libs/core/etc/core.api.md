@@ -198,6 +198,8 @@ export namespace Components {
         "marginInlineStartSm"?: BoxMarginType;
         "marginInlineStartXl"?: BoxMarginType;
         "marginInlineStartXs"?: BoxMarginType;
+        "maxHeight"?: string;
+        "maxWidth"?: string;
         "minHeight"?: string;
         "minWidth"?: string;
         "offset"?: BoxColumnType;
@@ -1268,6 +1270,8 @@ export namespace LocalJSX {
         "marginInlineStartSm"?: BoxMarginType;
         "marginInlineStartXl"?: BoxMarginType;
         "marginInlineStartXs"?: BoxMarginType;
+        "maxHeight"?: string;
+        "maxWidth"?: string;
         "minHeight"?: string;
         "minWidth"?: string;
         "offset"?: BoxColumnType;
@@ -1469,6 +1473,10 @@ export namespace LocalJSX {
         "marginInlineStartXl": BoxMarginType;
         // (undocumented)
         "marginInlineStartXs": BoxMarginType;
+        // (undocumented)
+        "maxHeight": string;
+        // (undocumented)
+        "maxWidth": string;
         // (undocumented)
         "minHeight": string;
         // (undocumented)

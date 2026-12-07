@@ -23,6 +23,15 @@ pds-box {
     min-width: var(--sizing-min-width-box);
   }
 
+  // An empty value sets no custom property, so the box would read an ancestor box's inherited cap
+  &[max-height]:not([max-height='']) {
+    max-height: var(--sizing-max-height-box);
+  }
+
+  &[max-width]:not([max-width='']) {
+    max-width: var(--sizing-max-width-box);
+  }
+
   // The immediate child of the row will fit the width of the row
   .pds-row > & {
     position: relative;
@@ -120,6 +129,12 @@ $pine-spacing-tokens: (
   max-width: 100%;
   min-width: 100%;
   width: 100%;
+}
+
+// A min-width above max-width wins, so fit's 100% would undo the max-width cap. min() rejects none.
+// :where() keeps fit's specificity, so the min-width prop and later layout classes still win.
+.pds-box--fit:where([max-width]:not([max-width=''], [max-width='none'])) {
+  min-width: min(100%, var(--sizing-max-width-box));
 }
 
 $logical-sides: ('block-start', 'block-end', 'inline-start', 'inline-end');
@@ -491,6 +506,14 @@ $breakpoints: (
       max-width: 100%;
       min-width: 100%;
       width: 100%;
+    }
+  }
+}
+
+@each $breakpoint-name, $breakpoint-value in $breakpoints {
+  @media #{$breakpoint-value} {
+    .pds-box--fit-#{$breakpoint-name}:where([max-width]:not([max-width=''], [max-width='none'])) {
+      min-width: min(100%, var(--sizing-max-width-box));
     }
   }
 }
