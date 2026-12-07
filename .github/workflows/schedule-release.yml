@@ -406,12 +406,8 @@ jobs:
           fi
 
           VERSION=$(node -p "require('./libs/core/package.json').version")
-          if [[ "$VERSION" == *-* ]]; then
-            echo "${VERSION} is a prerelease; skipping the pine-mcp rebuild."
-            exit 0
-          fi
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::warning::libs/core/package.json version '${VERSION}' is not X.Y.Z; skipping the pine-mcp rebuild."
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${VERSION} is not a stable X.Y.Z release; skipping the pine-mcp rebuild."
             exit 0
           fi
 
