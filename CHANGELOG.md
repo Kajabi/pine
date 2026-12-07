@@ -1,3 +1,38 @@
+## 5.4.0 (2026-12-07)
+
+### Features 🚀
+
+- **core:** fire a native change from form components when the user changes them ([#1060](https://github.com/Kajabi/pine/pull/1060))
+- **pds-box:** add max-width and max-height props ([#1065](https://github.com/Kajabi/pine/pull/1065))
+- **pds-checkbox:** add unchecked-value and reflect name ([#1056](https://github.com/Kajabi/pine/pull/1056))
+- **pds-combobox:** add open() and close() methods ([#1063](https://github.com/Kajabi/pine/pull/1063))
+- **pds-image:** reflect a read-only load state ([#1048](https://github.com/Kajabi/pine/pull/1048))
+- **pds-tabs:** add custom properties for tab padding ([#1062](https://github.com/Kajabi/pine/pull/1062))
+
+### Bug Fixes 🐛
+
+- **core:** use defined tokens for the pds-avatar badge radius and pds-copytext weight ([#1047](https://github.com/Kajabi/pine/pull/1047))
+- **core:** show and hide the combobox chip trigger and radio image with their host ([#1053](https://github.com/Kajabi/pine/pull/1053))
+- **pds-avatar:** fall back to the initials or icon when the image fails to load ([#1052](https://github.com/Kajabi/pine/pull/1052))
+- **pds-box:** hide a box with the hidden attribute without the global stylesheet ([#1066](https://github.com/Kajabi/pine/pull/1066))
+- **pds-combobox:** match the chip trigger fallback to a dropdown pds-chip ([#1051](https://github.com/Kajabi/pine/pull/1051))
+- **pds-combobox:** truncate long chip options when truncate is set ([#1055](https://github.com/Kajabi/pine/pull/1055))
+- **pds-combobox:** focus and scroll to the option once a keyboard-opened list renders ([#1058](https://github.com/Kajabi/pine/pull/1058))
+- **pds-combobox:** show cut labels in the truncation tooltip, from the keyboard too ([#1059](https://github.com/Kajabi/pine/pull/1059))
+- **pds-filter:** show and hide the trigger with its host instead of easing visibility ([#1054](https://github.com/Kajabi/pine/pull/1054))
+- **pds-multiselect:** focus the search input when opened before child components load ([#1049](https://github.com/Kajabi/pine/pull/1049))
+- **pds-radio:** forward host aria-describedby to the input ([#1061](https://github.com/Kajabi/pine/pull/1061))
+- **pds-tooltip:** dismiss tooltips on Escape ([#1057](https://github.com/Kajabi/pine/pull/1057))
+
+### Documentation 📄
+
+- **tokens:** limit text-subtle to large text and fix stale text contrast ([#1064](https://github.com/Kajabi/pine/pull/1064))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.3.0 (2026-12-03)
 
 ### Features 🚀
