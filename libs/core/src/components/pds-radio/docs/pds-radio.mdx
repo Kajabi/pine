@@ -33,7 +33,7 @@ Radio components allow users to select one option from a group of two or more ch
 - Put related radios in a `pds-radio-group` with a `group-label`, which names the group.
 - Give each radio a `component-id` that's unique on the page. It becomes the input's `id`, which the label's `for` points at, so a repeated id labels the wrong radio.
 - The helper message, or the error message while `invalid` is set, becomes the radio's accessible description.
-- `aria-describedby` on `pds-radio` describes the radio with text elsewhere in the same document or shadow root, announced before the radio's own message.
+- `aria-describedby` on `pds-radio` describes the radio with other text in the same document or shadow root as the radio, announced before its own message.
 - Avoid disabling radios unless necessary; provide context for disabled options.
 
 ## Properties
