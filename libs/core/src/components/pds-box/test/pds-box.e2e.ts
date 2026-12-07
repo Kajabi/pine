@@ -511,15 +511,17 @@ describe('pds-box hidden', () => {
     expect(await displays(page)).toEqual(allHidden);
   };
 
-  it('hides the box from its own styles, without Pine\'s global stylesheet', async () => {
-    const page = await newHiddenBoxesPage();
-    const removed = await page.$$eval('link[rel="stylesheet"]', (links) =>
+  const removeLinkedStylesheets = (page: E2EPage) =>
+    page.$$eval('link[rel="stylesheet"]', (links) =>
       links.map((link) => {
         link.remove();
         return (link as HTMLLinkElement).href;
       }),
     );
-    expect(removed).toEqual([globalStylesheet]);
+
+  it('hides the box from its own styles, without Pine\'s global stylesheet', async () => {
+    const page = await newHiddenBoxesPage();
+    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
     const hidingSelectors = await page.$eval('pds-box', (box) =>
       Array.from(document.styleSheets)
         .concat(document.adoptedStyleSheets)
@@ -538,5 +540,18 @@ describe('pds-box hidden', () => {
     expect(linked).toEqual([globalStylesheet]);
 
     await expectHiddenToToggle(page);
+  });
+
+  it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-box display="flex" hidden="until-found">Findable text</pds-box>');
+    await page.waitForFunction(() => document.querySelector('pds-box').classList.contains('hydrated'));
+    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    const style = await page.$eval('pds-box', (box) => {
+      const computed = getComputedStyle(box);
+      return { display: computed.display, contentVisibility: computed.getPropertyValue('content-visibility') };
+    });
+    expect(style).toEqual({ display: 'flex', contentVisibility: 'hidden' });
   });
 });
