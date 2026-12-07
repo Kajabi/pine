@@ -160,7 +160,7 @@ describe('pds-tab', () => {
         value,
       );
 
-    it('pads every variant and navigation tabs from Pine dimension tokens by default', async () => {
+    it('gives every variant and navigation tabs their default padding', async () => {
       const page = await renderStrips();
 
       expect(await readPadding(page)).toEqual(perTab(defaults));
@@ -183,14 +183,14 @@ describe('pds-tab', () => {
 
     it('keeps padding set on pds-tabs off a strip nested in its panel', async () => {
       const page = await renderStrips(`
-        <pds-tabs component-id="outer" active-tab-name="one" tablist-label="outer" style="--pds-tab-padding-inline: 4px">
+        <pds-tabs component-id="outer" active-tab-name="one" tablist-label="outer" style="--pds-tab-padding-block-start: 2px; --pds-tab-padding-inline: 4px; --pds-tab-padding-block-end: 6px">
           <pds-tab name="one">One</pds-tab>
           <pds-tab name="two">Two</pds-tab>
           <pds-tabpanel name="one">${panelStrip('filter')}</pds-tabpanel>
           <pds-tabpanel name="two">Two</pds-tabpanel>
         </pds-tabs>
       `);
-      const outer = { ...defaults.primary, inlineStart: '4px', inlineEnd: '4px' };
+      const outer = { ...defaults.primary, blockStart: '2px', inlineStart: '4px', inlineEnd: '4px', blockEnd: '6px' };
 
       expect(await readPadding(page)).toEqual(perTab({ outer, filter: defaults.filter }));
 
@@ -198,12 +198,14 @@ describe('pds-tab', () => {
       expect(await readPadding(page)).toEqual(perTab({ outer, filter: { ...defaults.filter, inlineStart: '2px', inlineEnd: '2px' } }));
     });
 
-    it('changes only the pds-tab it is set on', async () => {
+    it('changes only the pds-tab it is set on, over a value on its pds-tabs', async () => {
       const page = await renderStrips();
+      await setProperty(page, 'pds-tabs[component-id="availability"]', '--pds-tab-padding-inline', '20px');
       await setProperty(page, 'pds-tabs[component-id="availability"] pds-tab[name="two"]', '--pds-tab-padding-inline', '4px');
 
       expect(await readPadding(page)).toEqual({
         ...perTab(defaults),
+        'availability/one': { ...defaults.availability, inlineStart: '20px', inlineEnd: '20px' },
         'availability/two': { ...defaults.availability, inlineStart: '4px', inlineEnd: '4px' },
       });
     });
