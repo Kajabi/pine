@@ -178,8 +178,7 @@ export class PdsRadio {
   private describedBy(): string | undefined {
     const hostIds = this.el.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
     const ids = [...hostIds, assignDescription(this.componentId, this.invalid, this.helperMessage, this.errorMessage)];
-    const unique = [...new Set(ids.filter(Boolean))];
-    return unique.length > 0 ? unique.join(' ') : undefined;
+    return [...new Set(ids.filter(Boolean))].join(' ') || undefined;
   }
 
   // Discards stale hidden label/message/wrapper copies left by a page-cache (Turbo, bfcache) reconnect, rescuing real [slot="image"] content stranded inside a stale image-container first.
