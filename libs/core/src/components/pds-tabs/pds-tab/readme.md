@@ -26,6 +26,15 @@ A tab inside `pds-tabs`. In panel mode, its `name` matches the `pds-tabpanel` it
 | `"(default)"` | The tab's label. |
 
 
+## CSS Custom Properties
+
+| Name                            | Description                                                                                                                                                                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--pds-tab-padding-block-end`   | The padding below the tab's label and active indicator. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-150` in the availability variant, `--pine-dimension-xs` in the filter variant and `0` in the others. |
+| `--pds-tab-padding-block-start` | The padding above the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the others.                                                        |
+| `--pds-tab-padding-inline`      | The padding on each side of the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-sm` in the availability and filter variants and `0` in the others.                                              |
+
+
 ----------------------------------------------
 
 

@@ -1,4 +1,9 @@
 pds-tab {
+  /**
+   * @prop --pds-tab-padding-block-start: The padding above the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the others.
+   * @prop --pds-tab-padding-inline: The padding on each side of the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-sm` in the availability and filter variants and `0` in the others.
+   * @prop --pds-tab-padding-block-end: The padding below the tab's label and active indicator. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-150` in the availability variant, `--pine-dimension-xs` in the filter variant and `0` in the others.
+   */
   align-items: center;
   display: inline-flex;
   position: relative;
@@ -28,6 +33,9 @@ pds-tab {
   align-items: center;
   color: var(--pine-color-text-secondary);
   display: inline-flex;
+  padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-none));
+  padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-none));
+  padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-none));
   position: relative;
   text-decoration: none;
   white-space: nowrap;
@@ -93,7 +101,9 @@ pds-tab {
     background-color: var(--color-background-tab);
     border-radius: calc(var(--pine-dimension-xs) * 1.25) calc(var(--pine-dimension-xs) * 1.25) var(--pine-dimension-none) var(--pine-dimension-none);
     color: var(--pine-color-text-secondary);
-    padding: var(--pine-dimension-xs) var(--pine-dimension-sm) var(--pine-dimension-150);
+    padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-150));
+    padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
+    padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
     &.is-active,
     &[aria-selected='true'] {
@@ -168,7 +178,9 @@ pds-tab {
     background-color: var(--pine-color-background-muted);
     border-radius: 50px;
     color: var(--pine-color-text);
-    padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
+    padding-block-end: var(--pds-tab-padding-block-end, var(--pine-dimension-xs));
+    padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
+    padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
     &.is-active,
     &[aria-selected='true'] {
