@@ -1,4 +1,4 @@
-import { Component, Host, h, Prop, Event, EventEmitter, Element, State } from '@stencil/core';
+import { Component, Host, h, Prop, Event, EventEmitter, Element, State, forceUpdate } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import { assignDescription, messageId, exposeTypeProperty } from '../../utils/form';
 import { danger } from '@pine-ds/icons/icons';
@@ -18,6 +18,7 @@ export class PdsRadio {
 
   @Element() el: HTMLPdsRadioElement;
   private hostKeeper = new HostStylingKeeper();
+  private hostDescriptionObserver?: MutationObserver;
 
   @State() private _hasImage = false;
 
@@ -159,10 +160,26 @@ export class PdsRadio {
     this.hostKeeper.connect(this.el);
     // Expose type property on the element instance to match native form element behavior
     exposeTypeProperty(this.el, () => this._type);
+
+    if (typeof MutationObserver === 'undefined') return;
+
+    // Consumers set aria-describedby on the host, sometimes after render, but only the inner input is announced.
+    this.hostDescriptionObserver = new MutationObserver(() => forceUpdate(this));
+    this.hostDescriptionObserver.observe(this.el, { attributeFilter: ['aria-describedby'] });
   }
 
   disconnectedCallback() {
     this.hostKeeper.disconnect();
+    this.hostDescriptionObserver?.disconnect();
+    this.hostDescriptionObserver = undefined;
+  }
+
+  // The input shares the host's tree, so the host's IDs resolve from it as they are, even to elements added later.
+  private describedBy(): string | undefined {
+    const hostIds = this.el.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+    const ids = [...hostIds, assignDescription(this.componentId, this.invalid, this.helperMessage, this.errorMessage)];
+    const unique = [...new Set(ids.filter(Boolean))];
+    return unique.length > 0 ? unique.join(' ') : undefined;
   }
 
   // Discards stale hidden label/message/wrapper copies left by a page-cache (Turbo, bfcache) reconnect, rescuing real [slot="image"] content stranded inside a stale image-container first.
@@ -184,7 +201,7 @@ export class PdsRadio {
     const renderLabelAndMessages = () => [
       <label htmlFor={this.componentId} key={`${this.componentId}-label`}>
         <input
-          aria-describedby={assignDescription(this.componentId, this.invalid, this.helperMessage, this.errorMessage)}
+          aria-describedby={this.describedBy()}
           aria-invalid={this.invalid ? "true" : undefined}
           type="radio"
           id={this.componentId}
