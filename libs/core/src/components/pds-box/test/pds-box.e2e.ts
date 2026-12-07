@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
@@ -459,5 +459,118 @@ describe('pds-box layout', () => {
     `);
 
     await expectStylingSurvivesStrip(page, 'pds-box');
+  });
+});
+
+describe('pds-box hidden', () => {
+  const variants: Record<string, { attributes: string; shown: string }> = {
+    default: { attributes: '', shown: 'inline-flex' },
+    flex: { attributes: 'display="flex"', shown: 'flex' },
+    'inline-flex': { attributes: 'display="inline-flex"', shown: 'inline-flex' },
+    block: { attributes: 'display="block"', shown: 'block' },
+    'inline-block': { attributes: 'display="inline-block"', shown: 'inline-block' },
+    column: { attributes: 'size="6"', shown: 'inline-flex' },
+    'responsive column': { attributes: 'size-md="6"', shown: 'inline-flex' },
+  };
+  const names = Object.keys(variants);
+  const allHidden = Object.fromEntries(names.map((name) => [name, 'none']));
+  const allShown = Object.fromEntries(names.map((name) => [name, variants[name].shown]));
+  const globalStylesheet = expect.stringMatching(/\/pine-core\.css$/);
+
+  const hiddenBoxes = names
+    .map((name) => `<pds-box data-variant="${name}" ${variants[name].attributes} hidden></pds-box>`)
+    .join('');
+
+  const newHydratedPage = async (html: string) => {
+    const page = await newE2EPage();
+    await page.setViewport({ width: 1000, height: 800 });
+    await page.setContent(html);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('pds-box')).every((box) => box.classList.contains('hydrated')),
+    );
+    return page;
+  };
+
+  const displays = (page: E2EPage) =>
+    page.$$eval('pds-box', (boxes) =>
+      Object.fromEntries(boxes.map((box) => [(box as HTMLElement).dataset.variant, getComputedStyle(box).display])),
+    );
+
+  const setHidden = (page: E2EPage, hidden: boolean) =>
+    page.$$eval(
+      'pds-box',
+      (boxes, value) => boxes.forEach((box) => ((box as HTMLElement).hidden = value)),
+      hidden,
+    );
+
+  const expectHiddenToToggle = async (page: E2EPage) => {
+    expect(await displays(page)).toEqual(allHidden);
+
+    await setHidden(page, false);
+    expect(await displays(page)).toEqual(allShown);
+
+    await setHidden(page, true);
+    expect(await displays(page)).toEqual(allHidden);
+  };
+
+  const linkedStylesheets = (page: E2EPage) =>
+    page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => (link as HTMLLinkElement).href));
+
+  const removeLinkedStylesheets = (page: E2EPage) =>
+    page.$$eval('link[rel="stylesheet"]', (links) =>
+      links.map((link) => {
+        link.remove();
+        return (link as HTMLLinkElement).href;
+      }),
+    );
+
+  it('hides the box from its own styles, without Pine\'s global stylesheet', async () => {
+    const page = await newHydratedPage(hiddenBoxes);
+    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
+    const hidingSelectors = await page.$eval('pds-box', (box) => {
+      const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
+        Array.from(rules).flatMap((rule) => {
+          if (rule instanceof CSSStyleRule) return [rule];
+          return rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [];
+        });
+
+      return Array.from(document.styleSheets)
+        .concat(document.adoptedStyleSheets)
+        .flatMap((sheet) => styleRules(sheet.cssRules))
+        .filter((rule) => rule.style.display === 'none' && box.matches(rule.selectorText))
+        .map((rule) => rule.selectorText);
+    });
+    expect(hidingSelectors).toEqual(['pds-box[hidden]:not([hidden="until-found" i])']);
+
+    await expectHiddenToToggle(page);
+  });
+
+  it('hides the box the same way with Pine\'s global stylesheet', async () => {
+    const page = await newHydratedPage(hiddenBoxes);
+    expect(await linkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    await expectHiddenToToggle(page);
+  });
+
+  const untilFoundBox = '<pds-box display="flex" hidden="Until-Found">Findable text</pds-box>';
+
+  const untilFoundStyle = (page: E2EPage) =>
+    page.$eval('pds-box', (box) => {
+      const computed = getComputedStyle(box);
+      return { display: computed.display, contentVisibility: computed.getPropertyValue('content-visibility') };
+    });
+
+  it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
+    const page = await newHydratedPage(untilFoundBox);
+    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    expect(await untilFoundStyle(page)).toEqual({ display: 'flex', contentVisibility: 'hidden' });
+  });
+
+  it('lets Pine\'s global stylesheet hide hidden="until-found"', async () => {
+    const page = await newHydratedPage(untilFoundBox);
+    expect(await linkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    expect(await untilFoundStyle(page)).toEqual({ display: 'none', contentVisibility: 'hidden' });
   });
 });

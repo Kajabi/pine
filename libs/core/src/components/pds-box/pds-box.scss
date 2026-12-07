@@ -8,6 +8,13 @@ pds-box {
   --border-style-box: solid;
 
   display: block;
+
+  // Higher specificity than the display rules below, which beat the browser's own [hidden] rule.
+  // until-found is left to the browser so find-in-page can reveal the box, unless Pine's global stylesheet hides it.
+  /* stylelint-disable-next-line selector-no-qualifying-type */
+  &[hidden]:not([hidden='until-found' i]) {
+    display: none;
+  }
 }
 
 [class*='pds-box'] {
