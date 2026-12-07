@@ -455,6 +455,32 @@ describe('pds-combobox', () => {
       expect(await activeElementClass(page)).toContain('pds-combobox__chip-trigger');
     });
 
+    // A click on a button trigger with panel-search moves focus into the panel's search field;
+    // open() opens the same way, so it has to land there too.
+    it('open() opens the panel search for a button trigger, the same as a click', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="button" panel-search mode="select-only">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForFunction(() =>
+        (document.querySelector('pds-combobox')!.shadowRoot!.activeElement as HTMLElement | null)?.classList.contains(
+          'pds-combobox__panel-search-input',
+        ),
+      );
+
+      const expanded = await page.evaluate(
+        () => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.getAttribute('aria-expanded'),
+      );
+      expect(expanded).toBe('true');
+      expect(await activeElementClass(page)).toContain('pds-combobox__panel-search-input');
+    });
+
     // Mirrors "moves focus from the panel search to the trigger when disabled while open" above,
     // but through close() instead of disabling the component.
     it('close() moves focus from the panel search back to the button trigger', async () => {
@@ -4190,6 +4216,7 @@ describe('pds-combobox with async-url and the input trigger', () => {
     ['ArrowDown', (page, input) => pressOn(page, input, 'ArrowDown')],
     ['ArrowUp', (page, input) => pressOn(page, input, 'ArrowUp')],
     ['Alt+ArrowDown', (page, input) => pressOn(page, input, 'ArrowDown', 'Alt')],
+    ['open()', async page => (await page.find('pds-combobox')).callMethod('open')],
   ];
 
   const waitForOptions = async (page: E2EPage) => {
