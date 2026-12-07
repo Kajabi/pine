@@ -35,6 +35,7 @@ describe('pds-tooltip', () => {
       x: 100,
       y: 200,
       placement: 'bottom',
+      middlewareData: {},
     });
   });
 
@@ -407,6 +408,22 @@ describe('pds-tooltip', () => {
     // The exact values might be NaN in the test environment due to mocking
     expect(portalElement.style.left).toBeDefined();
     expect(portalElement.style.top).toBeDefined();
+  });
+
+  it('hides the portal while floating UI reports its trigger clipped out of view, and shows it once it is back', async () => {
+    const position = { x: 100, y: 200, placement: 'bottom' };
+    (floatingUI.computePosition as jest.Mock).mockResolvedValue({ ...position, middlewareData: { hide: { referenceHidden: true } } });
+    const page = await newSpecPage({
+      components: [PdsTooltip],
+      html: `<pds-tooltip content="Test" opened="true"><button>Trigger</button></pds-tooltip>`,
+    });
+    await page.waitForChanges();
+    const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+    expect(portal.style.visibility).toBe('hidden');
+
+    (floatingUI.computePosition as jest.Mock).mockResolvedValue({ ...position, middlewareData: { hide: { referenceHidden: false } } });
+    await (page.rootInstance as unknown as { repositionPortal: () => Promise<void> }).repositionPortal();
+    expect(portal.style.visibility).toBe('');
   });
 
   it('should test placement classes', async () => {
