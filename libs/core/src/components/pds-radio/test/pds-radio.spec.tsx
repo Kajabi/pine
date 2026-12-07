@@ -368,6 +368,12 @@ describe('pds-radio aria-describedby on the host', () => {
     )).toBe('pro__helper-message plan-note');
   });
 
+  it('keeps a no-break space inside a host ID, splitting only on ASCII whitespace', async () => {
+    expect(await inputDescribedBy(
+      `<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="plan note"></pds-radio>`,
+    )).toBe('plan note pro__helper-message');
+  });
+
   it('ignores a blank host attribute', async () => {
     expect(await inputDescribedBy(`<pds-radio component-id="pro" label="Pro" helper-message="Billed yearly" aria-describedby="  "></pds-radio>`)).toBe('pro__helper-message');
   });
