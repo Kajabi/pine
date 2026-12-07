@@ -1121,7 +1121,7 @@ export namespace Components {
          */
         "noOptionsFoundLabel": string;
         /**
-          * Opens the dropdown, the same as a click or an opening key on the trigger: focuses the trigger (a real click or opening key is already focused there), lists the options, fetches the first page with `async-url` if nothing has loaded, and highlights the selected option or the first one. Does nothing while already open or disabled.
+          * Opens the dropdown the same way a click on the trigger would: focuses the trigger, lists the options, fetches the first page with `async-url` if nothing has loaded, and highlights the selected option or the first enabled one once there's something to highlight it (nothing is highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers. Does nothing while already open, disabled, or while the host is hidden (e.g. `display: none`) -- nothing would be able to focus out of it again to close it.
          */
         "open": () => Promise<void>;
         /**

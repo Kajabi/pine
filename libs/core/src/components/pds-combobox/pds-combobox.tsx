@@ -2455,14 +2455,24 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Focus management helper - restores focus to the trigger element
+   * Focus management helper - restores focus to the trigger element. Deferred a tick so it runs
+   * after the state change that triggered it finishes rendering. Re-checks what holds focus when
+   * the timer fires: if a caller has since moved focus to a specific other element (e.g.
+   * `await`ing the public `close()` method, then focusing another field), that focus wins and this
+   * restore is skipped instead of yanking it back to the trigger. Focus that fell back to `<body>`
+   * or to the combobox's own host element in the meantime -- the browser's default when this same
+   * teardown removed whatever actually held it, such as a filter input or a body-portaled panel --
+   * doesn't count as that, and still gets restored to the trigger.
    */
   private restoreFocusToTrigger() {
     setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== this.el && active !== this.inputEl && active !== this.triggerEl) return;
+
       if (this.inputEl) {
-        this.inputEl.focus();
+        this.inputEl.focus({ preventScroll: true });
       } else if (this.triggerEl) {
-        this.triggerEl.focus();
+        this.triggerEl.focus({ preventScroll: true });
       }
     }, 0);
   }
@@ -2492,14 +2502,20 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Opens the dropdown, the same as a click or an opening key on the trigger: focuses the trigger
-   * (a real click or opening key is already focused there), lists the options, fetches the first
-   * page with `async-url` if nothing has loaded, and highlights the selected option or the first
-   * one. Does nothing while already open or disabled.
+   * Opens the dropdown the same way a click on the trigger would: focuses the trigger, lists the
+   * options, fetches the first page with `async-url` if nothing has loaded, and highlights the
+   * selected option or the first enabled one once there's something to highlight it (nothing is
+   * highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't
+   * turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers.
+   * Does nothing while already open, disabled, or while the host is hidden (e.g. `display: none`)
+   * -- nothing would be able to focus out of it again to close it.
    */
   @Method()
   async open() {
     if (this.disabled || this.isOpen) return;
+    // checkVisibility is undefined in Stencil's mock-doc test environment; skip the guard there
+    // rather than fail every spec test that opens the dropdown.
+    if (this.el.checkVisibility && !this.el.checkVisibility()) return;
 
     this.setFocus();
     this.openDropdown();

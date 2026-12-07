@@ -418,6 +418,43 @@ describe('pds-combobox', () => {
       expect(expanded).toBe('false');
     });
 
+    // A hidden host can't take focus, so open() must not leave the dropdown stuck open with
+    // nothing focused to eventually focus it out and close it again.
+    it("open() does nothing while the host can't take focus, such as a hidden combobox", async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" style="display: none;">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+
+      const expanded = await page.evaluate(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__input')!.getAttribute('aria-expanded'));
+      expect(expanded).toBe('false');
+    });
+
+    it('open() opens the dropdown for a chip trigger', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="chip" mode="select-only" value="cat">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+
+      const expanded = await page.evaluate(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__chip-trigger')!.getAttribute('aria-expanded'));
+      expect(expanded).toBe('true');
+      expect(await activeElementClass(page)).toContain('pds-combobox__chip-trigger');
+    });
+
     // Mirrors "moves focus from the panel search to the trigger when disabled while open" above,
     // but through close() instead of disabling the component.
     it('close() moves focus from the panel search back to the button trigger', async () => {
@@ -442,9 +479,39 @@ describe('pds-combobox', () => {
       expect(await activeElementClass(page)).toContain('pds-combobox__button-trigger');
     });
 
-    // Closing right after a programmatic open() leaves focus on the trigger already, so close()
-    // moving it there again is a no-op worth confirming it doesn't throw or move focus elsewhere.
-    it('close() leaves focus on the trigger when it was never inside the dropdown', async () => {
+    // Same as above, but with `dropdown-mount="body"` so the panel search lives in the body
+    // portal instead of the combobox's own shadow root -- the `focusInDropdown` check this exercises
+    // reads `this.portalEl?.shadowRoot?.activeElement` instead of `this.listboxEl?.contains(...)`.
+    it('close() moves focus from a body-portaled panel search back to the button trigger', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="button" panel-search dropdown-mount="body" mode="select-only">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      const portalSearchFocused = () =>
+        page.evaluate(
+          () => (document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.activeElement as HTMLElement | null)?.className ?? '',
+        );
+      expect(await portalSearchFocused()).toContain('pds-combobox__panel-search-input');
+
+      await (await page.find('pds-combobox')).callMethod('close');
+      await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.matches('.pds-combobox__button-trigger'));
+
+      expect(await activeElementClass(page)).toContain('pds-combobox__button-trigger');
+    });
+
+    // open() leaves focus on the trigger itself (not the panel search or an option), so the
+    // `focusInDropdown` check in close() is false and it skips calling restoreFocusToTrigger at
+    // all -- there's nothing to observe from outside that call being skipped versus a no-op
+    // refocus of the same element, so this only confirms close() doesn't throw or move focus
+    // somewhere unexpected in that case.
+    it('close() does not throw when focus was never inside the dropdown', async () => {
       const page = await newE2EPage();
       await page.setContent(`
         <pds-combobox component-id="animals" label="Animal">
@@ -460,6 +527,36 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
 
       expect(await activeElementClass(page)).toContain('pds-combobox__input');
+    });
+
+    // The deferred restore inside restoreFocusToTrigger must not clobber focus a caller moves
+    // after close() resolves -- e.g. `await combobox.close(); nextField.focus()`. Regression test
+    // for a focus race flagged independently by three reviewers on the PR that introduced close().
+    it('close() does not pull focus back once a caller has moved it elsewhere', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="button" panel-search mode="select-only">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+        <input id="next-field" />
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      expect(await activeElementClass(page)).toContain('pds-combobox__panel-search-input');
+
+      await page.evaluate(async () => {
+        await document.querySelector('pds-combobox')!.close();
+        (document.querySelector('#next-field') as HTMLInputElement).focus();
+      });
+      // Give the deferred restore's setTimeout(0) a chance to fire before asserting it didn't win.
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)));
+      await page.waitForChanges();
+
+      const activeId = await page.evaluate(() => document.activeElement?.id);
+      expect(activeId).toBe('next-field');
     });
   });
 
