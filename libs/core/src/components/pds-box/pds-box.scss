@@ -133,7 +133,7 @@ $pine-spacing-tokens: (
 
 // A min-width above max-width wins, so fit's 100% would undo the max-width cap. min() rejects none.
 // :where() keeps fit's specificity, so the min-width prop and later layout classes still win.
-.pds-box--fit:where([max-width]:not([max-width=''], [max-width='none'])) {
+.pds-box--fit:where([max-width]:not([max-width=''], [max-width~='none' i])) {
   min-width: min(100%, var(--sizing-max-width-box));
 }
 
@@ -512,7 +512,7 @@ $breakpoints: (
 
 @each $breakpoint-name, $breakpoint-value in $breakpoints {
   @media #{$breakpoint-value} {
-    .pds-box--fit-#{$breakpoint-name}:where([max-width]:not([max-width=''], [max-width='none'])) {
+    .pds-box--fit-#{$breakpoint-name}:where([max-width]:not([max-width=''], [max-width~='none' i])) {
       min-width: min(100%, var(--sizing-max-width-box));
     }
   }
