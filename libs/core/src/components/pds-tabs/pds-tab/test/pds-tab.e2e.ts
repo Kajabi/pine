@@ -121,9 +121,9 @@ describe('pds-tab', () => {
     `;
     const fixture = ['primary', 'pill', 'availability', 'filter'].map(panelStrip).join('') + navStrip;
 
-    const renderStrips = async (): Promise<E2EPage> => {
+    const renderStrips = async (html = fixture): Promise<E2EPage> => {
       const page = await newE2EPage();
-      await page.setContent(fixture);
+      await page.setContent(html);
       await page.waitForFunction(() =>
         [...document.querySelectorAll('pds-tabs, pds-tab')].every((el) => el.classList.contains('hydrated')),
       );
@@ -167,16 +167,35 @@ describe('pds-tab', () => {
     });
 
     it.each([
-      ['--pds-tab-padding-block-start', ['blockStart']],
-      ['--pds-tab-padding-inline', ['inlineStart', 'inlineEnd']],
-      ['--pds-tab-padding-block-end', ['blockEnd']],
-    ])('changes only its own padding when %s is set on pds-tabs', async (property: string, sides: Array<keyof Padding>) => {
+      ['--pds-tab-padding-block-start', ['blockStart'], ['pill']],
+      ['--pds-tab-padding-inline', ['inlineStart', 'inlineEnd'], []],
+      ['--pds-tab-padding-block-end', ['blockEnd'], ['pill']],
+    ])('changes only its own padding when %s is set on pds-tabs', async (property: string, sides: Array<keyof Padding>, ignoredBy: string[]) => {
       const page = await renderStrips();
       await setProperty(page, 'pds-tabs', property, '20px');
 
       const set = Object.fromEntries(sides.map((side) => [side, '20px']));
-      const expected = Object.fromEntries(Object.entries(defaults).map(([id, value]) => [id, { ...value, ...set }]));
+      const expected = Object.fromEntries(
+        Object.entries(defaults).map(([id, value]) => [id, ignoredBy.includes(id) ? value : { ...value, ...set }]),
+      );
       expect(await readPadding(page)).toEqual(perTab(expected));
+    });
+
+    it('keeps padding set on pds-tabs off a strip nested in its panel', async () => {
+      const page = await renderStrips(`
+        <pds-tabs component-id="outer" active-tab-name="one" tablist-label="outer" style="--pds-tab-padding-inline: 4px">
+          <pds-tab name="one">One</pds-tab>
+          <pds-tab name="two">Two</pds-tab>
+          <pds-tabpanel name="one">${panelStrip('filter')}</pds-tabpanel>
+          <pds-tabpanel name="two">Two</pds-tabpanel>
+        </pds-tabs>
+      `);
+      const outer = { ...defaults.primary, inlineStart: '4px', inlineEnd: '4px' };
+
+      expect(await readPadding(page)).toEqual(perTab({ outer, filter: defaults.filter }));
+
+      await setProperty(page, 'pds-tabs[component-id="filter"]', '--pds-tab-padding-inline', '2px');
+      expect(await readPadding(page)).toEqual(perTab({ outer, filter: { ...defaults.filter, inlineStart: '2px', inlineEnd: '2px' } }));
     });
 
     it('changes only the pds-tab it is set on', async () => {
