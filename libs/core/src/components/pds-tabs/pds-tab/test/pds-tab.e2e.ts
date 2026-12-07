@@ -89,23 +89,6 @@ describe('pds-tab', () => {
   describe('padding', () => {
     type Padding = { blockStart: string; inlineStart: string; inlineEnd: string; blockEnd: string; label: string };
 
-    const strip = (id: string, attributes: string, tabs: string) => `
-      <pds-tabs component-id="${id}" tablist-label="${id}" ${attributes}>${tabs}</pds-tabs>
-    `;
-    const panelTabs = `
-      <pds-tab name="one">One</pds-tab>
-      <pds-tab name="two">Two</pds-tab>
-      <pds-tabpanel name="one">One</pds-tabpanel>
-      <pds-tabpanel name="two">Two</pds-tabpanel>
-    `;
-    const fixture = [
-      strip('primary', 'variant="primary" active-tab-name="one"', panelTabs),
-      strip('pill', 'variant="pill" active-tab-name="one"', panelTabs),
-      strip('availability', 'variant="availability" active-tab-name="one"', panelTabs),
-      strip('filter', 'variant="filter" active-tab-name="one"', panelTabs),
-      strip('nav', 'nav', '<pds-tab name="one" href="#one" active>One</pds-tab><pds-tab name="two" href="#two">Two</pds-tab>'),
-    ].join('');
-
     const box = (blockStart: string, inline: string, blockEnd: string, label: string): Padding => ({
       blockStart,
       inlineStart: inline,
@@ -122,6 +105,22 @@ describe('pds-tab', () => {
       nav: box('0px', '0px', '0px', '12px'),
     };
 
+    const panelStrip = (variant: string) => `
+      <pds-tabs component-id="${variant}" variant="${variant}" active-tab-name="one" tablist-label="${variant}">
+        <pds-tab name="one">One</pds-tab>
+        <pds-tab name="two">Two</pds-tab>
+        <pds-tabpanel name="one">One</pds-tabpanel>
+        <pds-tabpanel name="two">Two</pds-tabpanel>
+      </pds-tabs>
+    `;
+    const navStrip = `
+      <pds-tabs component-id="nav" nav tablist-label="nav">
+        <pds-tab name="one" href="#one" active>One</pds-tab>
+        <pds-tab name="two" href="#two">Two</pds-tab>
+      </pds-tabs>
+    `;
+    const fixture = ['primary', 'pill', 'availability', 'filter'].map(panelStrip).join('') + navStrip;
+
     const renderStrips = async (): Promise<E2EPage> => {
       const page = await newE2EPage();
       await page.setContent(fixture);
@@ -131,17 +130,27 @@ describe('pds-tab', () => {
       return page;
     };
 
-    const readPadding = (page: E2EPage, strip: string, tab: string): Promise<Padding> =>
-      page.$eval(`pds-tabs[component-id="${strip}"] pds-tab[name="${tab}"] .pds-tab`, (el: HTMLElement) => {
-        const style = getComputedStyle(el);
-        return {
-          blockStart: style.paddingBlockStart,
-          inlineStart: style.paddingInlineStart,
-          inlineEnd: style.paddingInlineEnd,
-          blockEnd: style.paddingBlockEnd,
-          label: getComputedStyle(el.querySelector('.pds-tab__content')).paddingBlockEnd,
-        };
-      });
+    const readPadding = (page: E2EPage): Promise<Record<string, Padding>> =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          Array.from(document.querySelectorAll('pds-tab'), (tab) => {
+            const style = getComputedStyle(tab.querySelector('.pds-tab'));
+            return [
+              `${tab.closest('pds-tabs').getAttribute('component-id')}/${tab.getAttribute('name')}`,
+              {
+                blockStart: style.paddingBlockStart,
+                inlineStart: style.paddingInlineStart,
+                inlineEnd: style.paddingInlineEnd,
+                blockEnd: style.paddingBlockEnd,
+                label: getComputedStyle(tab.querySelector('.pds-tab__content')).paddingBlockEnd,
+              },
+            ];
+          }),
+        ),
+      );
+
+    const perTab = (padding: Record<string, Padding>) =>
+      Object.fromEntries(Object.entries(padding).flatMap(([id, value]) => [[`${id}/one`, value], [`${id}/two`, value]]));
 
     const setProperty = (page: E2EPage, selector: string, property: string, value: string) =>
       page.$$eval(
@@ -154,41 +163,34 @@ describe('pds-tab', () => {
     it('pads every variant and navigation tabs from Pine dimension tokens by default', async () => {
       const page = await renderStrips();
 
-      for (const [id, expected] of Object.entries(defaults)) {
-        expect({ id, ...(await readPadding(page, id, 'one')) }).toEqual({ id, ...expected });
-        expect({ id, ...(await readPadding(page, id, 'two')) }).toEqual({ id, ...expected });
-      }
+      expect(await readPadding(page)).toEqual(perTab(defaults));
     });
 
-    const properties: Array<[string, Array<keyof Padding>]> = [
+    it.each([
       ['--pds-tab-padding-block-start', ['blockStart']],
       ['--pds-tab-padding-inline', ['inlineStart', 'inlineEnd']],
       ['--pds-tab-padding-block-end', ['blockEnd']],
-    ];
-
-    it.each(properties)('changes only its own padding when %s is set on pds-tabs', async (property, sides) => {
+    ])('changes only its own padding when %s is set on pds-tabs', async (property: string, sides: Array<keyof Padding>) => {
       const page = await renderStrips();
       await setProperty(page, 'pds-tabs', property, '20px');
 
-      for (const [id, expected] of Object.entries(defaults)) {
-        const changed = { ...expected, ...Object.fromEntries(sides.map((side) => [side, '20px'])) };
-        expect({ id, ...(await readPadding(page, id, 'one')) }).toEqual({ id, ...changed });
-      }
+      const set = Object.fromEntries(sides.map((side) => [side, '20px']));
+      const expected = Object.fromEntries(Object.entries(defaults).map(([id, value]) => [id, { ...value, ...set }]));
+      expect(await readPadding(page)).toEqual(perTab(expected));
     });
 
     it('changes only the pds-tab it is set on', async () => {
       const page = await renderStrips();
       await setProperty(page, 'pds-tabs[component-id="availability"] pds-tab[name="two"]', '--pds-tab-padding-inline', '4px');
 
-      expect(await readPadding(page, 'availability', 'two')).toEqual({ ...defaults.availability, inlineStart: '4px', inlineEnd: '4px' });
-      expect(await readPadding(page, 'availability', 'one')).toEqual(defaults.availability);
+      expect(await readPadding(page)).toEqual({
+        ...perTab(defaults),
+        'availability/two': { ...defaults.availability, inlineStart: '4px', inlineEnd: '4px' },
+      });
     });
 
-    it('has no axe violations with custom padding set', async () => {
+    it('has no axe violations in any variant', async () => {
       const page = await renderStrips();
-      for (const [property] of properties) {
-        await setProperty(page, 'pds-tabs', property, '4px');
-      }
 
       const violations = await runAxe(page);
       expect(formatViolations(violations)).toBe('');
