@@ -394,18 +394,25 @@ describe('pds-radio aria-describedby on the host', () => {
     expect(await description(page)).toBe('Billed yearly.');
   });
 
-  it('still follows the host attribute after the radio is moved', async () => {
+  it('follows a host attribute changed while detached, and later changes once reattached', async () => {
     const page = await render(`
       <p id="plan-note">Prices include tax.</p>
+      <p id="trial-note">Includes a 14-day trial.</p>
       <div id="new-parent"></div>
       <pds-radio component-id="pro" label="Pro" helper-message="Billed yearly."></pds-radio>
     `);
 
-    await page.evaluate(() => document.getElementById('new-parent')!.appendChild(document.querySelector('pds-radio')!));
+    await page.evaluate(() => {
+      const radio = document.querySelector('pds-radio')!;
+      radio.remove();
+      radio.setAttribute('aria-describedby', 'plan-note');
+      document.getElementById('new-parent')!.appendChild(radio);
+    });
     await page.waitForChanges();
-    await setHostDescribedBy(page, 'plan-note');
-
     expect(await description(page)).toBe('Prices include tax. Billed yearly.');
+
+    await setHostDescribedBy(page, 'trial-note');
+    expect(await description(page)).toBe('Includes a 14-day trial. Billed yearly.');
   });
 
   it('drops the description entirely once the host attribute is removed with no own message', async () => {
