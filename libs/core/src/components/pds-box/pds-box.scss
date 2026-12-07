@@ -8,6 +8,12 @@ pds-box {
   --border-style-box: solid;
 
   display: block;
+
+  // Element selector outranks the display classes below, which beat the browser's own [hidden] rule
+  /* stylelint-disable-next-line selector-no-qualifying-type */
+  &[hidden] {
+    display: none;
+  }
 }
 
 [class*='pds-box'] {
