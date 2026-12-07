@@ -1010,6 +1010,10 @@ export namespace Components {
          */
         "clear": () => Promise<void>;
         /**
+          * Closes the dropdown without picking an option, the same as it closing when focus leaves the combobox: a typed filter that was never committed reverts to the selected option's label, and focus returns to the trigger when it was inside the dropdown. Does nothing while already closed.
+         */
+        "close": () => Promise<void>;
+        /**
           * A unique identifier used for the underlying component `id` attribute.
          */
         "componentId": string;
@@ -1124,6 +1128,10 @@ export namespace Components {
           * @defaultValue 'No options found'
          */
         "noOptionsFoundLabel": string;
+        /**
+          * Opens the dropdown the same way a click on the trigger would: focuses the trigger, lists the options, fetches the first page with `async-url` if nothing has loaded, and highlights the selected option or the first enabled one once there's something to highlight it (nothing is highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers. Does nothing while already open, disabled, or while the trigger can't take focus (a hidden, `inert` or `visibility: hidden` host) -- nothing would be able to focus out of it again to close it.
+         */
+        "open": () => Promise<void>;
         /**
           * The options to list, as an alternative to slotted `<option>` elements, such as results you load yourself. Each is `{ id, text }`, with optional `group`, `groupIcon`, `groupBadge`, `icon`, `badge` and `disabled`. While it's set, slotted options are ignored. It's a property only, so set it from JavaScript or a framework.
          */

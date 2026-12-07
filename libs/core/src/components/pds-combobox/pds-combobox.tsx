@@ -2455,14 +2455,27 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Focus management helper - restores focus to the trigger element
+   * Focus management helper - restores focus to the trigger element. Deferred a tick so it runs
+   * after the state change that triggered it finishes rendering. Re-checks what holds focus when
+   * the timer fires: if a caller has since moved focus to a specific other element (e.g.
+   * `await`ing the public `close()` method, then focusing another field), that focus wins and this
+   * restore is skipped instead of yanking it back to the trigger. Focus that fell back to `<body>`
+   * or to the combobox's own host element in the meantime -- the browser's default when this same
+   * teardown removed whatever actually held it, such as a filter input or a body-portaled panel --
+   * doesn't count as that, and still gets restored to the trigger. The host is read from the
+   * combobox's own root, since inside another component's shadow DOM `document.activeElement` is
+   * that component's host instead.
    */
   private restoreFocusToTrigger() {
     setTimeout(() => {
+      const active = document.activeElement;
+      const rootActive = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
+      if (active && active !== document.body && rootActive !== this.el) return;
+
       if (this.inputEl) {
-        this.inputEl.focus();
+        this.inputEl.focus({ preventScroll: true });
       } else if (this.triggerEl) {
-        this.triggerEl.focus();
+        this.triggerEl.focus({ preventScroll: true });
       }
     }, 0);
   }
@@ -2489,6 +2502,63 @@ export class PdsCombobox implements BasePdsProps {
     if (hadValue) {
       this.pdsComboboxChange.emit({ value: '' });
     }
+  }
+
+  /**
+   * Opens the dropdown the same way a click on the trigger would: focuses the trigger, lists the
+   * options, fetches the first page with `async-url` if nothing has loaded, and highlights the
+   * selected option or the first enabled one once there's something to highlight it (nothing is
+   * highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't
+   * turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers.
+   * Does nothing while already open, disabled, or while the trigger can't take focus (a hidden,
+   * `inert` or `visibility: hidden` host) -- nothing would be able to focus out of it again to
+   * close it.
+   */
+  @Method()
+  async open() {
+    if (this.disabled || this.isOpen) return;
+
+    this.setFocus();
+    // Read from the combobox's own root: document.activeElement stops at the outermost shadow
+    // host. Stencil's mock-doc doesn't move focus, so spec tests skip the check.
+    if (!isSpecTest() && (this.el.getRootNode() as Document | ShadowRoot).activeElement !== this.el) return;
+    this.openDropdown();
+    if (this.trigger === 'button' || this.trigger === 'chip') {
+      this.isArrowKeyNavigationMode = true;
+    }
+    setTimeout(() => {
+      this.openDropdownPositioning();
+      if (this.trigger === 'input' && this.expandFilterListWhileOpen && this.inputEl) {
+        this.inputEl.select();
+      }
+    }, 0);
+  }
+
+  /**
+   * Closes the dropdown without picking an option, the same as it closing when focus leaves the
+   * combobox: a typed filter that was never committed reverts to the selected option's label, and
+   * focus returns to the trigger when it was inside the dropdown. Does nothing while already
+   * closed.
+   */
+  @Method()
+  async close() {
+    if (!this.isOpen) return;
+
+    const shadowActive = this.el.shadowRoot?.activeElement ?? null;
+    const focusInDropdown =
+      !!this.portalEl?.shadowRoot?.activeElement || (!!shadowActive && !!this.listboxEl?.contains(shadowActive));
+
+    this.isOpen = false;
+    this.highlightedIndex = -1;
+    this.clearExpandFilterList();
+    this.isArrowKeyNavigationMode = false;
+    this.updateAriaActiveDescendant();
+
+    if (this.selectedOption && this.displayText !== this.getOptionLabel(this.selectedOption)) {
+      this.displayText = this.getOptionLabel(this.selectedOption);
+    }
+
+    if (focusInDropdown) this.restoreFocusToTrigger();
   }
 
   private clearSelection() {

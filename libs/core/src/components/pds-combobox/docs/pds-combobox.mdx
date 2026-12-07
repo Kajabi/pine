@@ -2201,6 +2201,68 @@ In this example, a click listener on the Reset button calls `clear()` on the com
   </div>
 </DocCanvas>
 
+### Programmatic Open and Close
+
+Call `open()` to open the dropdown the same way a click on the trigger would — focusing the trigger, listing the options, fetching the first page with `async-url` if nothing has loaded yet, and highlighting the selected option or the first enabled one once there's something to highlight (nothing is highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers. Call `close()` to close it without picking anything, the same way losing focus would; an uncommitted typed filter reverts to the selected option's label, and focus returns to the trigger if it was inside the dropdown. Both do nothing when the dropdown is already in that state; `open()` also does nothing while `disabled`, or while the trigger can't take focus, such as a hidden host.
+
+Use these when something other than the trigger itself should open or close the dropdown — for example, a toolbar button that opens it without a click on the trigger, or a step in a guided flow that closes it once a choice is made elsewhere.
+
+In this example, "Open" opens the dropdown; "Close" closes it without picking an option.
+
+<DocCanvas
+  mdxSource={{
+    webComponent: `<pds-button id="combobox-open-open" variant="secondary" size="small">Open</pds-button>
+
+<pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal">
+  <option value="cat">Cat</option>
+  <option value="dog">Dog</option>
+  <option value="panda">Panda</option>
+</pds-combobox>
+
+<pds-button id="combobox-open-close" variant="secondary" size="small">Close</pds-button>
+
+<script>
+  document.querySelector('#combobox-open-open').addEventListener('click', () => {
+    document.querySelector('#combobox-open').open();
+  });
+  document.querySelector('#combobox-open-close').addEventListener('click', () => {
+    document.querySelector('#combobox-open').close();
+  });
+</script>`,
+    react: `const comboboxRef = useRef(null);
+
+<PdsButton variant="secondary" size="small" onClick={() => comboboxRef.current?.open()}>
+  Open
+</PdsButton>
+
+<PdsCombobox ref={comboboxRef} componentId="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal">
+  <option value="cat">Cat</option>
+  <option value="dog">Dog</option>
+  <option value="panda">Panda</option>
+</PdsCombobox>
+
+<PdsButton variant="secondary" size="small" onClick={() => comboboxRef.current?.close()}>
+  Close
+</PdsButton>`,
+  }}
+>
+  <div>
+    <pds-button id="combobox-open-open" variant="secondary" size="small" onClick={() => {
+      const el = document.querySelector('#combobox-open');
+      if (el) el.open();
+    }}>Open</pds-button>
+    <pds-combobox id="combobox-open" component-id="combobox-open" name="favoriteAnimal" label="Favorite Animal" placeholder="Select an animal" style={{ marginTop: 'var(--pine-dimension-sm)' }}>
+      <option value="cat">Cat</option>
+      <option value="dog">Dog</option>
+      <option value="panda">Panda</option>
+    </pds-combobox>
+    <pds-button id="combobox-open-close" style={{ marginTop: 'var(--pine-dimension-sm)' }} variant="secondary" size="small" onClick={() => {
+      const el = document.querySelector('#combobox-open');
+      if (el) el.close();
+    }}>Close</pds-button>
+  </div>
+</DocCanvas>
+
 ## Form Integration
 
 `pds-combobox` is a [form-associated custom element](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/formAssociated). This means the component participates in `<form>` submission just like native `<select>` / `<input>` controls.
