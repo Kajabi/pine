@@ -245,7 +245,7 @@ The action slot allows you to add helpful content next to the textarea label, su
 
 - Provide a `name` so the textarea's value is included in `FormData` and server submissions.
 - Use the `value` prop with `onPdsInput` for controlled frameworks; omit `value` for native, uncontrolled forms.
-- A native `change` event also fires from the component right after `pdsTextareaChange`, so a `change` listener on the form or the document hears it, as it would a native `<textarea>`.
+- A native `change` event also fires from the component right after `pdsTextareaChange`, so a `change` listener on the form or the document hears it, as it would a native `<textarea>`. It doesn't fire for a value set from script, even when `pdsTextareaChange` does on leaving the field.
 - Combine `required`, `maxLength`, and `errorMessage` to show limits and inline guidance before submit.
 - Resetting the form clears the text to an empty string, not back to the `value` it started with.
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs).
