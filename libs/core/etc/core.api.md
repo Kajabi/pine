@@ -342,6 +342,8 @@ export namespace Components {
         "options"?: ComboboxOption[];
         "panelSearch": boolean;
         "placeholder"?: string;
+        "required": boolean;
+        "requiredMessage": string;
         "searchOptionsLabel": string;
         "searchPlaceholder": string;
         "setFocus": () => Promise<void>;
@@ -1776,6 +1778,8 @@ export namespace LocalJSX {
         "options"?: ComboboxOption[];
         "panelSearch"?: boolean;
         "placeholder"?: string;
+        "required"?: boolean;
+        "requiredMessage"?: string;
         "searchOptionsLabel"?: string;
         "searchPlaceholder"?: string;
         "trigger"?: 'input' | 'button' | 'chip';
@@ -1850,6 +1854,10 @@ export namespace LocalJSX {
         "panelSearch": boolean;
         // (undocumented)
         "placeholder": string;
+        // (undocumented)
+        "required": boolean;
+        // (undocumented)
+        "requiredMessage": string;
         // (undocumented)
         "searchOptionsLabel": string;
         // (undocumented)

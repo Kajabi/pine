@@ -1146,6 +1146,16 @@ export namespace Components {
          */
         "placeholder"?: string;
         /**
+          * If true, the combobox is required.
+          * @default false
+         */
+        "required": boolean;
+        /**
+          * The validation message the form reports when the combobox is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+          * @defaultValue 'Please select an option.'
+         */
+        "requiredMessage": string;
+        /**
           * Accessible label for the search input inside the dropdown panel (`panel-search`). Pass a translated string to localize it; defaults to English.
           * @defaultValue 'Search options'
          */
@@ -5190,6 +5200,16 @@ declare namespace LocalJSX {
          */
         "placeholder"?: string;
         /**
+          * If true, the combobox is required.
+          * @default false
+         */
+        "required"?: boolean;
+        /**
+          * The validation message the form reports when the combobox is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+          * @defaultValue 'Please select an option.'
+         */
+        "requiredMessage"?: string;
+        /**
           * Accessible label for the search input inside the dropdown panel (`panel-search`). Pass a translated string to localize it; defaults to English.
           * @defaultValue 'Search options'
          */
@@ -7518,6 +7538,8 @@ declare namespace LocalJSX {
         "mode": 'filter' | 'select-only';
         "panelSearch": boolean;
         "placeholder": string;
+        "required": boolean;
+        "requiredMessage": string;
         "searchOptionsLabel": string;
         "searchPlaceholder": string;
         "trigger": 'input' | 'button' | 'chip';

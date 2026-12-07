@@ -33,6 +33,8 @@ import type {
 /** How long the keyboard's tooltip waits for the list to settle after the highlight moves or the list scrolls. */
 const KEYBOARD_TOOLTIP_DELAY = 150;
 
+const DEFAULT_REQUIRED_MESSAGE = 'Please select an option.';
+
 /**
  * An option's tooltip text: its label, and its badge's after a comma when the badge is cut too, as
  * the option's accessible name reads, so the keyboard's one tooltip reveals both.
@@ -243,6 +245,17 @@ export class PdsCombobox implements BasePdsProps {
    * Placeholder text for the input field.
    */
   @Prop() placeholder?: string;
+
+  /**
+   * If true, the combobox is required.
+   */
+  @Prop() required: boolean = false;
+
+  /**
+   * The validation message the form reports when the combobox is `required` and nothing is selected. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
+   * @defaultValue 'Please select an option.'
+   */
+  @Prop() requiredMessage = 'Please select an option.';
 
   /**
    * Accessible label for the search input inside the dropdown panel (`panel-search`). Pass a translated string to localize it; defaults to English.
@@ -953,6 +966,25 @@ export class PdsCombobox implements BasePdsProps {
   @Watch('disabled')
   protected disabledChanged(disabled: boolean) {
     if (disabled) this.closeKeepingFocus();
+    this.updateValidity();
+  }
+
+  @Watch('required')
+  @Watch('requiredMessage')
+  protected updateValidity() {
+    if (isSpecTest() || !this.internals?.setValidity) return;
+
+    if (this.required && !this.disabled && !this.value) {
+      this.internals.setValidity({ valueMissing: true }, this.resolvedRequiredMessage(), this.triggerEl);
+    } else {
+      this.internals.setValidity({});
+    }
+  }
+
+  // setValidity() throws when a flag is set and the message is empty, and turns null into "null".
+  private resolvedRequiredMessage(): string {
+    const message = this.requiredMessage;
+    return typeof message === 'string' && message.trim() !== '' ? message : DEFAULT_REQUIRED_MESSAGE;
   }
 
   private closeKeepingFocus() {
@@ -1162,6 +1194,7 @@ export class PdsCombobox implements BasePdsProps {
 
     if (this.internals && this.internals.setFormValue) {
       this.internals.setFormValue(value);
+      this.updateValidity();
     }
   }
 
