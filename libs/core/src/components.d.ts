@@ -541,6 +541,14 @@ export namespace Components {
          */
         "marginInlineStartXs"?: BoxMarginType;
         /**
+          * The maximum height of the box, as a CSS length such as `120px`.
+         */
+        "maxHeight"?: string;
+        /**
+          * The maximum width of the box, as a CSS length such as `300px`. With `fit`, the box fills its parent up to this width.
+         */
+        "maxWidth"?: string;
+        /**
           * The minimum height of the box, as a CSS length such as `120px`. Used in conjunction with alignment props
          */
         "minHeight"?: string;
@@ -4553,6 +4561,14 @@ declare namespace LocalJSX {
          */
         "marginInlineStartXs"?: BoxMarginType;
         /**
+          * The maximum height of the box, as a CSS length such as `120px`.
+         */
+        "maxHeight"?: string;
+        /**
+          * The maximum width of the box, as a CSS length such as `300px`. With `fit`, the box fills its parent up to this width.
+         */
+        "maxWidth"?: string;
+        /**
           * The minimum height of the box, as a CSS length such as `120px`. Used in conjunction with alignment props
          */
         "minHeight"?: string;
@@ -7376,6 +7392,8 @@ declare namespace LocalJSX {
         "marginBlockEndMd": BoxMarginType;
         "marginBlockEndLg": BoxMarginType;
         "marginBlockEndXl": BoxMarginType;
+        "maxHeight": string;
+        "maxWidth": string;
         "minHeight": string;
         "minWidth": string;
         "offset": BoxColumnType;

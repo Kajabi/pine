@@ -492,6 +492,16 @@ export class PdsBox {
   @Prop() marginBlockEndXl?: BoxMarginType;
 
   /**
+   * The maximum height of the box, as a CSS length such as `120px`.
+   */
+  @Prop({ reflect: true }) maxHeight?: string;
+
+  /**
+   * The maximum width of the box, as a CSS length such as `300px`. With `fit`, the box fills its parent up to this width.
+   */
+  @Prop({ reflect: true }) maxWidth?: string;
+
+  /**
    * The minimum height of the box, as a CSS length such as `120px`. Used in conjunction with alignment props
    */
   @Prop({ reflect: true }) minHeight?: string;
@@ -890,6 +900,8 @@ export class PdsBox {
     const boxInlineStyles = {
       ...(normalizedBackground && { '--color-background-box': normalizedBackground }),
       ...(normalizedBorder && { '--color-border-box': normalizedBorder }),
+      ...(this.maxHeight && { '--sizing-max-height-box': this.maxHeight }),
+      ...(this.maxWidth && { '--sizing-max-width-box': this.maxWidth }),
       ...(this.minHeight && { '--sizing-min-height-box': this.minHeight }),
       ...(this.minWidth && { '--sizing-min-width-box': this.minWidth }),
       ...(this.flex && !['none', 'grow', 'shrink'].includes(this.flex) && { 'flex': this.flex }),
