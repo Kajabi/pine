@@ -319,6 +319,108 @@ describe('pds-box layout', () => {
     expect(await page.$eval('#fit', (el) => el.getBoundingClientRect().width)).toBe(400);
   });
 
+  describe('max-width and max-height', () => {
+    const measure = async (html: string, viewportWidth = 1024) => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: viewportWidth, height: 768 });
+      await page.setContent(html);
+      await page.waitForFunction(() =>
+        Array.from(document.querySelectorAll('pds-box')).every((box) => box.classList.contains('hydrated')),
+      );
+      return page.$$eval('pds-box[id]', (boxes) =>
+        Object.fromEntries(
+          boxes.map((box) => {
+            const style = getComputedStyle(box);
+            const rect = box.getBoundingClientRect();
+            return [
+              box.id,
+              { maxWidth: style.maxWidth, maxHeight: style.maxHeight, minWidth: style.minWidth, width: rect.width, height: rect.height },
+            ];
+          }),
+        ),
+      );
+    };
+
+    it('caps the box at a max-width length or percentage and at a max-height', async () => {
+      const boxes = await measure(`
+        <div style="width: 400px">
+          <pds-box id="fixed" display="flex" max-width="300px"></pds-box>
+          <pds-box id="percent" display="flex" max-width="50%"></pds-box>
+          <pds-box id="height" display="flex" max-height="100px"><div style="height: 300px"></div></pds-box>
+        </div>
+      `);
+
+      expect(boxes.fixed).toMatchObject({ maxWidth: '300px', width: 300 });
+      expect(boxes.percent).toMatchObject({ maxWidth: '50%', width: 200 });
+      expect(boxes.height).toMatchObject({ maxHeight: '100px', height: 100 });
+    });
+
+    it('fills its parent up to max-width with fit', async () => {
+      const boxes = await measure(`
+        <div style="width: 400px">
+          <pds-box id="fixed" fit max-width="300px"></pds-box>
+          <pds-box id="percent" fit max-width="50%"></pds-box>
+          <pds-box id="breakpoint" fit-md max-width="300px"></pds-box>
+        </div>
+        <div style="width: 200px">
+          <pds-box id="narrow" fit max-width="300px"></pds-box>
+          <pds-box id="min-width" fit min-width="250px" max-width="300px"></pds-box>
+        </div>
+        <div style="display: flex; width: 400px">
+          <pds-box id="row" fit max-width="300px"></pds-box>
+          <span style="flex: none; width: 200px"></span>
+        </div>
+        <div style="display: flex; width: 400px">
+          <pds-box id="none" fit max-width="none"></pds-box>
+          <span style="flex: none; width: 200px"></span>
+        </div>
+      `);
+
+      expect(boxes.fixed).toMatchObject({ maxWidth: '300px', width: 300 });
+      expect(boxes.percent).toMatchObject({ maxWidth: '50%', width: 200 });
+      expect(boxes.breakpoint).toMatchObject({ maxWidth: '300px', width: 300 });
+      expect(boxes.narrow).toMatchObject({ maxWidth: '300px', width: 200 });
+      // The min-width prop still wins over the parent's width.
+      expect(boxes['min-width']).toMatchObject({ minWidth: '250px', width: 250 });
+      // In a flex row, fit's min-width keeps the box from shrinking for its sibling.
+      expect(boxes.row).toMatchObject({ maxWidth: '300px', width: 300 });
+      expect(boxes.none).toMatchObject({ maxWidth: 'none', minWidth: '100%', width: 400 });
+    });
+
+    it('leaves the box\'s sizing unchanged without max-width or max-height, a nested box included', async () => {
+      const boxes = await measure(`
+        <div style="width: 400px">
+          <pds-box id="plain"></pds-box>
+          <pds-box id="fit" fit></pds-box>
+          <pds-box display="flex" direction="column" max-width="300px" max-height="200px">
+            <pds-box id="nested" fit></pds-box>
+            <pds-box id="empty" fit max-width="" max-height=""></pds-box>
+          </pds-box>
+        </div>
+      `);
+
+      expect(boxes.plain).toMatchObject({ maxWidth: 'none', maxHeight: 'none' });
+      expect(boxes.fit).toMatchObject({ maxWidth: '100%', maxHeight: 'none', minWidth: '100%', width: 400 });
+      expect(boxes.nested).toMatchObject({ maxWidth: '100%', maxHeight: 'none', minWidth: '100%', width: 300 });
+      expect(boxes.empty).toMatchObject({ maxWidth: '100%', maxHeight: 'none', minWidth: '100%', width: 300 });
+    });
+
+    it('caps fit only at its own breakpoint, and lets a later auto breakpoint win', async () => {
+      const html = `
+        <div style="width: 400px">
+          <pds-box id="fit-md" fit-md max-width="300px">Text</pds-box>
+          <pds-box id="auto-md" fit auto-md max-width="300px">Text</pds-box>
+        </div>
+      `;
+      const small = await measure(html, 500);
+      const large = await measure(html);
+
+      expect(small['fit-md'].width).toBeLessThan(300);
+      expect(large['fit-md'].width).toBe(300);
+      expect(large['auto-md'].width).toBeLessThan(300);
+    });
+  });
+
   it('has no accessibility violations in an auto-margin footer and a container box', async () => {
     const page = await newE2EPage();
     await page.setContent(`

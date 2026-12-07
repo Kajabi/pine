@@ -43,6 +43,61 @@ describe('pds-box', () => {
     expect(element).toEqualAttribute('style', '--sizing-min-width-box: 300px;');
   });
 
+  it('renders a max-height when prop is set', async () => {
+    const page = await newSpecPage({
+      components: [PdsBox],
+      html: `<pds-box max-height="400px"></pds-box>`,
+    });
+
+    expect(page.root).toEqualAttribute('style', '--sizing-max-height-box: 400px;');
+  });
+
+  it('renders a max-width when prop is set', async () => {
+    const page = await newSpecPage({
+      components: [PdsBox],
+      html: `<pds-box max-width="600px"></pds-box>`,
+    });
+
+    expect(page.root).toEqualAttribute('style', '--sizing-max-width-box: 600px;');
+  });
+
+  it('renders max and min sizes together', async () => {
+    const page = await newSpecPage({
+      components: [PdsBox],
+      html: `<pds-box max-height="400px" max-width="600px" min-height="100px" min-width="200px"></pds-box>`,
+    });
+
+    expect(page.root).toEqualAttribute(
+      'style',
+      '--sizing-max-height-box: 400px; --sizing-max-width-box: 600px; --sizing-min-height-box: 100px; --sizing-min-width-box: 200px;',
+    );
+  });
+
+  it('renders no max sizing without max-width or max-height', async () => {
+    const page = await newSpecPage({
+      components: [PdsBox],
+      html: `<pds-box></pds-box>`,
+    });
+
+    expect(page.root).not.toHaveAttribute('style');
+  });
+
+  it('reflects max-width and max-height set as properties', async () => {
+    const page = await newSpecPage({
+      components: [PdsBox],
+      html: `<pds-box></pds-box>`,
+    });
+
+    const box = page.root as HTMLPdsBoxElement;
+    box.maxWidth = '50%';
+    box.maxHeight = '10rem';
+    await page.waitForChanges();
+
+    expect(page.root).toEqualAttribute('max-width', '50%');
+    expect(page.root).toEqualAttribute('max-height', '10rem');
+    expect(page.root).toEqualAttribute('style', '--sizing-max-height-box: 10rem; --sizing-max-width-box: 50%;');
+  });
+
   it('renders align-items class when prop is set', async () => {
     const page = await newSpecPage({
       components: [PdsBox],
