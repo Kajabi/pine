@@ -451,3 +451,27 @@ describe('pds-switch description', () => {
     expect(formatViolations(violations)).toBe('');
   });
 });
+
+describe('pds-switch native change event', () => {
+  it('reaches a change listener on its form once per toggle, from a click and from Space', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<form><pds-switch component-id="alerts" label="Alerts" name="alerts"></pds-switch></form>');
+    await page.$eval('form', (form: HTMLFormElement) => {
+      (window as unknown as { changes: string[] }).changes = [];
+      form.addEventListener('change', (event) => {
+        const target = event.target as HTMLPdsSwitchElement;
+        (window as unknown as { changes: string[] }).changes.push(`${target.tagName.toLowerCase()}:${target.checked}`);
+      });
+    });
+
+    await (await page.find('pds-switch >>> input')).click();
+    await page.waitForChanges();
+    await page.keyboard.press('Space');
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual([
+      'pds-switch:true',
+      'pds-switch:false',
+    ]);
+  });
+});
