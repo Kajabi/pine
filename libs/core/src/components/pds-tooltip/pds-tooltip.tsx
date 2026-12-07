@@ -6,6 +6,7 @@ import {
   autoUpdate,
   computePosition,
   flip,
+  hide,
   offset,
   shift,
 } from '@floating-ui/dom';
@@ -221,7 +222,8 @@ export class PdsTooltip {
   // the next Escape. A tooltip held open by `opened` is the consumer's to close.
   private handleEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !this._isInteractiveOpen) return;
-    event.preventDefault();
+    // Hidden with its trigger scrolled away, it leaves the key to any overlay around the trigger.
+    if (this.portalEl.style.visibility !== 'hidden') event.preventDefault();
     this.handleHide();
   };
 
@@ -287,10 +289,10 @@ export class PdsTooltip {
 
     if (anchor !== null && this.portalEl !== null) {
       try {
-        const { x, y, placement: computedPlacement } = await computePosition(anchor, this.portalEl, {
+        const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, this.portalEl, {
           placement: this.placement,
           strategy: 'fixed',
-          middleware: [offset(8), flip(), shift({ padding: 5 })],
+          middleware: [offset(8), flip(), shift({ padding: 5 }), hide()],
         });
 
         this.resolvedPlacement = computedPlacement as PlacementType;
@@ -299,6 +301,8 @@ export class PdsTooltip {
           left: `${x}px`,
           top: `${y}px`,
           position: 'fixed',
+          // Hidden rather than closed while the trigger is scrolled out of view, so it comes back with it.
+          visibility: middlewareData.hide?.referenceHidden ? 'hidden' : '',
         });
 
         // Update CSS classes to match the resolved placement
@@ -311,6 +315,7 @@ export class PdsTooltip {
         this.portalEl.style.left = `${anchorRect.right + 8}px`;
         this.portalEl.style.top = `${anchorRect.top}px`;
         this.portalEl.style.position = 'fixed';
+        this.portalEl.style.visibility = '';
       }
     }
   }
