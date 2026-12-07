@@ -122,6 +122,8 @@ export class PdsDatepicker {
   private timesBeforeTyping?: [string, string];
   /** Set while the datepicker commits a value itself, as opposed to one set from outside. */
   private committing = false;
+  /** Set while a close that script caused commits pending text: a native control fires no `change` for it. */
+  private commitFromScript = false;
   /** Whether focus is in the datepicker or its calendar, for pdsFocus and pdsBlur. */
   private hasFocus = false;
 
@@ -456,7 +458,7 @@ export class PdsDatepicker {
    */
   @Method()
   async close() {
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
   }
 
   /**
@@ -537,7 +539,7 @@ export class PdsDatepicker {
   }
 
   disconnectedCallback() {
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
     this.portal?.remove();
   }
 
@@ -716,9 +718,15 @@ export class PdsDatepicker {
     document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
   }
 
-  private closeCalendar(returnFocus: boolean) {
+  /** `fromScript`, for a close the user didn't cause: pending text commits without a native `change`. */
+  private closeCalendar(returnFocus: boolean, { fromScript = false } = {}) {
     if (!this.isOpen) return;
-    this.commitPendingText();
+    this.commitFromScript = fromScript;
+    try {
+      this.commitPendingText();
+    } finally {
+      this.commitFromScript = false;
+    }
     this.timesBeforeTyping = undefined;
 
     this.isOpen = false;
@@ -798,7 +806,7 @@ export class PdsDatepicker {
     if (!changed) return;
 
     this.pdsDatepickerChange.emit({ value: next, ...detail });
-    emitNativeChange(this.el);
+    if (!this.commitFromScript) emitNativeChange(this.el);
   }
 
   /** Commits one date, or a range with its start, end and matching preset. */
@@ -1449,7 +1457,7 @@ export class PdsDatepicker {
     // The value may already be empty, so its watcher wouldn't clear typed text.
     this.text = '';
     this.textError = '';
-    this.closeCalendar(false);
+    this.closeCalendar(false, { fromScript: true });
     this.updateFormValue();
   }
 
@@ -1457,12 +1465,12 @@ export class PdsDatepicker {
   @Watch('disabled')
   @Watch('readonly')
   protected interactivityChanged() {
-    if (!this.isInteractive) this.closeCalendar(false);
+    if (!this.isInteractive) this.closeCalendar(false, { fromScript: true });
   }
 
   formDisabledCallback(disabled: boolean) {
     this.disabled = disabled;
-    if (disabled) this.closeCalendar(false);
+    if (disabled) this.closeCalendar(false, { fromScript: true });
   }
 
   formStateRestoreCallback(state: string | FormData | null) {
