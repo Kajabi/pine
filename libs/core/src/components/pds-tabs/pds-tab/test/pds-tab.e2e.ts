@@ -166,19 +166,43 @@ describe('pds-tab', () => {
       expect(await readPadding(page)).toEqual(perTab(defaults));
     });
 
-    it.each([
-      ['--pds-tab-padding-block-start', ['blockStart'], ['pill']],
-      ['--pds-tab-padding-inline', ['inlineStart', 'inlineEnd'], []],
-      ['--pds-tab-padding-block-end', ['blockEnd'], ['pill']],
-    ])('changes only its own padding when %s is set on pds-tabs', async (property: string, sides: Array<keyof Padding>, ignoredBy: string[]) => {
+    const inline: Array<keyof Padding> = ['inlineStart', 'inlineEnd'];
+    const sidesByProperty: Record<string, Record<string, Array<keyof Padding>>> = {
+      '--pds-tab-padding-block-start': { primary: ['blockStart'], availability: ['blockStart'], filter: ['blockStart'], nav: ['blockStart'] },
+      '--pds-tab-padding-inline': { primary: inline, pill: inline, availability: inline, filter: inline, nav: inline },
+      '--pds-tab-padding-block-end': { primary: ['label'], availability: ['blockEnd'], filter: ['blockEnd'], nav: ['label'] },
+    };
+
+    it.each(Object.entries(sidesByProperty))('changes only its own padding when %s is set on pds-tabs', async (property, sidesByVariant) => {
       const page = await renderStrips();
       await setProperty(page, 'pds-tabs', property, '20px');
 
-      const set = Object.fromEntries(sides.map((side) => [side, '20px']));
       const expected = Object.fromEntries(
-        Object.entries(defaults).map(([id, value]) => [id, ignoredBy.includes(id) ? value : { ...value, ...set }]),
+        Object.entries(defaults).map(([id, value]) => [
+          id,
+          { ...value, ...Object.fromEntries((sidesByVariant[id] ?? []).map((side) => [side, '20px'])) },
+        ]),
       );
       expect(await readPadding(page)).toEqual(perTab(expected));
+    });
+
+    it('keeps the primary indicator on the divider when block-end padding is set', async () => {
+      const page = await renderStrips(`
+        <pds-tabs component-id="primary" divider active-tab-name="one" tablist-label="primary" style="--pds-tab-padding-block-end: 20px">
+          <pds-tab name="one">One</pds-tab>
+          <pds-tabpanel name="one">One</pds-tabpanel>
+        </pds-tabs>
+      `);
+
+      const edges = await page.evaluate(() => {
+        const tabs = document.querySelector('pds-tabs');
+        const tablist = tabs.shadowRoot.querySelector('.pds-tabs__tablist');
+        return {
+          indicator: tabs.querySelector('.pds-tab__content').getBoundingClientRect().bottom,
+          divider: tablist.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tablist).borderBlockEndWidth),
+        };
+      });
+      expect(edges.indicator).toBe(edges.divider);
     });
 
     it('keeps padding set on pds-tabs off a strip nested in its panel', async () => {
@@ -190,7 +214,7 @@ describe('pds-tab', () => {
           <pds-tabpanel name="two">Two</pds-tabpanel>
         </pds-tabs>
       `);
-      const outer = { ...defaults.primary, blockStart: '2px', inlineStart: '4px', inlineEnd: '4px', blockEnd: '6px' };
+      const outer = { ...defaults.primary, blockStart: '2px', inlineStart: '4px', inlineEnd: '4px', label: '6px' };
 
       expect(await readPadding(page)).toEqual(perTab({ outer, filter: defaults.filter }));
 
