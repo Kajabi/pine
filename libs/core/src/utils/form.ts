@@ -105,6 +105,8 @@ export const isSpecTest = (): boolean => {
  * Call it right after the component's own change event, once its value or checked state is updated,
  * so `event.target.value` reads the new value. Don't call it for a change made from script, such as a
  * `clear()` method: a native control doesn't fire `change` for those either.
+ *
+ * Being dispatched from script, the event's `isTrusted` is `false`, unlike a native `change`.
  */
 export const emitNativeChange = (host: HTMLElement) => {
   host.dispatchEvent(new Event('change', { bubbles: true }));

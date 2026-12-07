@@ -326,9 +326,9 @@ export class PdsCombobox implements BasePdsProps {
    * `clear()` emits it too, with an empty `value`, when something was selected or typed. Typing in the field only
    * filters the list and doesn't emit it.
    *
-   * A native `change` event also fires from the component right after this one, so a `change` listener on the
-   * component, its form or the document hears it as it would a native `<select>`. `clear()` doesn't fire it, as setting a
-   * native control's value from script doesn't.
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the component,
+   * its form or the document hears it as it would a native `<select>`. `clear()` doesn't fire it, as setting a native
+   * control's value from script doesn't.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
@@ -2664,6 +2664,8 @@ export class PdsCombobox implements BasePdsProps {
   private handleOptionClick(option: HTMLOptionElement) {
     if (isOptionDisabled(option)) return;
     if (this.selectedIcon === null) this.fadesValueIn = true;
+    // A native select fires no change when the option already selected is picked again.
+    const changed = option.value !== this.value;
     // Update reactive state - single source of truth
     // The @Watch('selectedOption') will handle displayText, value, and form internals
     this.setSelectedOption(option);
@@ -2671,7 +2673,7 @@ export class PdsCombobox implements BasePdsProps {
     this.isOpen = false;
     this.clearExpandFilterList();
     this.pdsComboboxChange.emit({ value: option.value });
-    emitNativeChange(this.el);
+    if (changed) emitNativeChange(this.el);
   }
 
   /** The row shown while options load: at the top of the list, or of a drilled-in group's options. */

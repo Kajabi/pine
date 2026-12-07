@@ -59,7 +59,8 @@ export class PdsTextarea {
    * `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.
    *
    * A native `change` event also fires from the component right after this one, so a `change` listener on the
-   * component, its form or the document hears it as it would a native `<textarea>`.
+   * component, its form or the document hears it as it would a native `<textarea>`. It doesn't fire for a value set from script, even
+   * when this event does on leaving the field.
    *
    * This event will not emit when programmatically setting the `value` property, unless the field has focus at the time;
    * then it emits when the field loses focus.
@@ -277,7 +278,6 @@ export class PdsTextarea {
     const newValue = value == null ? value : value.toString();
     this.focusedValue = newValue;
     this.pdsTextareaChange.emit({ value: newValue, event });
-    emitNativeChange(this.el);
   }
 
   private getValue(): string {
@@ -323,8 +323,11 @@ export class PdsTextarea {
     }
   };
 
+  // Only the inner textarea's own change fires the native one: the blur path also catches a value
+  // set from script while focused, and a native textarea fires no change for that.
   private onTextareaChange = (ev: Event) => {
     this.emitValueChange(ev);
+    emitNativeChange(this.el);
   };
 
   private onKeyDown = (ev: KeyboardEvent) => {

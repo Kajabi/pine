@@ -380,8 +380,8 @@ export class PdsMultiselect {
    * `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values
    * this change selected and deselected.
    *
-   * A native `change` event also fires from the component right after this one, so a `change` listener on the
-   * component, its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the component,
+   * its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a
    * native control's value from script doesn't.
    *
    * This event will not emit when programmatically setting the `value` property.

@@ -5400,7 +5400,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsDatepickerCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.  It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form reset clears the date. This event will not emit when programmatically setting the `value` property.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.
+          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form reset clears the date. This event will not emit when programmatically setting the `value` property.
          */
         "onPdsDatepickerChange"?: (event: PdsDatepickerCustomEvent<DatepickerChangeEventDetail>) => void;
         /**
@@ -5824,7 +5824,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsInputCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value and then presses `Enter` or leaves the field. `detail` has `value`, as a string, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input>`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
+          * Emitted when the user changes the value and then presses `Enter` or leaves the field. `detail` has `value`, as a string, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input>`. It doesn't fire for a value set from script, even when this event does on leaving the field.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
          */
         "onPdsChange"?: (event: PdsInputCustomEvent<InputChangeEventDetail>) => void;
         /**
@@ -7142,7 +7142,7 @@ declare namespace LocalJSX {
          */
         "onPdsKeyDown"?: (event: PdsTextareaCustomEvent<KeyboardEvent>) => void;
         /**
-          * Emitted when the user changes the value and then leaves the textarea. `Enter` adds a new line, so it doesn't emit this event. `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<textarea>`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
+          * Emitted when the user changes the value and then leaves the textarea. `Enter` adds a new line, so it doesn't emit this event. `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<textarea>`. It doesn't fire for a value set from script, even when this event does on leaving the field.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
          */
         "onPdsTextareaChange"?: (event: PdsTextareaCustomEvent<TextareaChangeEventDetail>) => void;
         /**

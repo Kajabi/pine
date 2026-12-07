@@ -395,11 +395,11 @@ export class PdsDatepicker {
    * with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has
    * `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.
    *
-   * It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form
-   * reset clears the date. This event will not emit when programmatically setting the `value` property.
-   *
    * A native `change` event also fires from the component right after this one, so a `change` listener on the
    * component, its form or the document hears it as it would a native `<input type="date">`.
+   *
+   * It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form
+   * reset clears the date. This event will not emit when programmatically setting the `value` property.
    */
   @Event() pdsDatepickerChange!: EventEmitter<DatepickerChangeEventDetail>;
 
