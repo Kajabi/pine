@@ -513,6 +513,9 @@ describe('pds-box hidden', () => {
     expect(await displays(page)).toEqual(allHidden);
   };
 
+  const linkedStylesheets = (page: E2EPage) =>
+    page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => (link as HTMLLinkElement).href));
+
   const removeLinkedStylesheets = (page: E2EPage) =>
     page.$$eval('link[rel="stylesheet"]', (links) =>
       links.map((link) => {
@@ -538,20 +541,30 @@ describe('pds-box hidden', () => {
 
   it('hides the box the same way with Pine\'s global stylesheet', async () => {
     const page = await newHydratedPage(hiddenBoxes);
-    const linked = await page.$$eval('link[rel="stylesheet"]', (links) => links.map((link) => (link as HTMLLinkElement).href));
-    expect(linked).toEqual([globalStylesheet]);
+    expect(await linkedStylesheets(page)).toEqual([globalStylesheet]);
 
     await expectHiddenToToggle(page);
   });
 
-  it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
-    const page = await newHydratedPage('<pds-box display="flex" hidden="Until-Found">Findable text</pds-box>');
-    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
+  const untilFoundBox = '<pds-box display="flex" hidden="Until-Found">Findable text</pds-box>';
 
-    const style = await page.$eval('pds-box', (box) => {
+  const untilFoundStyle = (page: E2EPage) =>
+    page.$eval('pds-box', (box) => {
       const computed = getComputedStyle(box);
       return { display: computed.display, contentVisibility: computed.getPropertyValue('content-visibility') };
     });
-    expect(style).toEqual({ display: 'flex', contentVisibility: 'hidden' });
+
+  it('leaves hidden="until-found" to the browser, without Pine\'s global stylesheet', async () => {
+    const page = await newHydratedPage(untilFoundBox);
+    expect(await removeLinkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    expect(await untilFoundStyle(page)).toEqual({ display: 'flex', contentVisibility: 'hidden' });
+  });
+
+  it('lets Pine\'s global stylesheet hide hidden="until-found"', async () => {
+    const page = await newHydratedPage(untilFoundBox);
+    expect(await linkedStylesheets(page)).toEqual([globalStylesheet]);
+
+    expect(await untilFoundStyle(page)).toEqual({ display: 'none', contentVisibility: 'hidden' });
   });
 });
