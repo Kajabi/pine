@@ -529,7 +529,7 @@ describe('pds-box hidden', () => {
         .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.style.display === 'none' && box.matches(rule.selectorText))
         .map((rule) => rule.selectorText),
     );
-    expect(hidingSelectors).toEqual(['pds-box[hidden]']);
+    expect(hidingSelectors).toEqual(['pds-box[hidden]:not([hidden="until-found" i])']);
 
     await expectHiddenToToggle(page);
   });
