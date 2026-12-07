@@ -411,7 +411,7 @@ jobs:
             exit 0
           fi
 
-          curl --fail --silent --show-error --max-time 30 -X POST \
+          curl --fail --silent --show-error --retry 2 --retry-connrefused --max-time 30 -X POST \
             "${PINE_MCP_BUILD_HOOK_URL}?trigger_title=Pine%20v${VERSION}%20released" \
             -H 'Content-Type: application/json' \
             --data "{\"package\":\"@pine-ds/core\",\"version\":\"${VERSION}\"}"
