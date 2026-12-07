@@ -2492,14 +2492,16 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Opens the dropdown, the same as a click or an opening key on the trigger: lists the options,
-   * fetches the first page with `async-url` if nothing has loaded, and highlights the selected
-   * option or the first one. Does nothing while already open or disabled.
+   * Opens the dropdown, the same as a click or an opening key on the trigger: focuses the trigger
+   * (a real click or opening key is already focused there), lists the options, fetches the first
+   * page with `async-url` if nothing has loaded, and highlights the selected option or the first
+   * one. Does nothing while already open or disabled.
    */
   @Method()
   async open() {
     if (this.disabled || this.isOpen) return;
 
+    this.setFocus();
     this.openDropdown();
     if (this.trigger === 'button' || this.trigger === 'chip') {
       this.isArrowKeyNavigationMode = true;
@@ -2514,12 +2516,17 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Closes the dropdown without picking an option, the same as it closing when focus leaves the
-   * combobox: a typed filter that was never committed reverts to the selected option's label. Does
-   * nothing while already closed.
+   * combobox: a typed filter that was never committed reverts to the selected option's label, and
+   * focus returns to the trigger when it was inside the dropdown. Does nothing while already
+   * closed.
    */
   @Method()
   async close() {
     if (!this.isOpen) return;
+
+    const shadowActive = this.el.shadowRoot?.activeElement ?? null;
+    const focusInDropdown =
+      !!this.portalEl?.shadowRoot?.activeElement || (!!shadowActive && !!this.listboxEl?.contains(shadowActive));
 
     this.isOpen = false;
     this.highlightedIndex = -1;
@@ -2530,6 +2537,8 @@ export class PdsCombobox implements BasePdsProps {
     if (this.selectedOption && this.displayText !== this.getOptionLabel(this.selectedOption)) {
       this.displayText = this.getOptionLabel(this.selectedOption);
     }
+
+    if (focusInDropdown) this.restoreFocusToTrigger();
   }
 
   private clearSelection() {

@@ -368,6 +368,101 @@ describe('pds-combobox', () => {
     });
   });
 
+  describe('open() and close() methods', () => {
+    const activeElementClass = (page: E2EPage) =>
+      page.evaluate(() => (document.querySelector('pds-combobox')!.shadowRoot!.activeElement as HTMLElement | null)?.className ?? '');
+
+    // A real click or opening key is already focused on the trigger; open() has no such click to
+    // ride on, so it must focus the trigger itself for a screen-reader user to get any cue the
+    // dropdown opened.
+    it.each([
+      ['input', '.pds-combobox__input'],
+      ['button', '.pds-combobox__button-trigger'],
+    ])('open() opens the dropdown and focuses the %s trigger', async (trigger, triggerClass) => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="${trigger}" mode="select-only">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+
+      const expanded = await page.evaluate(
+        selector => document.querySelector('pds-combobox')!.shadowRoot!.querySelector(selector)!.getAttribute('aria-expanded'),
+        trigger === 'input' ? '.pds-combobox__input' : triggerClass,
+      );
+      expect(expanded).toBe('true');
+      expect(await activeElementClass(page)).toContain(triggerClass.slice(1));
+    });
+
+    it('open() does nothing while disabled, same as a click', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" disabled>
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+
+      const expanded = await page.evaluate(
+        () => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__input')!.getAttribute('aria-expanded'),
+      );
+      expect(expanded).toBe('false');
+    });
+
+    // Mirrors "moves focus from the panel search to the trigger when disabled while open" above,
+    // but through close() instead of disabling the component.
+    it('close() moves focus from the panel search back to the button trigger', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" trigger="button" panel-search mode="select-only">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      expect(await activeElementClass(page)).toContain('pds-combobox__panel-search-input');
+
+      await (await page.find('pds-combobox')).callMethod('close');
+      await page.waitForFunction(() =>
+        document.querySelector('pds-combobox')!.shadowRoot!.activeElement?.matches('.pds-combobox__button-trigger'),
+      );
+
+      expect(await activeElementClass(page)).toContain('pds-combobox__button-trigger');
+    });
+
+    // Closing right after a programmatic open() leaves focus on the trigger already, so close()
+    // moving it there again is a no-op worth confirming it doesn't throw or move focus elsewhere.
+    it('close() leaves focus on the trigger when it was never inside the dropdown', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+      await (await page.find('pds-combobox')).callMethod('close');
+      await page.waitForChanges();
+
+      expect(await activeElementClass(page)).toContain('pds-combobox__input');
+    });
+  });
+
   // Outside drill-in, showing the highlighted row scrolls whatever holds it, as `scrollIntoView`
   // does: here a container the dropdown runs past. Flyout group rows take the highlight without
   // focus, so nothing else scrolls the container to them.

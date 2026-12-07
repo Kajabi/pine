@@ -2151,6 +2151,22 @@ describe('pds-combobox', () => {
       expect(component.isOpen).toBe(true);
     });
 
+    it('open focuses the trigger, since a real click or opening key is already focused there', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      });
+
+      const component = page.rootInstance;
+      const input = page.root?.shadowRoot?.querySelector('input');
+      const focusSpy = jest.spyOn(input as HTMLInputElement, 'focus');
+
+      await component.open();
+      await page.waitForChanges();
+
+      expect(focusSpy).toHaveBeenCalled();
+    });
+
     it('open does nothing while already open', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],

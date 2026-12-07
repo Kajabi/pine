@@ -78,8 +78,9 @@ Type: `Promise<void>`
 ### `close() => Promise<void>`
 
 Closes the dropdown without picking an option, the same as it closing when focus leaves the
-combobox: a typed filter that was never committed reverts to the selected option's label. Does
-nothing while already closed.
+combobox: a typed filter that was never committed reverts to the selected option's label, and
+focus returns to the trigger when it was inside the dropdown. Does nothing while already
+closed.
 
 #### Returns
 
@@ -99,9 +100,10 @@ Type: `Promise<string>`
 
 ### `open() => Promise<void>`
 
-Opens the dropdown, the same as a click or an opening key on the trigger: lists the options,
-fetches the first page with `async-url` if nothing has loaded, and highlights the selected
-option or the first one. Does nothing while already open or disabled.
+Opens the dropdown, the same as a click or an opening key on the trigger: focuses the trigger
+(a real click or opening key is already focused there), lists the options, fetches the first
+page with `async-url` if nothing has loaded, and highlights the selected option or the first
+one. Does nothing while already open or disabled.
 
 #### Returns
 
