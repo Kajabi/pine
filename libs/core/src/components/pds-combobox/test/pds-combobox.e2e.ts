@@ -509,6 +509,42 @@ describe('pds-combobox', () => {
       expect(await activeElementClass(page)).toContain('pds-combobox__button-trigger');
     });
 
+    // With a selected option, open() selects the input's text a tick later, the way a click does,
+    // and select() focuses the input. A caller that moves focus once open() resolves keeps it:
+    // focus leaving closes the dropdown, which drops the select. The custom-elements build
+    // resolves open() before that tick; the lazy build used here resolves after it, so the test
+    // holds open()'s timers until the caller has moved focus.
+    it('open() does not pull focus back once a caller has moved it elsewhere', async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="animals" label="Animal" value="cat">
+          <option value="cat">Cat</option>
+          <option value="dog">Dog</option>
+        </pds-combobox>
+        <input id="next-field" />
+      `);
+      await page.waitForChanges();
+
+      await page.evaluate(async () => {
+        const held: (() => void)[] = [];
+        const { setTimeout: originalSetTimeout } = window;
+        window.setTimeout = ((callback: () => void) => {
+          held.push(callback);
+          return 0;
+        }) as typeof window.setTimeout;
+        try {
+          await (document.querySelector('pds-combobox') as HTMLPdsComboboxElement).open();
+        } finally {
+          window.setTimeout = originalSetTimeout;
+        }
+        (document.querySelector('#next-field') as HTMLInputElement).focus();
+        held.forEach(callback => callback());
+      });
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('next-field');
+    });
+
     // Same as above, inside another component's shadow root, where document.activeElement is that
     // component's host rather than the combobox.
     it('close() moves focus from the panel search back to the button trigger inside another shadow root', async () => {
