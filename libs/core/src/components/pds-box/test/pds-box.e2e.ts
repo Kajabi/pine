@@ -470,6 +470,7 @@ describe('pds-box hidden', () => {
     block: { attributes: 'display="block"', shown: 'block' },
     'inline-block': { attributes: 'display="inline-block"', shown: 'inline-block' },
     column: { attributes: 'size="6"', shown: 'inline-flex' },
+    'responsive column': { attributes: 'size-md="6"', shown: 'inline-flex' },
   };
   const names = Object.keys(variants);
   const allHidden = Object.fromEntries(names.map((name) => [name, 'none']));
@@ -518,6 +519,14 @@ describe('pds-box hidden', () => {
       }),
     );
     expect(removed).toEqual([globalStylesheet]);
+    const hidingSelectors = await page.$eval('pds-box', (box) =>
+      Array.from(document.styleSheets)
+        .concat(document.adoptedStyleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules))
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.style.display === 'none' && box.matches(rule.selectorText))
+        .map((rule) => rule.selectorText),
+    );
+    expect(hidingSelectors).toEqual(['pds-box[hidden]']);
 
     await expectHiddenToToggle(page);
   });
