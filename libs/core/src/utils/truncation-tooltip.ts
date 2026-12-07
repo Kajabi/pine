@@ -40,12 +40,49 @@ export interface TruncationTooltipOptions {
    * tab stop nested in it, beside `hostEl`, doesn't.
    */
   focusEl?: HTMLElement;
+  /**
+   * Whether keyboard focus on `focusEl` shows the tooltip (default: true).
+   *
+   * Set to `false` when the caller shows it from the keyboard itself, through `show`, such as for an
+   * option the keys move focus onto: the caller waits for the list to settle, where focus would show
+   * it at once and anchor it where the option was before it scrolled.
+   */
+  showOnFocus?: boolean;
+  /**
+   * Whether there's clipped text to reveal (default: `contentEl` overflows). Pass it when the
+   * tooltip also reveals text outside `contentEl`, such as a badge beside it.
+   */
+  isClipped?: () => boolean;
 }
 
 // Controls that clipped text can sit inside that already take focus, so the text adds no tab stop of its own.
 // Not any `[tabindex]`: a focusable scroll region full of chips would show every chip's tooltip at once.
 export const FOCUSABLE_WRAPPER =
   'a[href], button, summary, pds-button, pds-link, pds-tab, pds-dropdown-menu-item, [role="option"], [role="treeitem"]';
+
+/**
+ * Places a tooltip for an option beside its list, level with the option, so it never covers the
+ * other options: beside the listbox for an option, and beside the group or tree that holds it for
+ * a row in a tree, such as a flyout's. Anything else keeps the default placement.
+ */
+export function besideListbox(wrapper: HTMLElement | null): Pick<TruncationTooltipOptions, 'placement' | 'reference'> {
+  const option = wrapper?.matches('[role="option"], [role="treeitem"]') ? wrapper : null;
+  const listbox = option?.matches('[role="option"]')
+    ? option.closest('[role="listbox"]')
+    : option?.parentElement?.closest('[role="group"], [role="tree"]');
+  if (!option || !listbox) return {};
+
+  return {
+    placement: 'right',
+    reference: {
+      getBoundingClientRect: () => {
+        const { top, bottom, height } = option.getBoundingClientRect();
+        const { left, right, width } = listbox.getBoundingClientRect();
+        return { x: left, y: top, top, left, bottom, right, width, height };
+      },
+    },
+  };
+}
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -106,6 +143,12 @@ function releaseHover(): void {
   hoverHeldByEscape = false;
   window.removeEventListener('mousemove', releaseHover, true);
 }
+
+/**
+ * Closes whichever truncation tooltip is open. One shows at a time, so clipped text nested in a
+ * clipped control, such as a badge chip in a combobox option, never stacks two tooltips.
+ */
+let closeOpenTooltip: (() => void) | null = null;
 
 /**
  * Injects the truncation tooltip styles into the document head.
@@ -188,19 +231,43 @@ function isFocusVisible(el: Element): boolean {
 }
 
 /**
+ * Sets up automatic tooltip behavior for a truncated element: `createTruncationTooltip` for a
+ * caller that only needs to tear it down.
+ *
+ * @returns A cleanup function that removes all listeners, observers, and DOM elements.
+ */
+export function setupTruncationTooltip(options: TruncationTooltipOptions): () => void {
+  return createTruncationTooltip(options).destroy;
+}
+
+export interface TruncationTooltipControl {
+  /**
+   * Shows the tooltip while the text is clipped, and keeps it open until `hide`,
+   * as keyboard focus does. For a place the keyboard reaches without moving
+   * focus, such as an option tracked with `aria-activedescendant`.
+   */
+  show(): void;
+  /** Undoes `show`. A pointer still over the host, or focus still in it, keeps the tooltip open. */
+  hide(): void;
+  /** Removes all listeners, observers, and DOM elements. */
+  destroy(): void;
+}
+
+/**
  * Sets up automatic tooltip behavior for a truncated element.
  *
  * When the element's text overflows, hovering the host element or giving it
  * keyboard focus will display a tooltip showing the full text content. The
  * tooltip is rendered as a portal on document.body, or in the modal dialog or open popover around
- * the host, and positioned with Floating UI.
+ * the host, and positioned with Floating UI. Opening one closes any other truncation tooltip.
  *
  * Also owns the element's `tabindex` while it is clipped — see syncTabIndex.
  *
- * @returns A cleanup function that removes all listeners, observers, and DOM elements.
+ * @returns `show` and `hide`, for a place the keyboard reaches without moving focus, and `destroy`,
+ * which removes all listeners, observers, and DOM elements.
  */
-export function setupTruncationTooltip(options: TruncationTooltipOptions): () => void {
-  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl } = options;
+export function createTruncationTooltip(options: TruncationTooltipOptions): TruncationTooltipControl {
+  const { hostEl, contentEl, getTooltipText = () => flattenedText(contentEl), placement = 'top', reference = hostEl, manageTabIndex = true, focusEl = hostEl, showOnFocus = true, isClipped = () => isOverflowing(contentEl) } = options;
 
   injectStyles();
 
@@ -210,6 +277,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   let isHoveringPortal = false;
   let isFocused = false;
   let dismissed = false;
+  let isShownByCaller = false;
   let hideTimeout: ReturnType<typeof setTimeout> | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let resizeDebounce: ReturnType<typeof setTimeout> | null = null;
@@ -251,7 +319,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
         resizeDebounce = null;
         syncTabIndex();
         // If tooltip is showing but text no longer overflows, hide it
-        if (portalEl && portalEl.isConnected && !isOverflowing(contentEl)) {
+        if (portalEl && portalEl.isConnected && !isClipped()) {
           hideTooltip();
         }
       }, 100);
@@ -288,6 +356,8 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     contentDiv.textContent = text.trim();
 
     portalEl.appendChild(contentDiv);
+    if (closeOpenTooltip !== null && closeOpenTooltip !== closeForAnother) closeOpenTooltip();
+    closeOpenTooltip = closeForAnother;
     const portalHost = findPortalTarget(hostEl, isTopLayerInDocument);
     portalHost.appendChild(portalEl);
     // Closing that host moves no pointer, so a tooltip opened by touch would outlive it unseen.
@@ -339,6 +409,7 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   function removePortal(): void {
     isHoveringPortal = false;
+    if (closeOpenTooltip === closeForAnother) closeOpenTooltip = null;
     if (stopWatchingPortalHost !== null) {
       stopWatchingPortalHost();
       stopWatchingPortalHost = null;
@@ -369,12 +440,19 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   function showTooltip(): void {
     cancelHideTimeout();
-    if (dismissed || !isOverflowing(contentEl)) return;
+    if (dismissed || !isClipped()) return;
     createPortal();
   }
 
   function hideTooltip(): void {
-    if (isHovering || isHoveringPortal || isFocused) return;
+    if (isHovering || isHoveringPortal || isFocused || isShownByCaller) return;
+    removePortal();
+  }
+
+  // Another tooltip opened. Hover and focus stay as they are, so the next event here opens this one again.
+  function closeForAnother(): void {
+    isShownByCaller = false;
+    cancelHideTimeout();
     removePortal();
   }
 
@@ -382,12 +460,13 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
   function closeWithPortalHost(): void {
     isHovering = false;
     isFocused = false;
+    isShownByCaller = false;
     cancelHideTimeout();
     removePortal();
   }
 
   // Taken in the window's capture phase, before any overlay around the host hears it, so that overlay closes on the
-  // next Escape. The tooltip stays hidden until the pointer or focus leaves and comes back.
+  // next Escape. The tooltip stays hidden until the pointer or focus leaves and comes back, or a caller's `show`.
   function dismissOnEscape(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -425,6 +504,14 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     hostEl.removeEventListener('mousemove', showOnHover);
     dismissed = false;
     showTooltip();
+  }
+
+  // Over the text again after another tooltip closed this one, with no new mouseenter: the host is
+  // still hovered, as when the pointer moves from a cut badge back to the cut label beside it.
+  // Not showOnHover: that's a fresh hover, and would undo an Escape the pointer hasn't left since.
+  function handleMouseOver(event: MouseEvent): void {
+    if (portalEl || !isHovering || hoverHeldByEscape) return;
+    if (event.composedPath().includes(contentEl)) showTooltip();
   }
 
   function handleMouseLeave(): void {
@@ -465,8 +552,9 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   // A key press after a click makes focus visible in place, with no new focusin. keyup, not
   // keydown, so Tab's focus move lands first; Escape asks to dismiss, never to reveal.
+  // Also while focused with the tooltip closed, as after another tooltip closed it: a key brings it back.
   function handleKeyUp(event: KeyboardEvent): void {
-    if (isFocused || event.key === 'Escape') return;
+    if ((isFocused && portalEl) || event.key === 'Escape') return;
     showForVisibleFocus(event);
   }
 
@@ -477,13 +565,34 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
 
   hostEl.addEventListener('mouseenter', handleMouseEnter);
   hostEl.addEventListener('mouseleave', handleMouseLeave);
-  focusEl.addEventListener('focusin', handleFocusIn);
-  focusEl.addEventListener('focusout', handleFocusOut);
-  focusEl.addEventListener('keyup', handleKeyUp);
+  hostEl.addEventListener('mouseover', handleMouseOver);
+  if (showOnFocus) {
+    focusEl.addEventListener('focusin', handleFocusIn);
+    focusEl.addEventListener('focusout', handleFocusOut);
+    focusEl.addEventListener('keyup', handleKeyUp);
+  }
 
-  // Return cleanup function
-  return () => {
+  // A new reveal, as a fresh focus is: it undoes an Escape that dismissed this tooltip before.
+  const show = (): void => {
+    if (disposed) return;
+    isShownByCaller = true;
+    dismissed = false;
+    // Already open, from hover: the host may have moved since, so anchor it again.
+    if (portalEl) void positionTooltip();
+    else showTooltip();
+  };
+
+  // At once, not after scheduleHide's delay: the caller is moving the tooltip somewhere else.
+  const hide = (): void => {
+    if (!isShownByCaller) return;
+    isShownByCaller = false;
+    cancelHideTimeout();
+    hideTooltip();
+  };
+
+  const destroy = (): void => {
     disposed = true;
+    isShownByCaller = false;
     cancelHideTimeout();
     if (resizeDebounce) {
       clearTimeout(resizeDebounce);
@@ -500,12 +609,15 @@ export function setupTruncationTooltip(options: TruncationTooltipOptions): () =>
     }
     hostEl.removeEventListener('mouseenter', handleMouseEnter);
     hostEl.removeEventListener('mouseleave', handleMouseLeave);
+    hostEl.removeEventListener('mouseover', handleMouseOver);
     hostEl.removeEventListener('mousemove', showOnHover);
     focusEl.removeEventListener('focusin', handleFocusIn);
     focusEl.removeEventListener('focusout', handleFocusOut);
     focusEl.removeEventListener('keyup', handleKeyUp);
     removePortal();
   };
+
+  return { show, hide, destroy };
 }
 
 export interface TruncationTooltipBinding {

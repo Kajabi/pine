@@ -5,6 +5,7 @@ import type { ChipSentimentType } from '@utils/types';
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
 import { closest } from '@utils/closest';
+import { besideListbox, bindTruncationTooltips, createTruncationTooltip, flattenedText, type TruncationTooltipControl } from '../../utils/truncation-tooltip';
 import DOMPurify from 'dompurify';
 import { downSmall } from '@pine-ds/icons/icons';
 import {
@@ -28,6 +29,45 @@ import type {
   ComboboxLoadOptionsEventDetail,
   AsyncResponse,
 } from './combobox-interface';
+
+/** How long the keyboard's tooltip waits for the list to settle after the highlight moves or the list scrolls. */
+const KEYBOARD_TOOLTIP_DELAY = 150;
+
+/**
+ * An option's tooltip text: its label, and its badge's after a comma when the badge is cut too, as
+ * the option's accessible name reads, so the keyboard's one tooltip reveals both.
+ */
+function optionTooltipText(row: HTMLElement, text: HTMLElement): string {
+  const label = flattenedText(text).trim();
+  const badge = cutBadgeOf(row);
+  return badge === null ? label : `${label}, ${badge.textContent?.trim() ?? ''}`;
+}
+
+/** The option's badge chip when its label is cut, or null. */
+function cutBadgeOf(row: HTMLElement): HTMLElement | null {
+  const badge = row.querySelector<HTMLElement>('.pds-combobox__option-badge');
+  const badgeText = badge?.shadowRoot?.querySelector<HTMLElement>('.pds-chip__label-text');
+  return badge && badgeText && badgeText.scrollWidth > badgeText.clientWidth ? badge : null;
+}
+
+/**
+ * Whether `el` shows at least partly inside the nearest ancestor that scrolls it. A positioned layer,
+ * such as a flyout beside the list, ends the search: the list behind it doesn't clip it.
+ */
+function isInScrollView(el: HTMLElement): boolean {
+  // Hidden, as a flyout whose row left the list is, it has nothing to anchor to.
+  if (getComputedStyle(el).visibility === 'hidden') return false;
+  for (let parent = el.parentElement; parent !== null; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+      const box = el.getBoundingClientRect();
+      const view = parent.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom;
+    }
+    if (style.position === 'absolute' || style.position === 'fixed') return true;
+  }
+  return true;
+}
 
 /**
  * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set.
@@ -244,7 +284,7 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Determines whether the button trigger's label and the option labels should truncate and display with an ellipsis.
-   * When a label overflows, a `title` showing the full label will appear on hover; on a chip option, a tooltip showing the full label will appear on hover, and on keyboard focus where the arrow keys move focus onto the options.
+   * When a label overflows, a tooltip showing the full label will appear on hover, and from the keyboard: on the trigger when it takes focus, on a text option when the arrow keys highlight it, and on a chip option when they move focus onto it.
    * Custom layouts and group rows aren't affected.
    * @defaultValue false
    */
@@ -491,6 +531,24 @@ export class PdsCombobox implements BasePdsProps {
   private groupIdCount = 0;
 
   /**
+   * A tooltip for each clipped option's text, by its text element. The pointer opens one by hovering
+   * its row; the keyboard, which keeps focus on the trigger and moves `aria-activedescendant`
+   * instead, opens the highlighted option's through `show`.
+   */
+  private optionTooltips = new Map<HTMLElement, TruncationTooltipControl>();
+  /** The option tooltip the keyboard's highlight opened. */
+  private keyboardTooltip?: TruncationTooltipControl;
+  private keyboardTooltipTimer?: ReturnType<typeof setTimeout>;
+  /** The button trigger's clipped label, revealed on hover and keyboard focus while the list is closed. */
+  private triggerTooltip = bindTruncationTooltips(el => ({
+    hostEl: this.triggerEl ?? el,
+    contentEl: el,
+    // The trigger takes focus itself, so the label adds no tab stop of its own.
+    manageTabIndex: false,
+    focusEl: this.triggerEl ?? el,
+  }));
+
+  /**
    * In filter mode, after choosing an option the input still shows the label and would
    * otherwise filter the list to matching substrings only. While this flag is true,
    * the list shows every option until the user types (then normal filtering applies).
@@ -502,6 +560,9 @@ export class PdsCombobox implements BasePdsProps {
     if (this.el.attachInternals && !this.internals) {
       this.internals = this.el.attachInternals();
     }
+    // Moving the element reconnects it without rendering it again, after disconnectedCallback
+    // removed its tooltips.
+    this.syncTruncationTooltips();
   }
 
   /**
@@ -571,6 +632,10 @@ export class PdsCombobox implements BasePdsProps {
     this.clearAsyncFetchState();
     this.removeBodyPortal();
     this.flyout.reset();
+    this.triggerTooltip.destroy();
+    this.cancelKeyboardTooltipTimer();
+    this.watchPageScroll(false);
+    this.syncOptionTooltips([]);
   }
 
   componentDidRender() {
@@ -604,6 +669,8 @@ export class PdsCombobox implements BasePdsProps {
       else this.updateOptionFocus();
     }
 
+    this.syncTruncationTooltips();
+
     // Panel search keeps focus in the search field, or in the list while a group hides the field.
     const panelFocusEl = this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl;
     if (this.isOpen && this.usesPanelSearch && panelFocusEl && panelFocusEl !== this.panelFocusEl) {
@@ -611,16 +678,102 @@ export class PdsCombobox implements BasePdsProps {
     }
   }
 
-  // A `title` only while the text is cut, measured on hover. On the span, not the option or trigger,
-  // so it isn't read again as their description.
-  private syncTitle(el: HTMLElement, selector: string) {
-    const text = el.querySelector<HTMLElement>(selector);
-    if (!text) return;
-    if (text.scrollWidth > text.clientWidth) {
-      text.title = text.textContent || '';
-    } else {
-      text.removeAttribute('title');
+  /**
+   * Binds Pine's truncation tooltip to the button trigger's label and, with `truncate`, to each
+   * option's text, and opens the one the keyboard highlights. The trigger's goes while the list is
+   * open, so it doesn't sit beside an option's.
+   */
+  private syncTruncationTooltips() {
+    const root = this.el.shadowRoot;
+    const triggerText = this.isOpen ? null : root.querySelector<HTMLElement>('.pds-combobox__button-trigger-text');
+    this.triggerTooltip.sync([triggerText]);
+
+    const optionsRoot = this.portalRoot ?? root;
+    const texts = this.truncate && this.isOpen
+      ? Array.from(optionsRoot.querySelectorAll<HTMLElement>('.pds-combobox__option-text'))
+      : [];
+    this.syncOptionTooltips(texts);
+
+    const highlighted =
+      this.keyboardNavigating && this.highlightedIndex >= 0
+        ? optionsRoot.querySelector<HTMLElement>(`[data-option-index="${this.highlightedIndex}"] .pds-combobox__option-text`)
+        : null;
+    this.showKeyboardTooltip(highlighted ? this.optionTooltips.get(highlighted) : undefined);
+  }
+
+  private syncOptionTooltips(texts: HTMLElement[]) {
+    const current = new Set(texts);
+    this.optionTooltips.forEach((tooltip, text) => {
+      if (current.has(text)) return;
+      tooltip.destroy();
+      this.optionTooltips.delete(text);
+      if (tooltip === this.keyboardTooltip) this.keyboardTooltip = undefined;
+    });
+    texts.forEach(text => {
+      if (this.optionTooltips.has(text)) return;
+      const row = text.closest<HTMLElement>('[data-option-index]') ?? text;
+      // The text adds no tab stop, and focus on the option doesn't show it: the keyboard reaches every
+      // option through `show`, once the list has settled, even where the keys move focus onto it. Beside
+      // the list, as a chip option's tooltip, so it never covers the option the keys move to next.
+      this.optionTooltips.set(text, createTruncationTooltip({
+        hostEl: row,
+        contentEl: text,
+        manageTabIndex: false,
+        showOnFocus: false,
+        getTooltipText: () => optionTooltipText(row, text),
+        // A cut badge alone opens it too: the badge's own tooltip leaves the row's focus to this one.
+        isClipped: () => text.scrollWidth > text.clientWidth || cutBadgeOf(row) !== null,
+        ...besideListbox(row),
+      }));
+    });
+  }
+
+  /**
+   * Moves the keyboard's tooltip to `tooltip`, or closes it. Opened after `delay`, long enough for
+   * the list to be placed and to finish scrolling the option into view, so the text is measured and
+   * the tooltip anchored where the option ends up. A scroll in the meantime restarts the wait.
+   */
+  private showKeyboardTooltip(tooltip: TruncationTooltipControl | undefined, { reopen = false, delay = KEYBOARD_TOOLTIP_DELAY } = {}) {
+    if (tooltip === this.keyboardTooltip && !reopen) return;
+    this.cancelKeyboardTooltipTimer();
+    this.keyboardTooltip?.hide();
+    this.keyboardTooltip = tooltip;
+    if (tooltip === undefined) {
+      this.watchPageScroll(false);
+      return;
     }
+    this.watchPageScroll(true);
+    this.keyboardTooltipTimer = setTimeout(() => {
+      this.keyboardTooltipTimer = undefined;
+      if (this.keyboardTooltip !== tooltip) return;
+      // Scrolled out of the list's view, as by dragging the scrollbar, it would open outside the list.
+      const text = Array.from(this.optionTooltips).find(([, control]) => control === tooltip)?.[0];
+      if (text === undefined || isInScrollView(text)) tooltip.show();
+    }, delay);
+  }
+
+  /**
+   * The keyboard's tooltip is placed once, against the screen: while one is up, a scroll of the page
+   * or anything around the combobox hides it and brings it back beside its option, as the list's own does.
+   */
+  private watchPageScroll(on: boolean) {
+    if (on === this.watchingPageScroll) return;
+    this.watchingPageScroll = on;
+    if (on) window.addEventListener('scroll', this.onPageScroll, { capture: true, passive: true });
+    else window.removeEventListener('scroll', this.onPageScroll, { capture: true });
+  }
+
+  private watchingPageScroll = false;
+
+  private onPageScroll = () => {
+    if (this.keyboardTooltip === undefined) this.watchPageScroll(false);
+    else this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true });
+  };
+
+  private cancelKeyboardTooltipTimer() {
+    if (this.keyboardTooltipTimer === undefined) return;
+    clearTimeout(this.keyboardTooltipTimer);
+    this.keyboardTooltipTimer = undefined;
   }
 
   /**
@@ -2357,14 +2510,9 @@ export class PdsCombobox implements BasePdsProps {
     if (this.usesPanelSearch) this.restoreFocusToTrigger();
   };
 
-  private onButtonTriggerMouseEnter = (event: Event) => {
-    this.syncTitle(event.currentTarget as HTMLElement, '.pds-combobox__button-trigger-text');
-  };
-
   // Event handler for mouse enter on option
   private onOptionMouseEnter = (event: Event) => {
     const row = event.currentTarget as HTMLElement;
-    if (this.truncate) this.syncTitle(row, '.pds-combobox__option-text');
     this.highlightedIndex = Number(row.getAttribute('data-option-index'));
     this.keyboardNavigating = false;
   };
@@ -2607,7 +2755,8 @@ export class PdsCombobox implements BasePdsProps {
         this.focusFirstOptionForArrowKeys();
       }, 0);
     } else if (e.key === 'Escape') {
-      // Only an open dropdown claims Escape; a closed one leaves it to a modal or popover around it.
+      // Only an open dropdown claims Escape; a closed one leaves it to a modal or popover around it. A cut
+      // trigger label's tooltip, while open, takes that Escape first, as every truncation tooltip does.
       if (this.isOpen) {
         e.preventDefault();
         this.isOpen = false;
@@ -2706,6 +2855,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   private handleScroll = (e: Event) => {
+    // The keyboard's tooltip is anchored where its option was: hide it while the list scrolls, and
+    // bring it back beside the option once the scrolling stops.
+    if (this.keyboardTooltip !== undefined) this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true });
     if (!this.asyncUrl || !this.hasMore || this.loading) return;
 
     const target = e.target as HTMLElement;
@@ -3354,7 +3506,7 @@ export class PdsCombobox implements BasePdsProps {
           <pds-icon name={icon} size="regular" aria-hidden="true" class="pds-combobox__button-trigger-icon" />
         )}
         {this.truncate ? (
-          // Keyed so a new label drops a stale `title`.
+          // Keyed so a new label is a new element, which rebinds its tooltip.
           <span key={this.selectedLabel || this.placeholder} class="pds-combobox__button-trigger-text">
             {this.selectedLabel || this.placeholder}
           </span>
@@ -3655,7 +3807,6 @@ export class PdsCombobox implements BasePdsProps {
               data-layout={this.customTriggerContent}
               onKeyDown={this.onButtonTriggerKeyDown}
               onKeyUp={this.onButtonTriggerKeyUp}
-              onMouseEnter={this.truncate ? this.onButtonTriggerMouseEnter : undefined}
               ref={el => (this.triggerEl = el as HTMLElement)}
               part="button-trigger"
             >

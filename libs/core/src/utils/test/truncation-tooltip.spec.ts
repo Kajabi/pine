@@ -1,4 +1,4 @@
-import { bindTruncationTooltips, flattenedText, setupTruncationTooltip } from '../truncation-tooltip';
+import { besideListbox, bindTruncationTooltips, createTruncationTooltip, flattenedText, setupTruncationTooltip } from '../truncation-tooltip';
 
 // Mock ResizeObserver
 class MockResizeObserver {
@@ -1017,6 +1017,234 @@ describe('truncation-tooltip', () => {
     });
   });
 
+  describe('createTruncationTooltip', () => {
+    const portal = () => document.querySelector('.pds-truncation-tooltip');
+    const overflow = () => {
+      Object.defineProperty(contentEl, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(contentEl, 'clientWidth', { value: 100, configurable: true });
+    };
+    const create = () => createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false });
+
+    it('shows the tooltip on show while the text is clipped, with no hover or focus', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+    });
+
+    it('shows nothing on show while the text fits', () => {
+      const tooltip = create();
+
+      tooltip.show();
+
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('keeps a shown tooltip open after the pointer leaves, until hide', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+      expect(portal()).not.toBeNull();
+
+      tooltip.hide();
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('closes at once on hide, with no delay', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      tooltip.hide();
+
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('leaves a tooltip the pointer opened alone on hide', () => {
+      overflow();
+      const tooltip = create();
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      tooltip.hide();
+
+      expect(portal()).not.toBeNull();
+      tooltip.destroy();
+    });
+
+    it('keeps a tooltip the pointer is still over after hide', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      tooltip.hide();
+
+      expect(portal()).not.toBeNull();
+      hostEl.dispatchEvent(new MouseEvent('mouseleave'));
+      advanceHideDelay();
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('removes a shown tooltip on destroy, and shows nothing on show after it', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      tooltip.destroy();
+      expect(portal()).toBeNull();
+
+      tooltip.show();
+      expect(portal()).toBeNull();
+    });
+
+    it('closes another open truncation tooltip when it opens, which opens again on its next hover', () => {
+      overflow();
+      const otherHost = document.createElement('div');
+      const otherContent = document.createElement('div');
+      otherHost.appendChild(otherContent);
+      document.body.appendChild(otherHost);
+      Object.defineProperty(otherContent, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(otherContent, 'clientWidth', { value: 100, configurable: true });
+      const other = createTruncationTooltip({ hostEl: otherHost, contentEl: otherContent, getTooltipText: () => 'Other text', manageTabIndex: false });
+      const tooltip = create();
+
+      otherHost.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()?.textContent).toBe('Other text');
+
+      tooltip.show();
+      expect(document.querySelectorAll('.pds-truncation-tooltip').length).toBe(1);
+      expect(portal()?.textContent).toBe('Full text');
+
+      tooltip.hide();
+      otherHost.dispatchEvent(new MouseEvent('mouseleave'));
+      otherHost.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()?.textContent).toBe('Other text');
+
+      other.destroy();
+      tooltip.destroy();
+    });
+
+    it('hides on Escape, and shows again on the next show, as a fresh focus does', () => {
+      overflow();
+      const tooltip = create();
+
+      tooltip.show();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(portal()).toBeNull();
+
+      tooltip.hide();
+      tooltip.show();
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+      // Escape holds hover until the pointer moves; release it for the next test.
+      window.dispatchEvent(new MouseEvent('mousemove'));
+    });
+
+    const otherTooltip = () => {
+      const otherHost = document.createElement('div');
+      const otherContent = document.createElement('div');
+      otherHost.appendChild(otherContent);
+      document.body.appendChild(otherHost);
+      Object.defineProperty(otherContent, 'scrollWidth', { value: 300, configurable: true });
+      Object.defineProperty(otherContent, 'clientWidth', { value: 100, configurable: true });
+      return createTruncationTooltip({ hostEl: otherHost, contentEl: otherContent, getTooltipText: () => 'Other text', manageTabIndex: false });
+    };
+
+    it('opens again when the pointer moves onto its text after another closed it, with no new mouseenter', () => {
+      overflow();
+      const tooltip = create();
+      const other = otherTooltip();
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      other.show();
+      expect(portal()?.textContent).toBe('Other text');
+      other.hide();
+
+      contentEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      expect(portal()?.textContent).toBe('Full text');
+
+      other.destroy();
+      tooltip.destroy();
+    });
+
+    it('stays hidden after Escape when the pointer moves onto its text without leaving the host', () => {
+      overflow();
+      const tooltip = create();
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()?.textContent).toBe('Full text');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      // The pointer moves, which releases Escape's hold on hover, and then crosses the text.
+      window.dispatchEvent(new MouseEvent('mousemove'));
+      contentEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(portal()).toBeNull();
+      tooltip.destroy();
+    });
+
+    it('shows again on a key press while focused, after another tooltip closed it', () => {
+      overflow();
+      const tooltip = create();
+      const other = otherTooltip();
+
+      focusIn(hostEl);
+      expect(portal()?.textContent).toBe('Full text');
+      other.show();
+      other.hide();
+      expect(portal()).toBeNull();
+
+      keyUp(hostEl, 'ArrowRight');
+      expect(portal()?.textContent).toBe('Full text');
+
+      other.destroy();
+      tooltip.destroy();
+    });
+
+    it('shows on show when isClipped says so, though contentEl fits', () => {
+      const tooltip = createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false, isClipped: () => true });
+
+      tooltip.show();
+
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+    });
+
+    it('shows nothing on focus with showOnFocus false, and still shows on show', () => {
+      overflow();
+      const tooltip = createTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text', manageTabIndex: false, showOnFocus: false });
+
+      focusIn(hostEl);
+      keyUp(hostEl, 'ArrowDown');
+      expect(portal()).toBeNull();
+
+      tooltip.show();
+      expect(portal()?.textContent).toBe('Full text');
+      tooltip.destroy();
+    });
+
+    it('still backs setupTruncationTooltip, whose cleanup removes the tooltip', () => {
+      overflow();
+      const cleanup = setupTruncationTooltip({ hostEl, contentEl, getTooltipText: () => 'Full text' });
+
+      hostEl.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(portal()).not.toBeNull();
+
+      cleanup();
+      expect(portal()).toBeNull();
+    });
+  });
+
   describe('bindTruncationTooltips', () => {
     const textEl = (text: string) => {
       const el = document.createElement('span');
@@ -1282,5 +1510,53 @@ describe('flattenedText', () => {
     slot.assignedNodes = () => [];
 
     expect(flattenedText(inner)).toBe('');
+  });
+});
+
+describe('besideListbox', () => {
+  const build = (html: string) => {
+    document.body.innerHTML = html;
+    return (selector: string) => document.querySelector<HTMLElement>(selector);
+  };
+  const rect = (el: HTMLElement, box: { left: number; right: number; top: number; bottom: number }) =>
+    jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({ ...box, x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top, toJSON: () => box });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('places an option beside its listbox, level with the option', () => {
+    const find = build('<ul role="listbox"><li role="option" id="option">A</li></ul>');
+    rect(find('[role="listbox"]')!, { left: 10, right: 210, top: 0, bottom: 300 });
+    rect(find('#option')!, { left: 10, right: 210, top: 40, bottom: 76 });
+
+    const placement = besideListbox(find('#option'));
+
+    expect(placement.placement).toBe('right');
+    expect(placement.reference!.getBoundingClientRect()).toMatchObject({ left: 10, right: 210, top: 40, bottom: 76 });
+  });
+
+  it('places a tree row beside the group that holds it, not the whole tree', () => {
+    const find = build('<ul role="tree"><li role="treeitem" id="row">Group<ul role="group"><li role="treeitem" id="option">A</li></ul></li></ul>');
+    rect(find('[role="tree"]')!, { left: 10, right: 210, top: 0, bottom: 300 });
+    rect(find('[role="group"]')!, { left: 214, right: 414, top: 20, bottom: 200 });
+    rect(find('#option')!, { left: 214, right: 414, top: 40, bottom: 76 });
+
+    expect(besideListbox(find('#option')).reference!.getBoundingClientRect()).toMatchObject({ left: 214, right: 414, top: 40 });
+  });
+
+  it('places a row at the top of a tree beside the tree', () => {
+    const find = build('<ul role="tree"><li role="treeitem" id="row">A</li></ul>');
+    rect(find('[role="tree"]')!, { left: 10, right: 210, top: 0, bottom: 300 });
+    rect(find('#row')!, { left: 10, right: 210, top: 0, bottom: 36 });
+
+    expect(besideListbox(find('#row')).reference!.getBoundingClientRect()).toMatchObject({ left: 10, right: 210, top: 0 });
+  });
+
+  it('keeps the default placement for anything else', () => {
+    const find = build('<div id="plain">A</div>');
+
+    expect(besideListbox(find('#plain'))).toEqual({});
+    expect(besideListbox(null)).toEqual({});
   });
 });
