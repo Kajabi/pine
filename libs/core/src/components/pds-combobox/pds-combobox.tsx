@@ -367,8 +367,9 @@ export class PdsCombobox implements BasePdsProps {
    * filters the list and doesn't emit it.
    *
    * A native `change` event also fires from the component right after this one, so a `change` listener on the component,
-   * its form or the document hears it as it would a native `<select>`. `clear()` doesn't fire it, as setting a native
-   * control's value from script doesn't.
+   * its form or the document hears it as it would a native `<select>`. Like a native `<select>`, it doesn't fire when the
+   * user picks the option already selected. `clear()` doesn't fire it either, as setting a native control's value from
+   * script doesn't.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
@@ -2818,6 +2819,9 @@ export class PdsCombobox implements BasePdsProps {
     // Update reactive state - single source of truth
     // The @Watch('selectedOption') will handle displayText, value, and form internals
     this.setSelectedOption(option);
+    // Re-picking the option already selected doesn't run the selectedOption watcher, so a value
+    // cleared from script would otherwise stay empty while both change events report the pick.
+    this.value = option.value;
 
     this.isOpen = false;
     this.clearExpandFilterList();
