@@ -4727,6 +4727,17 @@ describe('pds-combobox required', () => {
     await page.waitForChanges();
   };
 
+  const reportValidity = (page: E2EPage, triggerSelector: string) =>
+    page.$eval(
+      'pds-combobox',
+      (el: HTMLPdsComboboxElement, selector: string) => {
+        const valid = el.closest('form')!.reportValidity();
+        const trigger = el.shadowRoot!.querySelector(selector);
+        return { valid, focused: trigger !== null && el.shadowRoot!.activeElement === trigger };
+      },
+      triggerSelector,
+    );
+
   it('is missing with the default message while nothing is selected, with no errors or axe violations', async () => {
     const { page, errors } = await setUp();
 
@@ -4899,15 +4910,7 @@ describe('pds-combobox required', () => {
     // A chip trigger selects its first option on load.
     await update(page, el => el.clear());
 
-    const report = await page.$eval(
-      'pds-combobox',
-      (el: HTMLPdsComboboxElement, triggerSelector: string) => {
-        const valid = el.closest('form')!.reportValidity();
-        const trigger = el.shadowRoot!.querySelector(triggerSelector)!;
-        return { valid, focused: el.shadowRoot!.activeElement === trigger };
-      },
-      selector,
-    );
+    const report = await reportValidity(page, selector);
     await page.waitForChanges();
 
     expect(report).toEqual({ valid: false, focused: true });
@@ -4923,13 +4926,7 @@ describe('pds-combobox required', () => {
       el.trigger = 'button';
     });
 
-    expect(
-      await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => {
-        const valid = el.closest('form')!.reportValidity();
-        const trigger = el.shadowRoot!.querySelector('.pds-combobox__button-trigger');
-        return { valid, focused: trigger !== null && el.shadowRoot!.activeElement === trigger };
-      }),
-    ).toEqual({ valid: false, focused: true });
+    expect(await reportValidity(page, '.pds-combobox__button-trigger')).toEqual({ valid: false, focused: true });
   });
 
   it('is valid and submits an empty value without required', async () => {

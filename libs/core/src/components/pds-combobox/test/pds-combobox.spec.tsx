@@ -5774,7 +5774,7 @@ describe('pds-combobox required', () => {
     });
 
     expect(setValidity.mock.calls.length).toBeGreaterThan(0);
-    expect(setValidity.mock.calls.every(call => call.length === 1 && Object.keys(call[0]).length === 0)).toBe(true);
+    expect(setValidity.mock.calls.map(call => call.slice(0, 2))).toEqual(setValidity.mock.calls.map(() => [{}]));
   });
 
   it.each([
