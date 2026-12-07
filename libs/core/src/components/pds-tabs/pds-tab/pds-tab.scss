@@ -1,8 +1,8 @@
 pds-tab {
   /**
-   * @prop --pds-tab-padding-block-start: The padding above the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the others.
-   * @prop --pds-tab-padding-inline: The padding on each side of the tab's label. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-sm` in the availability and filter variants and `0` in the others.
-   * @prop --pds-tab-padding-block-end: The padding below the tab's label and active indicator. Set it on `pds-tabs` for every tab or on one `pds-tab`. Defaults to `--pine-dimension-150` in the availability variant, `--pine-dimension-xs` in the filter variant and `0` in the others.
+   * @prop --pds-tab-padding-block-start: The padding above the tab's label. Set it on `pds-tabs` for every tab in that strip, or on one `pds-tab`. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the primary variant. Pill tabs, which have a fixed height, ignore it.
+   * @prop --pds-tab-padding-inline: The padding on each side of the tab's label. Set it on `pds-tabs` for every tab in that strip, or on one `pds-tab`. Defaults to `--pine-dimension-sm` in the availability and filter variants and `0` in the others.
+   * @prop --pds-tab-padding-block-end: The padding below the tab's label and active indicator. Set it on `pds-tabs` for every tab in that strip, or on one `pds-tab`. Defaults to `--pine-dimension-150` in the availability variant, `--pine-dimension-xs` in the filter variant and `0` in the primary variant. Pill tabs, which have a fixed height, ignore it.
    */
   align-items: center;
   display: inline-flex;
@@ -228,6 +228,8 @@ pds-tab {
     flex: 1;
     height: 34px;
     justify-content: center;
+    // The height is fixed, so block padding would only push the label off-center.
+    padding-block: var(--pine-dimension-none);
 
     .pds-tab__content {
       align-items: center;
