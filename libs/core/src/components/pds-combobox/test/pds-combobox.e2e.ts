@@ -4694,7 +4694,8 @@ describe('pds-combobox required', () => {
     page.on('pageerror', error => errors.push(error.message));
     // The test build fetches named icons, such as the input trigger's, from a path it doesn't serve.
     page.on('console', message => {
-      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
+      const missingIcon = message.text().startsWith('Failed to load resource') && (message.location().url ?? '').endsWith('.svg');
+      if (message.type() === 'error' && !missingIcon) errors.push(message.text());
     });
     await exposeInternals(page);
     await page.setContent(`
@@ -4796,6 +4797,17 @@ describe('pds-combobox required', () => {
     await input.type('xyz');
     await page.waitForChanges();
     expect(await state(page)).toEqual(VALID);
+  });
+
+  it('is missing when the option picked has an empty value', async () => {
+    const { page } = await setUp('required', '<option value="">None</option><option value="dog">Dog</option>');
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="0"]')).click();
+    await page.waitForChanges();
+    expect(await page.$eval('pds-combobox', (el: HTMLPdsComboboxElement) => el.shadowRoot!.querySelector('input')!.value)).toBe('None');
+    expect(await state(page)).toEqual(MISSING);
   });
 
   it('is valid with a value it starts with', async () => {
