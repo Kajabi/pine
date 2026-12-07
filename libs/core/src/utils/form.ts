@@ -95,3 +95,17 @@ export const reportNativeValidity = (
 export const isSpecTest = (): boolean => {
   return typeof process !== 'undefined' && process.env?.__STENCIL_SPEC_TESTS__ === 'true';
 };
+
+/**
+ * Fires a bubbling native `change` event from a form component's host, as the native control it
+ * stands in for would when the user changes it. The browser's own `change` from the control inside
+ * the shadow root isn't composed, so it never reaches the host; without this, a `change` listener on
+ * the component, its form or the document doesn't hear the component at all.
+ *
+ * Call it right after the component's own change event, once its value or checked state is updated,
+ * so `event.target.value` reads the new value. Don't call it for a change made from script, such as a
+ * `clear()` method: a native control doesn't fire `change` for those either.
+ */
+export const emitNativeChange = (host: HTMLElement) => {
+  host.dispatchEvent(new Event('change', { bubbles: true }));
+};

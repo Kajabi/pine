@@ -25,9 +25,9 @@
 
 ## Events
 
-| Event             | Description                                                                                                                                                                                                                                | Type                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| `pdsSwitchChange` | Emitted when the user toggles the switch, by a click or `Space`. `detail` is the native `change` event, so read the new state from the switch's `checked`.  This event will not emit when programmatically setting the `checked` property. | `CustomEvent<InputEvent>` |
+| Event             | Description                                                                                                                                                                                                                                                                                                                                                                                                                       | Type                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `pdsSwitchChange` | Emitted when the user toggles the switch, by a click or `Space`. `detail` is the native `change` event, so read the new state from the switch's `checked`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native checkbox.  This event will not emit when programmatically setting the `checked` property. | `CustomEvent<InputEvent>` |
 
 
 ## Slots

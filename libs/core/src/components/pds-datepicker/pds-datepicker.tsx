@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, h, Host, Method, Prop, State, Watch } from '@stencil/core';
 import { autoUpdate, computePosition, flip, hide, offset, shift, size } from '@floating-ui/dom';
 import { calendarSimple, caretDown, caretLeft, caretRight, check, remove } from '@pine-ds/icons/icons';
-import { isSpecTest } from '../../utils/form';
+import { emitNativeChange, isSpecTest } from '../../utils/form';
 import { formatMessage, resolveLocale } from '../../i18n';
 import type { PlacementType } from '@utils/types';
 import type { DatepickerChangeEventDetail, DatepickerPreset } from './datepicker-interface';
@@ -397,6 +397,9 @@ export class PdsDatepicker {
    *
    * It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form
    * reset clears the date. This event will not emit when programmatically setting the `value` property.
+   *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<input type="date">`.
    */
   @Event() pdsDatepickerChange!: EventEmitter<DatepickerChangeEventDetail>;
 
@@ -792,7 +795,10 @@ export class PdsDatepicker {
     // Always, not only when the value changes: fixing a typo back to the same value has to clear
     // the invalid state the form holds, and the value watcher won't fire for an unchanged value.
     this.updateFormValue();
-    if (changed) this.pdsDatepickerChange.emit({ value: next, ...detail });
+    if (!changed) return;
+
+    this.pdsDatepickerChange.emit({ value: next, ...detail });
+    emitNativeChange(this.el);
   }
 
   /** Commits one date, or a range with its start, end and matching preset. */

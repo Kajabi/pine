@@ -4904,7 +4904,7 @@ declare namespace LocalJSX {
          */
         "name"?: string;
         /**
-          * Emitted when the user toggles the checkbox, by a click or `Space`, carrying the `value` and the new `checked` state.  This event will not emit when programmatically setting the `checked` property.
+          * Emitted when the user toggles the checkbox, by a click or `Space`, carrying the `value` and the new `checked` state.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native checkbox.  This event will not emit when programmatically setting the `checked` property.
          */
         "onPdsCheckboxChange"?: (event: PdsCheckboxCustomEvent<CheckboxChangeEventDetail>) => void;
         /**
@@ -5137,7 +5137,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user picks an option, with a click or with `Enter` on the highlighted option (or `Space`, on the `button` and `chip` triggers), even the option already selected. `detail` has `value`, the option's `value` as a string. `clear()` emits it too, with an empty `value`, when something was selected or typed. Typing in the field only filters the list and doesn't emit it.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user picks an option, with a click or with `Enter` on the highlighted option (or `Space`, on the `button` and `chip` triggers), even the option already selected. `detail` has `value`, the option's `value` as a string. `clear()` emits it too, with an empty `value`, when something was selected or typed. Typing in the field only filters the list and doesn't emit it.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`. `clear()` doesn't fire it, as setting a native control's value from script doesn't.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<{ value: string }>) => void;
         /**
@@ -5400,7 +5400,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsDatepickerCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.  It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form reset clears the date. This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.  It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form reset clears the date. This event will not emit when programmatically setting the `value` property.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.
          */
         "onPdsDatepickerChange"?: (event: PdsDatepickerCustomEvent<DatepickerChangeEventDetail>) => void;
         /**
@@ -5824,7 +5824,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsInputCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value and then presses `Enter` or leaves the field. `detail` has `value`, as a string, and `event`, the native event behind it, usually `change`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
+          * Emitted when the user changes the value and then presses `Enter` or leaves the field. `detail` has `value`, as a string, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input>`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
          */
         "onPdsChange"?: (event: PdsInputCustomEvent<InputChangeEventDetail>) => void;
         /**
@@ -6177,7 +6177,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or removes a pill. Also emitted when `create-url` adds an option, and by `clear()` when something was selected or typed. `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values this change selected and deselected.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or removes a pill. Also emitted when `create-url` adds an option, and by `clear()` when something was selected or typed. `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values this change selected and deselected.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a native control's value from script doesn't.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsMultiselectChange"?: (event: PdsMultiselectCustomEvent<MultiselectChangeEventDetail>) => void;
         /**
@@ -6627,7 +6627,7 @@ declare namespace LocalJSX {
          */
         "onPdsKeyDown"?: (event: PdsSelectCustomEvent<KeyboardEvent>) => void;
         /**
-          * Emitted when the user changes the selection. `detail` is the native `change` event, so read the new value from the select's `value`: a string, or an array with `multiple`.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user changes the selection. `detail` is the native `change` event, so read the new value from the select's `value`: a string, or an array with `multiple`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsSelectChange"?: (event: PdsSelectCustomEvent<InputEvent>) => void;
         /**
@@ -6766,7 +6766,7 @@ declare namespace LocalJSX {
          */
         "name"?: string;
         /**
-          * Emitted when the user toggles the switch, by a click or `Space`. `detail` is the native `change` event, so read the new state from the switch's `checked`.  This event will not emit when programmatically setting the `checked` property.
+          * Emitted when the user toggles the switch, by a click or `Space`. `detail` is the native `change` event, so read the new state from the switch's `checked`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native checkbox.  This event will not emit when programmatically setting the `checked` property.
          */
         "onPdsSwitchChange"?: (event: PdsSwitchCustomEvent<InputEvent>) => void;
         /**
@@ -7142,7 +7142,7 @@ declare namespace LocalJSX {
          */
         "onPdsKeyDown"?: (event: PdsTextareaCustomEvent<KeyboardEvent>) => void;
         /**
-          * Emitted when the user changes the value and then leaves the textarea. `Enter` adds a new line, so it doesn't emit this event. `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
+          * Emitted when the user changes the value and then leaves the textarea. `Enter` adds a new line, so it doesn't emit this event. `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<textarea>`.  This event will not emit when programmatically setting the `value` property, unless the field has focus at the time; then it emits when the field loses focus.
          */
         "onPdsTextareaChange"?: (event: PdsTextareaCustomEvent<TextareaChangeEventDetail>) => void;
         /**

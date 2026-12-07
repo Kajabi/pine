@@ -1,7 +1,7 @@
 import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop, State, Watch } from '@stencil/core';
 import { computePosition, flip, offset, shift, size, autoUpdate } from '@floating-ui/dom';
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
-import { isSpecTest, messageId, assignDescription } from '../../utils/form';
+import { emitNativeChange, isSpecTest, messageId, assignDescription } from '../../utils/form';
 import { danger, enlarge } from '@pine-ds/icons/icons';
 import { formatMessage, pluralize } from '../../i18n';
 import { bindTruncationTooltips } from '../../utils/truncation-tooltip';
@@ -380,6 +380,10 @@ export class PdsMultiselect {
    * `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values
    * this change selected and deselected.
    *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a
+   * native control's value from script doesn't.
+   *
    * This event will not emit when programmatically setting the `value` property.
    */
   @Event() pdsMultiselectChange!: EventEmitter<MultiselectChangeEventDetail>;
@@ -650,7 +654,7 @@ export class PdsMultiselect {
     const removed = this.ensureValueArray();
     this.clearSelection();
     if (hadValues) {
-      this.emitChange({ removed });
+      this.emitChange({ removed }, { fromScript: true });
     }
   }
 
@@ -1512,8 +1516,13 @@ export class PdsMultiselect {
     });
   }
 
-  private emitChange({ added = [], removed = [] }: Pick<MultiselectChangeEventDetail, 'added' | 'removed'>) {
+  /** `fromScript`, for `clear()`: a native control fires no `change` when script sets its value. */
+  private emitChange(
+    { added = [], removed = [] }: Pick<MultiselectChangeEventDetail, 'added' | 'removed'>,
+    { fromScript = false } = {}
+  ) {
     this.pdsMultiselectChange.emit({ values: this.value, items: this.selectedItems, added, removed });
+    if (!fromScript) emitNativeChange(this.el);
   }
 
   private toggleOption(option: MultiselectOption) {

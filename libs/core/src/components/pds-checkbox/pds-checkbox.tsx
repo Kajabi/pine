@@ -1,5 +1,5 @@
 import { Component, Element, h, Prop, Host, Event, EventEmitter, State, Watch } from '@stencil/core';
-import { assignDescription, isSpecTest, messageId, exposeTypeProperty, reportNativeValidity } from '../../utils/form';
+import { assignDescription, emitNativeChange, isSpecTest, messageId, exposeTypeProperty, reportNativeValidity } from '../../utils/form';
 import { CheckboxChangeEventDetail } from './checkbox-interface';
 import { danger } from '@pine-ds/icons/icons';
 
@@ -105,6 +105,9 @@ export class PdsCheckbox {
   /**
    * Emitted when the user toggles the checkbox, by a click or `Space`, carrying the `value` and the new `checked` state.
    *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native checkbox.
+   *
    * This event will not emit when programmatically setting the `checked` property.
    */
   @Event() pdsCheckboxChange: EventEmitter<CheckboxChangeEventDetail>;
@@ -136,6 +139,7 @@ export class PdsCheckbox {
       checked: target.checked,
       value: this.value
     });
+    emitNativeChange(this.el);
   }
 
   private handleInput = () => {

@@ -1,5 +1,5 @@
 import { Component, Element, Event, EventEmitter, Host, h, Method, Prop, State, Watch } from '@stencil/core';
-import { assignDescription, isRequired, isSpecTest, messageId, exposeTypeProperty } from '../../utils/form';
+import { assignDescription, emitNativeChange, isRequired, isSpecTest, messageId, exposeTypeProperty } from '../../utils/form';
 import { TextareaChangeEventDetail, TextareaInputEventDetail } from './textarea-interface';
 import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
 import type { Attributes } from '@utils/attributes';
@@ -57,6 +57,9 @@ export class PdsTextarea {
   /**
    * Emitted when the user changes the value and then leaves the textarea. `Enter` adds a new line, so it doesn't emit this event.
    * `detail` has `value`, the text, and `event`, the native event behind it, usually `change`.
+   *
+   * A native `change` event also fires from the component right after this one, so a `change` listener on the
+   * component, its form or the document hears it as it would a native `<textarea>`.
    *
    * This event will not emit when programmatically setting the `value` property, unless the field has focus at the time;
    * then it emits when the field loses focus.
@@ -274,6 +277,7 @@ export class PdsTextarea {
     const newValue = value == null ? value : value.toString();
     this.focusedValue = newValue;
     this.pdsTextareaChange.emit({ value: newValue, event });
+    emitNativeChange(this.el);
   }
 
   private getValue(): string {
