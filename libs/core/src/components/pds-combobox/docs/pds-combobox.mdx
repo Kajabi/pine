@@ -2203,7 +2203,7 @@ In this example, a click listener on the Reset button calls `clear()` on the com
 
 ### Programmatic Open and Close
 
-Call `open()` to open the dropdown the same way a click on the trigger would — listing the options, fetching the first page with `async-url` if nothing has loaded yet, and highlighting the selected option or the first one. Call `close()` to close it without picking anything, the same way losing focus would; an uncommitted typed filter reverts to the selected option's label. Both do nothing when the dropdown is already in that state, and `open()` does nothing while `disabled`.
+Call `open()` to open the dropdown the same way a click or an opening key on the trigger would — focusing the trigger (a real click or key is already focused there), listing the options, fetching the first page with `async-url` if nothing has loaded yet, and highlighting the selected option or the first one. Call `close()` to close it without picking anything, the same way losing focus would; an uncommitted typed filter reverts to the selected option's label, and focus returns to the trigger if it was inside the dropdown. Both do nothing when the dropdown is already in that state, and `open()` does nothing while `disabled`.
 
 Use these when something other than the trigger itself should open or close the dropdown — for example, a button that reveals a hidden combobox and opens it in the same action, instead of requiring a second click.
 
