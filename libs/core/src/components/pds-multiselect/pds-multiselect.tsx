@@ -65,6 +65,8 @@ export class PdsMultiselect {
   // The page this component's own request is fetching, so a next page shows at the bottom and a new search
   // beside the search input. Unset while loading belongs to the consumer.
   private loadingPage?: number;
+  // The search the loaded options came from. Closing clears the search field but keeps those options.
+  private lastFetchedQuery = '';
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -1076,6 +1078,7 @@ export class PdsMultiselect {
 
       if (page === 1) {
         this.internalOptions = formattedResults;
+        this.lastFetchedQuery = query;
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1643,14 +1646,15 @@ export class PdsMultiselect {
     // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
     // search, which the next page of the old results mustn't replace.
     if (this.fetchDebounceTimer !== undefined) return;
+    const query = this.lastFetchedQuery;
     const page = this.currentPage + 1;
-    this.pdsMultiselectLoadOptions.emit({ query: this.searchQuery, page });
-    this.debouncedFetchAsyncOptions(this.searchQuery, page);
+    this.pdsMultiselectLoadOptions.emit({ query, page });
+    this.debouncedFetchAsyncOptions(query, page);
   }
 
   /** Whether the highlight is on the last loaded option the keyboard can reach. A "Create" row isn't a result. */
   private isOnLastLoadedOption(filteredOptions: MultiselectOption[]) {
-    if (this.highlightedIndex < 0) return false;
+    if (this.highlightedIndex < 0 || filteredOptions[this.highlightedIndex]?.isCreateOption) return false;
     return !filteredOptions
       .slice(this.highlightedIndex + 1)
       .some(option => !option.isCreateOption && !option.disabled);
