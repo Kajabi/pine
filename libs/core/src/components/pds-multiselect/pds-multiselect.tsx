@@ -1250,6 +1250,7 @@ export class PdsMultiselect {
           this.highlightedIndex = nextIndex;
           this.scrollOptionIntoView();
         }
+        if (this.isOnLastLoadedOption(filteredOptions)) this.loadNextPage();
         break;
       }
 
@@ -1625,20 +1626,35 @@ export class PdsMultiselect {
 
 
   private handleScroll = (e: Event) => {
-    if (!this.asyncUrl || !this.hasMore || this.loading) return;
-
     const target = e.target as HTMLElement;
     const scrollBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
 
     // Load more when near bottom (within 50px)
-    if (scrollBottom < 50) {
-      this.pdsMultiselectLoadOptions.emit({
-        query: this.searchQuery,
-        page: this.currentPage + 1,
-      });
-      this.debouncedFetchAsyncOptions(this.searchQuery, this.currentPage + 1);
-    }
+    if (scrollBottom < 50) this.loadNextPage();
   };
+
+  /**
+   * Asks for the page after the loaded ones, once. Scrolling near the bottom asks, and so does the keyboard
+   * reaching the last loaded option: arrowing scrolls only that option into view, so how close that leaves the
+   * list to its bottom depends on the rows below it.
+   */
+  private loadNextPage() {
+    if (!this.asyncUrl || !this.hasMore || this.loading) return;
+    // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
+    // search, which the next page of the old results mustn't replace.
+    if (this.fetchDebounceTimer !== undefined) return;
+    const page = this.currentPage + 1;
+    this.pdsMultiselectLoadOptions.emit({ query: this.searchQuery, page });
+    this.debouncedFetchAsyncOptions(this.searchQuery, page);
+  }
+
+  /** Whether the highlight is on the last loaded option the keyboard can reach. A "Create" row isn't a result. */
+  private isOnLastLoadedOption(filteredOptions: MultiselectOption[]) {
+    if (this.highlightedIndex < 0) return false;
+    return !filteredOptions
+      .slice(this.highlightedIndex + 1)
+      .some(option => !option.isCreateOption && !option.disabled);
+  }
 
 
   private getGroupedRenderItems(filteredOptions: MultiselectOption[]): Array<
