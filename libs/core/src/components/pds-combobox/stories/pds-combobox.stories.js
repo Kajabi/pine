@@ -20,6 +20,7 @@ export default {
     maxHeight: null,
     mode: 'filter',
     required: false,
+    requiredMessage: null,
     trigger: 'input',
     triggerVariant: 'secondary',
     triggerWidth: 'fit-content',
@@ -55,6 +56,7 @@ const BaseTemplate = (args) => html`
   placeholder=${args.placeholder}
   mode=${args.mode}
   ?required=${args.required}
+  required-message=${args.requiredMessage}
   trigger=${args.trigger}
   trigger-variant=${args.triggerVariant}
   trigger-width=${args.triggerWidth}
