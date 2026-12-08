@@ -333,6 +333,110 @@ describe('pds-datepicker', () => {
 
       expect(cal(page)?.querySelector('.pds-datepicker__action')?.textContent).toBe('Clear');
     });
+
+    describe('presets covering the same days', () => {
+      const DAYS = '2026-03-02/2026-03-08';
+      const RANGE_DETAIL = { value: DAYS, start: '2026-03-02', end: '2026-03-08' };
+
+      async function setup(attrs = '') {
+        const page = await newSpecPage({
+          components: [PdsDatepicker, PdsInput],
+          html: `<pds-datepicker component-id="period" range ${attrs}></pds-datepicker>`,
+        });
+        const root = page.root as HTMLPdsDatepickerElement;
+        root.presets = [
+          { key: 'sprint', label: 'Sprint', start: '2026-03-02', end: '2026-03-08' },
+          { key: 'launch', label: 'Launch week', start: '2026-03-02', end: '2026-03-08' },
+        ];
+        const changes: unknown[] = [];
+        root.addEventListener('pdsDatepickerChange', (event) => changes.push((event as CustomEvent).detail));
+        await page.waitForChanges();
+        await root.open();
+        await page.waitForChanges();
+        return { page, root, changes };
+      }
+
+      type Page = Awaited<ReturnType<typeof setup>>['page'];
+      const presets = (page: Page) =>
+        Array.from(cal(page)?.querySelectorAll<HTMLButtonElement>('.pds-datepicker__preset') ?? []);
+      const checked = (page: Page) => presets(page).map((button) => button.getAttribute('aria-checked'));
+      const click = async (page: Page, el: Element | null | undefined) => {
+        (el as HTMLElement).click();
+        await page.waitForChanges();
+      };
+
+      it('reports the preset that was picked, not the first with its days', async () => {
+        const { page, root, changes } = await setup('auto-apply');
+
+        await click(page, presets(page)[1]);
+
+        expect(changes).toEqual([{ ...RANGE_DETAIL, preset: 'launch' }]);
+        expect(root.preset).toBe('launch');
+      });
+
+      it('checks the picked preset and reports it on Apply', async () => {
+        const { page, changes } = await setup();
+
+        await click(page, presets(page)[1]);
+        expect(checked(page)).toEqual(['false', 'true', 'false']);
+
+        await click(page, cal(page)?.querySelector('.pds-datepicker__action--primary'));
+        expect(changes).toEqual([{ ...RANGE_DETAIL, preset: 'launch' }]);
+      });
+
+      it('emits when another preset covering the value is picked', async () => {
+        const { page, root, changes } = await setup(`auto-apply value="${DAYS}"`);
+
+        await click(page, presets(page)[1]);
+
+        expect(changes).toEqual([{ ...RANGE_DETAIL, preset: 'launch' }]);
+        expect(root.value).toBe(DAYS);
+      });
+
+      it.each([
+        ['the first, with no preset set', '', 0],
+        ['the one set', 'preset="launch"', 1],
+      ])('does not emit when the applied preset is picked again: %s', async (_name, attrs, index) => {
+        const { page, changes } = await setup(`auto-apply value="${DAYS}" ${attrs}`);
+
+        await click(page, presets(page)[index]);
+
+        expect(changes).toEqual([]);
+      });
+
+      it('checks the preset set, and the first when the one set does not cover the value', async () => {
+        const { page, root } = await setup(`value="${DAYS}" preset="launch"`);
+        expect(checked(page)).toEqual(['false', 'true', 'false']);
+
+        root.preset = 'missing';
+        await page.waitForChanges();
+        expect(checked(page)).toEqual(['true', 'false', 'false']);
+
+        root.preset = 'launch';
+        await page.waitForChanges();
+        expect(checked(page)).toEqual(['false', 'true', 'false']);
+      });
+
+      it('keeps the applied preset when its days are picked again in the calendar', async () => {
+        const { page, root, changes } = await setup(`auto-apply value="${DAYS}" preset="launch"`);
+
+        await click(page, cal(page)?.querySelector('[data-date="2026-03-02"]'));
+        await click(page, cal(page)?.querySelector('[data-date="2026-03-08"]'));
+
+        expect(changes).toEqual([]);
+        expect(root.preset).toBe('launch');
+      });
+
+      it('drops the preset when a range that matches none is applied', async () => {
+        const { page, root, changes } = await setup(`auto-apply value="${DAYS}" preset="launch"`);
+
+        await click(page, cal(page)?.querySelector('[data-date="2026-03-03"]'));
+        await click(page, cal(page)?.querySelector('[data-date="2026-03-05"]'));
+
+        expect(changes).toEqual([{ value: '2026-03-03/2026-03-05', start: '2026-03-03', end: '2026-03-05' }]);
+        expect(root.preset).toBeUndefined();
+      });
+    });
   });
 
   describe('time picker', () => {

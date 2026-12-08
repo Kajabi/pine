@@ -118,6 +118,8 @@ export class PdsDatepicker {
   private presetByArrow = false;
   /** The value when the calendar opened, or as last set from outside, which Cancel (without `clearable`) and Escape go back to. */
   private valueAtOpen = '';
+  /** The preset applied when the calendar opened, or as last set from outside, which goes back with `valueAtOpen`. */
+  private presetAtOpen = '';
   /** The draft's start and end times from before text typed in the field changed them. */
   private timesBeforeTyping?: [string, string];
   /** Set while the datepicker commits a value itself, as opposed to one set from outside. */
@@ -316,6 +318,14 @@ export class PdsDatepicker {
   @Prop() placement: PlacementType = 'bottom-start';
 
   /**
+   * The key of the preset the value was picked as, such as `this-month`. When more than one preset
+   * covers the value's days, it is the one the list checks and the change event reports; without
+   * it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no
+   * effect. The datepicker sets it as the value changes. Range mode with presets only.
+   */
+  @Prop({ mutable: true }) preset?: string;
+
+  /**
    * Ranges listed beside the calendar in range mode. A comma-separated list of built-in keys
    * (`today`, `yesterday`, `last-7-days`, `last-30-days`, `last-90-days`, `this-month`,
    * `last-month`, `this-quarter`, `last-quarter`, `this-year`, `last-year`, `year-to-date`,
@@ -395,13 +405,16 @@ export class PdsDatepicker {
    * the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a
    * preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD`
    * with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has
-   * `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.
+   * `start`, `end` and `preset`, the key of the preset the range matches, when it matches one. When more than one
+   * preset covers the range, `preset` is the one picked from the list or set with the `preset` prop, and otherwise
+   * the first.
    *
    * A native `change` event also fires from the component right after this one, so a `change` listener on the
    * component, its form or the document hears it as it would a native `<input type="date">`.
    *
-   * It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form
-   * reset clears the date. This event will not emit when programmatically setting the `value` property.
+   * It doesn't emit when the value stays the same, unless a different preset covering the same days was picked; when
+   * typed text isn't a date that can be picked; or when a form reset clears the date. This event will not emit when
+   * programmatically setting the `value` property.
    */
   @Event() pdsDatepickerChange!: EventEmitter<DatepickerChangeEventDetail>;
 
@@ -437,6 +450,12 @@ export class PdsDatepicker {
    */
   @State() draftStart = '';
   @State() draftEnd = '';
+
+  /**
+   * Range mode: the key of the preset the draft was last picked as, or the applied one. It counts
+   * only while its days are the draft's, so picking other days needs no reset.
+   */
+  @State() draftPreset = '';
 
   /** The time picker's times, as `HH:mm`. */
   @State() startTime = DEFAULT_START_TIME;
@@ -474,6 +493,14 @@ export class PdsDatepicker {
     // A value set from outside while the calendar is open is what Cancel keeps.
     if (!this.committing) this.valueAtOpen = this.value ?? '';
     this.refreshFromValue();
+  }
+
+  @Watch('preset')
+  protected presetChanged() {
+    if (this.committing) return;
+    // A preset set from outside while the calendar is open is what Cancel keeps, as with the value.
+    this.presetAtOpen = this.preset ?? '';
+    if (this.isOpen) this.draftPreset = this.presetAtOpen;
   }
 
   /**
@@ -695,6 +722,7 @@ export class PdsDatepicker {
     const [start, end] = parts ?? [];
     this.draftStart = start ? toIsoDate(start.date) : '';
     this.draftEnd = this.isRange && end ? toIsoDate(end.date) : '';
+    this.draftPreset = this.preset ?? '';
     this.startTime = start?.time ?? DEFAULT_START_TIME;
     this.endTime = end?.time ?? DEFAULT_END_TIME;
     this.previewDate = '';
@@ -710,6 +738,7 @@ export class PdsDatepicker {
     const parts = this.parsedValue();
     this.loadDraft(parts);
     this.valueAtOpen = this.value ?? '';
+    this.presetAtOpen = this.preset ?? '';
     const start = (parts && parts[parts.length - 1].date) ?? this.now;
 
     this.showDate(clampDate(start, this.minDate, this.maxDate), true);
@@ -793,9 +822,12 @@ export class PdsDatepicker {
 
   /** Sets the value from the user, emitting the change event when it differs. */
   private commitValue(next: string, detail: Omit<DatepickerChangeEventDetail, 'value'> = {}) {
-    const changed = next !== (this.value ?? '');
+    // A preset picked over another that covers the same days leaves the value as it was.
+    const changed = next !== (this.value ?? '') || (detail.preset ?? '') !== this.appliedPreset();
     this.timesBeforeTyping = undefined;
     this.committing = true;
+    // Before the value, whose watcher reloads an open calendar's draft from both.
+    this.preset = detail.preset;
     this.value = next;
     this.committing = false;
     this.text = this.fieldText();
@@ -809,8 +841,19 @@ export class PdsDatepicker {
     if (!this.commitFromScript) emitNativeChange(this.el);
   }
 
-  /** Commits one date, or a range with its start, end and matching preset. */
-  private commitParts(parts: DateTimeValue[]) {
+  /** The key the committed range reports: `preset` when it covers the range, or the first preset that does. */
+  private appliedPreset(): string {
+    if (!this.isRange) return '';
+    const [start, end] = this.parsedValue() ?? [];
+    return matchPreset(this.resolvedPresets, start?.date ?? null, end?.date ?? null, this.preset)?.key ?? '';
+  }
+
+  /**
+   * Commits one date, or a range with its start, end and matching preset. Of presets covering the
+   * same days, `preferred` is the one to report: by default the one picked in the open calendar,
+   * or the applied one.
+   */
+  private commitParts(parts: DateTimeValue[], preferred = this.isOpen ? this.draftPreset : this.preset) {
     if (this.monthDay) {
       this.commitValue(toMonthDay(parts[0].date));
       return;
@@ -821,7 +864,7 @@ export class PdsDatepicker {
     }
 
     const [start, end] = parts;
-    const preset = matchPreset(this.resolvedPresets, start.date, end.date);
+    const preset = matchPreset(this.resolvedPresets, start.date, end.date, preferred);
     this.commitValue(`${toValueString(start)}/${toValueString(end)}`, {
       start: toValueString(start),
       end: toValueString(end),
@@ -873,13 +916,14 @@ export class PdsDatepicker {
       return;
     }
     const parts = this.parsedValue(this.valueAtOpen);
-    if (parts) this.commitParts(parts);
+    if (parts) this.commitParts(parts, this.presetAtOpen);
     else this.commitValue(this.valueAtOpen);
   }
 
   private onPresetClick = (event: MouseEvent, preset: ResolvedPreset) => {
     this.draftStart = toIsoDate(preset.start);
     this.draftEnd = toIsoDate(preset.end);
+    this.draftPreset = preset.key;
     this.previewDate = '';
     if (this.appliesOnPick && !this.presetByArrow) {
       this.onApply();
@@ -1453,6 +1497,7 @@ export class PdsDatepicker {
   }
 
   formResetCallback() {
+    this.preset = undefined;
     this.value = '';
     // The value may already be empty, so its watcher wouldn't clear typed text.
     this.text = '';
@@ -1778,7 +1823,7 @@ export class PdsDatepicker {
     const presets = this.resolvedPresets;
     if (presets.length === 0) return null;
 
-    const current = matchPreset(presets, parseIsoDate(this.draftStart), parseIsoDate(this.draftEnd));
+    const current = matchPreset(presets, parseIsoDate(this.draftStart), parseIsoDate(this.draftEnd), this.draftPreset);
     const isCustom = !current && !!this.draftStart;
     // One choice of range: a radio group, with one Tab stop on the checked choice and arrows between.
     // A disabled preset can't take focus, so the stop moves to the first one that can, or Custom range.

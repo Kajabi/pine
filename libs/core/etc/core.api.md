@@ -402,6 +402,7 @@ export namespace Components {
         "periodLabel": string;
         "placeholder"?: string;
         "placement": PlacementType;
+        "preset"?: string;
         "presets"?: string | DatepickerPreset[];
         "presetsLabel": string;
         "previousMonthLabel": string;
@@ -1946,6 +1947,7 @@ export namespace LocalJSX {
         "periodLabel"?: string;
         "placeholder"?: string;
         "placement"?: PlacementType;
+        "preset"?: string;
         "presets"?: string | DatepickerPreset[];
         "presetsLabel"?: string;
         "previousMonthLabel"?: string;
@@ -2029,6 +2031,8 @@ export namespace LocalJSX {
         "placeholder": string;
         // (undocumented)
         "placement": PlacementType;
+        // (undocumented)
+        "preset": string;
         // (undocumented)
         "presets": string | DatepickerPreset[];
         // (undocumented)

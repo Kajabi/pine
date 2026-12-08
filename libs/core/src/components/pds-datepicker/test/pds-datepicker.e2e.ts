@@ -448,6 +448,19 @@ describe('pds-datepicker', () => {
     expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
   });
 
+  it('clears the preset with the range on form reset', async () => {
+    const page = await setup(
+      `<form><pds-datepicker component-id="period" name="period" label="Period" range presets="today" preset="today" value="2026-03-02/2026-03-08"></pds-datepicker></form>`,
+    );
+
+    await page.evaluate(() => (document.querySelector('form') as HTMLFormElement).reset());
+    await page.waitForChanges();
+
+    const datepicker = await page.find('pds-datepicker');
+    expect(await datepicker.getProperty('value')).toBe('');
+    expect(await datepicker.getProperty('preset')).toBeUndefined();
+  });
+
   it('emits pdsFocus and pdsBlur only when focus enters and leaves the datepicker', async () => {
     const page = await setup(`${FIELD}<button id="after">After</button>`);
     const focus = await page.spyOnEvent('pdsFocus');
@@ -1423,6 +1436,68 @@ describe('pds-datepicker', () => {
       expect(change).toHaveReceivedEventTimes(1);
       expect(change.firstEvent.detail.preset).toBe('today');
       expect(await page.find(`${PORTAL} >>> [role="dialog"]`)).toBeNull();
+    });
+
+    describe('with presets covering the same days', () => {
+      const SAME_DAYS = AUTO.replace('value="2026-09-13/2026-10-13"', 'value="2026-03-02/2026-03-08" preset="launch"');
+
+      async function setupSameDays() {
+        const page = await setup(SAME_DAYS);
+        await page.setViewport({ width: 1280, height: 800 });
+        await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => {
+          el.presets = [
+            { key: 'sprint', label: 'Sprint', start: '2026-03-02', end: '2026-03-08' },
+            { key: 'launch', label: 'Launch week', start: '2026-03-02', end: '2026-03-08' },
+          ];
+        });
+        await page.waitForChanges();
+        return page;
+      }
+
+      it('applies the preset the arrow keys moved to', async () => {
+        const page = await setupSameDays();
+        const change = await page.spyOnEvent('pdsDatepickerChange');
+        await openWithTrigger(page);
+
+        await page.evaluate((selector) => {
+          const checked = document.querySelector(selector)?.shadowRoot?.querySelector<HTMLElement>('[aria-checked="true"]');
+          checked?.focus();
+        }, PORTAL);
+        await press(page, 'ArrowUp');
+        expect(change).not.toHaveReceivedEvent();
+
+        await press(page, 'Enter');
+        expect(change).toHaveReceivedEventTimes(1);
+        expect(change.firstEvent.detail).toEqual({
+          value: '2026-03-02/2026-03-08',
+          start: '2026-03-02',
+          end: '2026-03-08',
+          preset: 'sprint',
+        });
+      });
+
+      it('goes back to the preset as well as the range on Escape', async () => {
+        const page = await setupSameDays();
+        const change = await page.spyOnEvent('pdsDatepickerChange');
+        await page.click('pds-datepicker >>> input');
+        await page.waitForChanges();
+
+        await page.evaluate(() => {
+          const input = document.querySelector('pds-datepicker')?.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('input');
+          if (input) input.select();
+        });
+        await page.keyboard.type('2026-03-03 – 2026-03-05');
+        // With no Apply, the typed range is committed as focus leaves the field for the calendar.
+        await press(page, 'ArrowDown', 'Alt');
+        expect(change).toHaveReceivedEventTimes(1);
+        await press(page, 'Escape');
+
+        const datepicker = await page.find('pds-datepicker');
+        expect(change).toHaveReceivedEventTimes(2);
+        expect(change.lastEvent.detail.preset).toBe('launch');
+        expect(await datepicker.getProperty('value')).toBe('2026-03-02/2026-03-08');
+        expect(await datepicker.getProperty('preset')).toBe('launch');
+      });
     });
 
     it('keeps the range when only a start is picked and the calendar is dismissed', async () => {
