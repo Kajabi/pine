@@ -2279,9 +2279,21 @@ export class PdsCombobox implements BasePdsProps {
       this.highlightedGroup = item;
     }
     this.updateOptionFocus();
-    if (typeof item === 'number' && item === this.filteredItems.filter(el => el.tagName === 'OPTION').length - 1) {
-      this.loadNextPage();
-    }
+    if (this.isLastPanelRow(item)) this.loadNextPage();
+  }
+
+  /**
+   * Whether `item` is the grouped panel's last row, in the order the panel shows: its last ungrouped option, or
+   * its last group's row or that group's last option. The panel orders rows its own way, so the last option in
+   * `filteredItems` may not be the last row, and a group row isn't an option.
+   */
+  private isLastPanelRow(item: PanelItem): boolean {
+    const entries = this.panelEntries();
+    const last = entries[entries.length - 1];
+    if (last === undefined) return false;
+    if (last.kind === 'option') return item === last.index;
+    const options = last.group.options;
+    return item === last.group.optgroup || (options.length > 0 && item === options[options.length - 1].index);
   }
 
   private expandGroup(entries: ReturnType<typeof buildPanelEntries>, optgroup: HTMLOptGroupElement) {
