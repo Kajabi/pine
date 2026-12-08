@@ -2248,6 +2248,7 @@ export class PdsCombobox implements BasePdsProps {
     this.keyboardNavigating = true;
     this.highlightedIndex = Math.max(0, Math.min(options.length - 1, index));
     this.updateOptionFocus();
+    if (this.highlightedIndex === options.length - 1) this.loadNextPage();
   }
 
   /** Highlights a group row or an option, opening or closing flyouts to match. */
@@ -3000,20 +3001,27 @@ export class PdsCombobox implements BasePdsProps {
     // The keyboard's tooltip is anchored where its option was: hide it while the list scrolls, and
     // bring it back beside the option once the scrolling stops.
     if (this.keyboardTooltip !== undefined) this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true });
-    if (!this.asyncUrl || !this.hasMore || this.loading) return;
-
     const target = e.target as HTMLElement;
     const scrollBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
 
     // Load more when near bottom (within 50px)
-    if (scrollBottom < 50) {
-      this.pdsComboboxLoadOptions.emit({
-        query: this.activeQuery,
-        page: this.currentPage + 1,
-      });
-      this.debouncedFetchAsyncOptions(this.activeQuery, this.currentPage + 1);
-    }
+    if (scrollBottom < 50) this.loadNextPage();
   };
+
+  /**
+   * Asks for the page after the loaded ones, once. Scrolling near the bottom asks, and so does the keyboard
+   * reaching the last loaded option: arrowing scrolls only that option into view, so how close that leaves the
+   * list to its bottom depends on the rows below it, and without `max-height` the list doesn't scroll at all.
+   */
+  private loadNextPage() {
+    if (!this.asyncUrl || !this.hasMore || this.loading) return;
+    // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
+    // search, which the next page of the old results mustn't replace.
+    if (this.fetchDebounceTimer !== undefined) return;
+    const page = this.currentPage + 1;
+    this.pdsComboboxLoadOptions.emit({ query: this.activeQuery, page });
+    this.debouncedFetchAsyncOptions(this.activeQuery, page);
+  }
 
   private renderDropdown() {
     if (!this.isOpen) {
