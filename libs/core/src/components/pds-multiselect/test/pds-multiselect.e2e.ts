@@ -2383,7 +2383,7 @@ describe('pds-multiselect async search with options listed', () => {
           firstOptionTop: listbox.querySelector('[role="option"]')!.getBoundingClientRect().top,
           options: listbox.querySelectorAll('[role="option"]').length,
           loadingRow: !!listbox.querySelector('.pds-multiselect__loading'),
-          busy: listbox.getAttribute('aria-busy'),
+          searchLoader: !!el.shadowRoot!.querySelector('.pds-multiselect__search-loader'),
         };
       });
 
@@ -2398,7 +2398,13 @@ describe('pds-multiselect async search with options listed', () => {
     await page.waitForChanges();
 
     expect(held.length).toBe(1);
-    expect(await listed()).toEqual({ firstOptionTop: before.firstOptionTop, options: 2, loadingRow: false, busy: 'true' });
+    expect(await listed()).toEqual({
+      firstOptionTop: before.firstOptionTop,
+      options: 2,
+      loadingRow: false,
+      searchLoader: true,
+    });
+    expect(await axeViolations(page)).toBe('');
 
     held.forEach(answer => answer());
   });

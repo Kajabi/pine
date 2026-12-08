@@ -1008,23 +1008,53 @@ describe('pds-multiselect', () => {
       const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
       expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
       expect(listbox.querySelectorAll('[role="option"]').length).toBe(2);
-      expect(listbox.getAttribute('aria-busy')).toBe('true');
+      // Options stay navigable, so the listbox isn't marked busy, which some screen readers read as "don't announce".
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+      // The cue moves beside the search, hidden from assistive tech: the loader would announce every search.
+      const searchLoader = page.root.shadowRoot.querySelector('.pds-multiselect__search-loader');
+      expect(searchLoader).toBeTruthy();
+      expect(searchLoader.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('drops aria-busy from the listbox once loading ends', async () => {
+    it('marks the listbox busy only while the loading row fills it', async () => {
       const page = await newSpecPage({
         components: [PdsMultiselect],
         html: `<pds-multiselect component-id="test"></pds-multiselect>`,
       });
 
-      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.internalOptions = [];
       page.rootInstance.isOpen = true;
       page.rootInstance.loading = true;
       await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.getAttribute('aria-busy')).toBe('true');
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+
       page.rootInstance.loading = false;
       await page.waitForChanges();
 
-      expect(page.root.shadowRoot.querySelector('.pds-multiselect__listbox').hasAttribute('aria-busy')).toBe(false);
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    // With create-url, a search with no loaded match lists only the "Create" row. That isn't a result, so the
+    // list still shows it's loading rather than looking final.
+    it('shows the loading row above a lone "Create" row', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" create-url="/api/tags"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Marketing' }];
+      page.rootInstance.searchQuery = 'Zebra';
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__option--create')).toBeTruthy();
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeTruthy();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
     });
 
     it('keeps the load-more row while the next page loads', async () => {
@@ -3190,6 +3220,38 @@ describe('pds-multiselect', () => {
       expect(bestsellers.dotColor).toBe('--pine-color-purple-600');
       expect('dotColor' in webinar).toBe(false);
       expect(springLaunch).toEqual(expect.objectContaining({ dotColor: 'success', group: 'Seasonal' }));
+    });
+  });
+
+  describe('a search replaced while it loads', () => {
+    // A newer search aborts the older one. The older one's cleanup must not end the newer one's loading state.
+    it('stays loading until the newest request settles', async () => {
+      const answers: (() => void)[] = [];
+      const mockFetch = jest.fn((_url: string, init: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+          answers.push(() => resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: '1', text: 'Webinar' }] }) }));
+        })
+      );
+      global.fetch = mockFetch as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+
+      const older = page.rootInstance['fetchOptions']('w', 1);
+      const newer = page.rootInstance['fetchOptions']('we', 1);
+      await older;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(true);
+
+      answers[1]();
+      await newer;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(false);
+      expect(page.rootInstance.internalOptions).toEqual([{ id: '1', text: 'Webinar' }]);
     });
   });
 
