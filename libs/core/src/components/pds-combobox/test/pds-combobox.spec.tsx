@@ -2610,6 +2610,12 @@ describe('pds-combobox', () => {
       expect(loader.querySelector('pds-loader')!.getAttribute('size')).toBe('var(--pine-dimension-sm)');
     });
 
+    // holdFetch's requests never settle on their own, so later tests get the real fetch back.
+    const realFetch = global.fetch;
+    afterEach(() => {
+      global.fetch = realFetch;
+    });
+
     const holdFetch = () => {
       const answers: (() => void)[] = [];
       global.fetch = jest.fn((_url: string, init: RequestInit) =>
@@ -2620,6 +2626,41 @@ describe('pds-combobox', () => {
       ) as unknown as typeof fetch;
       return answers;
     };
+
+    // A settled request is no longer in flight, so a reset afterwards leaves the consumer's own loading alone.
+    it("leaves a consumer's loading alone on a reset after its own request settled", async () => {
+      const answers = holdFetch();
+      const { page, component } = await setUp();
+
+      const request = component.fetchOptions('', 1);
+      answers[0]();
+      await request;
+      component.loading = true;
+      await page.waitForChanges();
+
+      component.formResetCallback();
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(true);
+    });
+
+    // A search replacing a next-page request keeps loading true, so only the page it loads can move the cue.
+    it('moves the cue to the search when a search replaces a next-page request', async () => {
+      holdFetch();
+      const { page, component, root } = await setUp('trigger="button" mode="select-only" panel-search');
+      await openWith(page, component, people);
+      component.hasMore = true;
+      component.currentPage = 1;
+
+      void component.fetchOptions('', 2);
+      await page.waitForChanges();
+      expect(root.querySelector('.pds-combobox__search-loader')).toBeNull();
+
+      void component.fetchOptions('a', 1);
+      await page.waitForChanges();
+
+      expect(root.querySelector('.pds-combobox__panel-search .pds-combobox__search-loader')).not.toBeNull();
+    });
 
     // A newer search aborts the older one. The older one's cleanup must not end the newer one's loading state.
     it('stays loading until the newest request settles', async () => {
@@ -3688,6 +3729,19 @@ describe('pds-combobox', () => {
 
     const groupNamed = (component: { optionEls: HTMLOptionElement[] }, label: string) =>
       component.optionEls.map(o => o.parentElement as HTMLOptGroupElement).find(g => g?.label === label)!;
+
+    // Drilled in, the panel search is hidden, and its reload cue with it, so the list keeps its loading row.
+    it('keeps the loading row in a drilled-in group while its options reload', async () => {
+      const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button" panel-search');
+      (root.querySelectorAll('.pds-combobox__group-row-trigger')[1] as HTMLElement).click();
+      await page.waitForChanges();
+      expect(root.querySelector('.pds-combobox__panel-search')).toBeNull();
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      expect(root.querySelector('.pds-combobox__loading')).not.toBeNull();
+    });
 
     // Drilled in, the group's options scroll under the row back, so they're what loads more.
     it("loads more as a drilled-in group's options scroll near their end", async () => {
