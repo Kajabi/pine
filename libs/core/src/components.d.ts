@@ -1398,7 +1398,7 @@ export namespace Components {
          */
         "placement": PlacementType;
         /**
-          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker sets it when the user changes the value; when setting `value` yourself, set `preset` along with it. Range mode with presets only.
+          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports, until the user picks another; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker doesn't change it: take the picked preset from the change event, and set it along with `value`. Range mode with presets only.
          */
         "preset"?: string;
         /**
@@ -5450,7 +5450,7 @@ declare namespace LocalJSX {
          */
         "placement"?: PlacementType;
         /**
-          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker sets it when the user changes the value; when setting `value` yourself, set `preset` along with it. Range mode with presets only.
+          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports, until the user picks another; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker doesn't change it: take the picked preset from the change event, and set it along with `value`. Range mode with presets only.
          */
         "preset"?: string;
         /**

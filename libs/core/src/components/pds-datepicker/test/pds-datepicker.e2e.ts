@@ -448,19 +448,6 @@ describe('pds-datepicker', () => {
     expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
   });
 
-  it('clears the preset with the range on form reset', async () => {
-    const page = await setup(
-      `<form><pds-datepicker component-id="period" name="period" label="Period" range presets="today" preset="today" value="2026-03-02/2026-03-08"></pds-datepicker></form>`,
-    );
-
-    await page.evaluate(() => (document.querySelector('form') as HTMLFormElement).reset());
-    await page.waitForChanges();
-
-    const datepicker = await page.find('pds-datepicker');
-    expect(await datepicker.getProperty('value')).toBe('');
-    expect(await datepicker.getProperty('preset')).toBeUndefined();
-  });
-
   it('emits pdsFocus and pdsBlur only when focus enters and leaves the datepicker', async () => {
     const page = await setup(`${FIELD}<button id="after">After</button>`);
     const focus = await page.spyOnEvent('pdsFocus');
@@ -1503,9 +1490,18 @@ describe('pds-datepicker', () => {
         expect(await datepicker.getProperty('preset')).toBe('launch');
       });
 
-      it('goes back to the preset on Escape when the same days were typed back', async () => {
+      it('goes back to the picked preset on Escape when the same days were typed back', async () => {
         const page = await setupSameDays();
+        await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => {
+          el.preset = undefined;
+        });
+        await page.waitForChanges();
         const change = await page.spyOnEvent('pdsDatepickerChange');
+        await openWithTrigger(page);
+        const presets = await page.findAll(`${PORTAL} >>> .pds-datepicker__preset`);
+        await presets[1].click();
+        await page.waitForChanges();
+        expect(change.lastEvent.detail.preset).toBe('launch');
 
         await typeRange(page, '2026-03-03 – 2026-03-05');
         // Typed, the days match the first preset that covers them.
@@ -1513,9 +1509,8 @@ describe('pds-datepicker', () => {
         expect(change.lastEvent.detail.preset).toBe('sprint');
         await press(page, 'Escape');
 
-        expect(change).toHaveReceivedEventTimes(3);
+        expect(change).toHaveReceivedEventTimes(4);
         expect(change.lastEvent.detail.preset).toBe('launch');
-        expect(await (await page.find('pds-datepicker')).getProperty('preset')).toBe('launch');
       });
 
       it('goes back on Escape to a preset set from outside while the calendar is open', async () => {

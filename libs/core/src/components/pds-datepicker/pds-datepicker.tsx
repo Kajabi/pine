@@ -118,10 +118,13 @@ export class PdsDatepicker {
   private presetByArrow = false;
   /** The value when the calendar opened, or as last set from outside, which Cancel (without `clearable`) and Escape go back to. */
   private valueAtOpen = '';
-  /** The preset applied when the calendar opened, or as last set from outside, which goes back with `valueAtOpen`. */
-  private presetAtOpen = '';
-  /** Whether `preset` holds a key the datepicker wrote for a value the user picked, not one set from outside. */
-  private presetIsOwn = false;
+  /**
+   * The key of the preset the user last applied. It takes over from `preset`, which is the
+   * consumer's alone, until that prop changes or the value is set from outside.
+   */
+  private pickedPreset?: string;
+  /** `pickedPreset` from when the calendar opened, which goes back with `valueAtOpen`. */
+  private pickedAtOpen?: string;
   /** The draft's start and end times from before text typed in the field changed them. */
   private timesBeforeTyping?: [string, string];
   /** Set while the datepicker commits a value itself, as opposed to one set from outside. */
@@ -321,12 +324,12 @@ export class PdsDatepicker {
 
   /**
    * The key of the preset the value was picked as, such as `this-month`. When more than one preset
-   * covers the value's days, it is the one the list marks and the change event reports; without
-   * it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no
-   * effect. The datepicker sets it when the user changes the value; when setting `value` yourself,
-   * set `preset` along with it. Range mode with presets only.
+   * covers the value's days, it is the one the list marks and the change event reports, until the
+   * user picks another; without it, the first that does. A key that isn't in `presets`, or whose
+   * days aren't the value's, has no effect. The datepicker doesn't change it: take the picked
+   * preset from the change event, and set it along with `value`. Range mode with presets only.
    */
-  @Prop({ mutable: true }) preset?: string;
+  @Prop() preset?: string;
 
   /**
    * Ranges listed beside the calendar in range mode. A comma-separated list of built-in keys
@@ -496,20 +499,17 @@ export class PdsDatepicker {
     if (!this.committing) {
       // A value set from outside while the calendar is open is what Cancel keeps.
       this.valueAtOpen = this.value ?? '';
-      // A key the datepicker wrote went with the value it was picked for. One set from outside
-      // stays: its value, or the presets it names, may be set after it.
-      if (this.presetIsOwn && this.appliedPreset() !== this.preset) this.preset = undefined;
+      // The picked preset went with the value the user picked.
+      this.pickedPreset = this.pickedAtOpen = undefined;
     }
     this.refreshFromValue();
   }
 
   @Watch('preset')
   protected presetChanged() {
-    if (this.committing) return;
-    this.presetIsOwn = false;
-    // A preset set from outside while the calendar is open is what Cancel keeps, as with the value.
-    this.presetAtOpen = this.preset ?? '';
-    if (this.isOpen) this.draftPreset = this.presetAtOpen;
+    // Set from outside, it takes over from the preset the user picked, for Cancel too.
+    this.pickedPreset = this.pickedAtOpen = undefined;
+    if (this.isOpen) this.draftPreset = this.preset ?? '';
   }
 
   /**
@@ -731,7 +731,7 @@ export class PdsDatepicker {
     const [start, end] = parts ?? [];
     this.draftStart = start ? toIsoDate(start.date) : '';
     this.draftEnd = this.isRange && end ? toIsoDate(end.date) : '';
-    this.draftPreset = this.preset ?? '';
+    this.draftPreset = this.pickedPreset ?? this.preset ?? '';
     this.startTime = start?.time ?? DEFAULT_START_TIME;
     this.endTime = end?.time ?? DEFAULT_END_TIME;
     this.previewDate = '';
@@ -747,7 +747,7 @@ export class PdsDatepicker {
     const parts = this.parsedValue();
     this.loadDraft(parts);
     this.valueAtOpen = this.value ?? '';
-    this.presetAtOpen = this.preset ?? '';
+    this.pickedAtOpen = this.pickedPreset;
     const start = (parts && parts[parts.length - 1].date) ?? this.now;
 
     this.showDate(clampDate(start, this.minDate, this.maxDate), true);
@@ -835,9 +835,9 @@ export class PdsDatepicker {
     const changed = next !== (this.value ?? '') || (detail.preset ?? '') !== this.appliedPreset();
     this.timesBeforeTyping = undefined;
     this.committing = true;
-    // Before the value, whose watcher reloads an open calendar's draft from both.
-    this.preset = detail.preset;
-    this.presetIsOwn = true;
+    // Before the value, whose watcher reloads an open calendar's draft from both. A commit that
+    // changes nothing leaves it, so the consumer's `preset` isn't taken over by a key equal to it.
+    if (changed) this.pickedPreset = detail.preset;
     this.value = next;
     this.committing = false;
     this.text = this.fieldText();
@@ -851,8 +851,8 @@ export class PdsDatepicker {
     if (!this.commitFromScript) emitNativeChange(this.el);
   }
 
-  /** The key the committed range reports: `preset` when it covers the range, or the first preset that does. */
-  private appliedPreset(value = this.value, preferred = this.preset): string {
+  /** The key a range reports: `preferred` when it covers the range, or the first preset that does. */
+  private appliedPreset(value = this.value, preferred = this.pickedPreset ?? this.preset): string {
     if (!this.isRange) return '';
     const [start, end] = this.parsedValue(value) ?? [];
     return matchPreset(this.resolvedPresets, start?.date ?? null, end?.date ?? null, preferred)?.key ?? '';
@@ -863,7 +863,10 @@ export class PdsDatepicker {
    * same days, `preferred` is the one to report: by default the one picked in the open calendar,
    * or the applied one.
    */
-  private commitParts(parts: DateTimeValue[], preferred = this.isOpen ? this.draftPreset : this.preset) {
+  private commitParts(
+    parts: DateTimeValue[],
+    preferred = this.isOpen ? this.draftPreset : (this.pickedPreset ?? this.preset),
+  ) {
     if (this.monthDay) {
       this.commitValue(toMonthDay(parts[0].date));
       return;
@@ -920,15 +923,19 @@ export class PdsDatepicker {
    * field is committed when it loses focus, so that commit is undone here.
    */
   private restoreValueAtOpen() {
-    const presetAtOpen = this.appliedPreset(this.valueAtOpen, this.presetAtOpen);
-    if (this.valueAtOpen === (this.value ?? '') && presetAtOpen === this.appliedPreset()) {
+    const preferred = this.pickedAtOpen ?? this.preset;
+    if (
+      this.valueAtOpen === (this.value ?? '') &&
+      this.appliedPreset(this.valueAtOpen, preferred) === this.appliedPreset()
+    ) {
       // Nothing was committed, so nothing to emit.
       this.dropTypedText();
       return;
     }
     const parts = this.parsedValue(this.valueAtOpen);
-    if (parts) this.commitParts(parts, this.presetAtOpen);
+    if (parts) this.commitParts(parts, preferred);
     else this.commitValue(this.valueAtOpen);
+    this.pickedPreset = this.pickedAtOpen;
   }
 
   private onPresetClick = (event: MouseEvent, preset: ResolvedPreset) => {
@@ -1508,7 +1515,6 @@ export class PdsDatepicker {
   }
 
   formResetCallback() {
-    this.preset = undefined;
     this.value = '';
     // The value may already be empty, so its watcher wouldn't clear typed text.
     this.text = '';
