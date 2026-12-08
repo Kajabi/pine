@@ -2,6 +2,20 @@ import { Component, Element, Host, h, Prop, Watch } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import { restoreReflectedDefault } from '@utils/reflected-attribute-default';
 
+const PRESET_SIZES: { [key: string]: string } = {
+  xs: '24px',
+  sm: '32px',
+  md: '48px',
+  lg: '64px',
+  xl: '80px',
+};
+
+// A length the SVG can take. A bare word such as `auto` passes CSS.supports but leaves the SVG with no size, so a
+// custom value needs a number or a custom property. Without CSS.supports, the value is taken as given.
+const isCustomLength = (value: string): boolean =>
+  (/\d/.test(value) || /^var\(\s*--/i.test(value)) &&
+  (typeof CSS === 'undefined' || CSS.supports('width', value));
+
 /**
  * @part loader-svg - Exposes the spinner SVG element for color customization.
  * @slot label - Label text. Defaults to "Loading...". Text outside this slot isn't shown or read.
@@ -36,7 +50,8 @@ export class PdsLoader {
 
   /**
    * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px),
-   * or a custom CSS length such as `128px`. The `typing` variant ignores it.
+   * or a custom CSS length such as `128px`. Any other value renders at `md`, with a console warning. The `typing`
+   * variant ignores it.
    */
   @Prop({ reflect: true, mutable: true }) size?:
   | 'xs' // 24px
@@ -51,25 +66,31 @@ export class PdsLoader {
    */
   @Prop() variant: 'spinner' | 'typing' = 'spinner';
 
+  componentWillLoad() {
+    this.warnOnInvalidSize();
+  }
+
   @Watch('size')
   restoreSizeDefault(newValue: typeof this.size) {
     this.size = restoreReflectedDefault(this.el, 'size', newValue, 'md');
+    this.warnOnInvalidSize();
+  }
+
+  /** The SVG's width and height, or undefined when `size` is neither a preset nor a length the SVG can take. */
+  private resolveSize(): string | undefined {
+    const size = (this.size ?? '').trim() || 'md';
+    if (PRESET_SIZES[size]) return PRESET_SIZES[size];
+    return isCustomLength(size) ? size : undefined;
+  }
+
+  // An unknown size would reach the SVG as an invalid length and collapse it to nothing, with no sign why.
+  private warnOnInvalidSize() {
+    if (this.variant !== 'spinner' || this.resolveSize() !== undefined) return;
+    console.warn(`pds-loader: invalid size "${String(this.size).slice(0, 50)}", using md`);
   }
 
   private loaderSize() {
-    const sizes: { [key: string]: string } = {
-      xs: '24px',
-      sm: '32px',
-      md: '48px',
-      lg: '64px',
-      xl: '80px',
-    };
-
-    if (sizes[this.size]) {
-      return sizes[this.size];
-    } else {
-      return this.size;
-    }
+    return this.resolveSize() ?? PRESET_SIZES.md;
   }
 
   private getSvgStyle = () => {
