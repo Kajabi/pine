@@ -1976,6 +1976,7 @@ export class PdsCombobox implements BasePdsProps {
     this.prepareExpandFilterListOnOpen();
     this.filterOptions();
     this.fetchAsyncOptionsOnOpen();
+    // Set once, here: the key handlers' opening tick can run after the next key press, and setting it again there would undo that key.
     this.setInitialHighlightedIndex();
   }
 
@@ -2278,13 +2279,12 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Focus management helper - moves focus to the first option when dropdown opens
+   * Focus management helper - scrolls to the highlighted option when dropdown opens, keeping focus on the trigger
    */
   private focusFirstOption() {
     if (this.isOpen) {
       const selectableOptions = this.filteredItems.filter(item => item.tagName === 'OPTION');
       if (selectableOptions.length > 0) {
-        this.setInitialHighlightedIndex();
         // DON'T focus the option elements - keep focus on trigger and use aria-activedescendant
         // This prevents the focusout event that was closing the dropdown
         // But still call updateOptionFocus for scrolling
@@ -2294,7 +2294,7 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Focus management helper - actually focuses the first option when opened via arrow keys
+   * Focus management helper - actually focuses the highlighted option when opened via arrow keys
    */
   private focusFirstOptionForArrowKeys() {
     if (!this.isOpen) {
@@ -2312,7 +2312,6 @@ export class PdsCombobox implements BasePdsProps {
 
     const selectableOptions = this.filteredItems.filter(item => item.tagName === 'OPTION');
     if (selectableOptions.length > 0) {
-      this.setInitialHighlightedIndex();
       // By index, through the same path as arrowing: it opens the option's flyout group first
       // when it isn't rendered, and highlights it once it is.
       this.updateOptionFocus();
