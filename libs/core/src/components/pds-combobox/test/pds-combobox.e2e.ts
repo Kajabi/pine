@@ -5874,8 +5874,8 @@ describe('combobox keyboard paging', () => {
       const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
       return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
     });
-    if (highlighted !== 'Item 21') console.log(`keyboard paging steps\n${steps.join('\n')}\npages ${pages.join(',')}`);
-    expect(highlighted).toBe('Item 21');
+    // The steps and pages print only when the highlight is lost, as part of the failure.
+    expect({ highlighted, steps, pages }).toMatchObject({ highlighted: 'Item 21' });
 
     expect(pages).toEqual(['1', '2']);
     expect(formatViolations(await runAxe(page))).toBe('');
