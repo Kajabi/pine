@@ -1333,6 +1333,9 @@ export class PdsCombobox implements BasePdsProps {
         } as ComboboxOption;
       });
 
+      // The option the keyboard reached, kept highlighted once the next page appends below it.
+      const highlightedValue = page > 1 ? this.highlightedOptionValue() : undefined;
+
       if (page === 1) {
         this.internalOptions = formattedResults;
         // Only once its results have loaded: a failed or aborted fetch leaves the last query's.
@@ -1346,6 +1349,7 @@ export class PdsCombobox implements BasePdsProps {
 
       // Update DOM options from async data
       this.updateOptionsFromAsync();
+      if (highlightedValue !== undefined) this.restoreHighlight(highlightedValue);
 
     } catch (error) {
       // Clear timeout on error
@@ -1365,6 +1369,21 @@ export class PdsCombobox implements BasePdsProps {
         this.loading = false;
       }
     }
+  }
+
+  private highlightedOptionValue(): string | undefined {
+    if (this.highlightedIndex < 0) return undefined;
+    const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
+    return selectable[this.highlightedIndex]?.value;
+  }
+
+  /** Highlights the option with `value` again after the list was rebuilt, once its row has rendered. */
+  private restoreHighlight(value: string) {
+    const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
+    const index = selectable.findIndex(option => option.value === value);
+    if (index < 0) return;
+    this.highlightedIndex = index;
+    this.pendingOptionFocus = true;
   }
 
   private updateOptionsFromAsync() {
@@ -2260,6 +2279,9 @@ export class PdsCombobox implements BasePdsProps {
       this.highlightedGroup = item;
     }
     this.updateOptionFocus();
+    if (typeof item === 'number' && item === this.filteredItems.filter(el => el.tagName === 'OPTION').length - 1) {
+      this.loadNextPage();
+    }
   }
 
   private expandGroup(entries: ReturnType<typeof buildPanelEntries>, optgroup: HTMLOptGroupElement) {
@@ -3020,9 +3042,11 @@ export class PdsCombobox implements BasePdsProps {
     // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
     // search, which the next page of the old results mustn't replace.
     if (this.fetchDebounceTimer !== undefined) return;
+    // The query the loaded options came from: the field can show other text, such as the chosen option's label.
+    const query = this.lastFetchedQuery;
     const page = this.currentPage + 1;
-    this.pdsComboboxLoadOptions.emit({ query: this.activeQuery, page });
-    this.debouncedFetchAsyncOptions(this.activeQuery, page);
+    this.pdsComboboxLoadOptions.emit({ query, page });
+    this.debouncedFetchAsyncOptions(query, page);
   }
 
   private renderDropdown() {
@@ -3258,11 +3282,6 @@ export class PdsCombobox implements BasePdsProps {
     }
     // The list changes size, so place the dropdown again, as typing in the input trigger does.
     setTimeout(() => this.openDropdownPositioning(), 0);
-  }
-
-  /** What's being searched: the panel's field, or the input trigger's text. */
-  private get activeQuery(): string {
-    return this.usesPanelSearch ? this.panelQuery : this.displayText;
   }
 
   // Space, Home and End edit the search text rather than moving through the options.
