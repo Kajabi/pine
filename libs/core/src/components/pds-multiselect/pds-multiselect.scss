@@ -235,7 +235,7 @@
 
 .pds-multiselect__search-loader {
   display: flex;
-  flex-shrink: var(--pine-dimension-none);
+  flex-shrink: 0;
 }
 
 .pds-multiselect__selected-section {
