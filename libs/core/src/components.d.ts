@@ -2098,7 +2098,7 @@ export namespace Components {
          */
         "label"?: string;
         /**
-          * Whether the component is currently loading async options.
+          * Whether the component is currently loading async options. While the list has no options to show, a loading indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search input.
           * @default false
          */
         "loading": boolean;
@@ -6196,7 +6196,7 @@ declare namespace LocalJSX {
          */
         "label"?: string;
         /**
-          * Whether the component is currently loading async options.
+          * Whether the component is currently loading async options. While the list has no options to show, a loading indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search input.
           * @default false
          */
         "loading"?: boolean;
