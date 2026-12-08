@@ -359,6 +359,131 @@ describe('pds-tooltip inside an open pds-modal', () => {
   });
 });
 
+describe('pds-tooltip with its trigger scrolled out of view', () => {
+  const tooltip = '<pds-tooltip content="More information"><button id="trigger">Help</button></pds-tooltip>';
+
+  const scrolledOutOf = {
+    'a scrolling container': {
+      html: `
+        <div id="scroller" style="width: 300px; height: 120px; margin: 150px 0 0 150px; overflow: auto">
+          ${tooltip}
+          <div style="height: 1000px"></div>
+        </div>`,
+      scroll: (page: E2EPage, to: 'away' | 'back') =>
+        page.$eval('#scroller', (scroller, away) => (scroller.scrollTop = away ? 400 : 0), to === 'away'),
+    },
+    'a responsive table': {
+      html: `
+        <div style="width: 300px; margin: 100px">
+          <pds-table component-id="wide" table-layout="fixed" responsive>
+            <pds-table-head>
+              <pds-table-head-cell width="200px">Status</pds-table-head-cell>
+              <pds-table-head-cell width="800px">Notes</pds-table-head-cell>
+            </pds-table-head>
+            <pds-table-body>
+              <pds-table-row>
+                <pds-table-cell>${tooltip}</pds-table-cell>
+                <pds-table-cell>Notes</pds-table-cell>
+              </pds-table-row>
+            </pds-table-body>
+          </pds-table>
+        </div>`,
+      scroll: (page: E2EPage, to: 'away' | 'back') =>
+        page.$eval(
+          'pds-table',
+          (table, away) => (table.shadowRoot.querySelector('.pds-table-responsive-container').scrollLeft = away ? 600 : 0),
+          to === 'away',
+        ),
+    },
+    'the window': {
+      html: `<div style="padding: 100px; height: 3000px">${tooltip}</div>`,
+      scroll: (page: E2EPage, to: 'away' | 'back') => page.evaluate((away) => window.scrollTo(0, away ? 1500 : 0), to === 'away'),
+    },
+  };
+
+  const shownBy = {
+    hover: (page: E2EPage) => page.hover('#trigger'),
+    tap: (page: E2EPage) =>
+      page.$eval('pds-tooltip > .pds-tooltip__trigger', (trigger) => trigger.dispatchEvent(new MouseEvent('mouseenter'))),
+    focus: (page: E2EPage) => page.focus('#trigger'),
+    'the opened prop': (page: E2EPage) => page.$eval('pds-tooltip', (el: HTMLPdsTooltipElement) => (el.opened = true)),
+  };
+
+  const load = async (html: string) => {
+    const page = await newE2EPage();
+    await page.setContent(html);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('pds-tooltip, pds-table')).every((el) => el.classList.contains('hydrated')),
+    );
+    return page;
+  };
+
+  const tooltipState = (page: E2EPage) =>
+    page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const portal = document.querySelector('.pds-tooltip.pds-tooltip--is-open') as HTMLElement | null;
+      const content = portal?.querySelector('.pds-tooltip__content') as HTMLElement | null;
+      const box = content?.getBoundingClientRect();
+      const hit = box ? document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) : null;
+      return {
+        opened: (document.querySelector('pds-tooltip') as HTMLPdsTooltipElement).opened,
+        shown: !!content && getComputedStyle(content).visibility === 'visible',
+        catchesPointer: !!hit && !!portal?.contains(hit),
+      };
+    });
+
+  const cases = Object.keys(scrolledOutOf).flatMap((where) => Object.keys(shownBy).map((how) => [how, where]));
+
+  it.each(cases)('hides one shown by %s once its trigger scrolls out of %s, and shows it again when it returns', async (how, where) => {
+    const page = await load(scrolledOutOf[where].html);
+
+    await shownBy[how](page);
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+    expect(await tooltipState(page)).toEqual({ opened: true, shown: true, catchesPointer: true });
+
+    await scrolledOutOf[where].scroll(page, 'away');
+    expect(await tooltipState(page)).toMatchObject({ shown: false, catchesPointer: false });
+
+    await scrolledOutOf[where].scroll(page, 'back');
+    expect(await tooltipState(page)).toMatchObject({ opened: true, shown: true });
+  });
+
+  it('starts hidden, and stays open, when opened with its trigger out of view, and shows once the trigger scrolls in', async () => {
+    const { html, scroll } = scrolledOutOf['a scrolling container'];
+    const page = await load(html);
+    await scroll(page, 'away');
+
+    await shownBy['the opened prop'](page);
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+    expect(await tooltipState(page)).toEqual({ opened: true, shown: false, catchesPointer: false });
+    expect(formatViolations(await runAxe(page))).toBe('');
+
+    await scroll(page, 'back');
+    expect(await tooltipState(page)).toMatchObject({ opened: true, shown: true });
+  });
+
+  it('closes on Escape while hidden without claiming the key, so an overlay around the trigger closes on the same press', async () => {
+    const { html, scroll } = scrolledOutOf['a scrolling container'];
+    const page = await load(html);
+    await page.evaluate(() => {
+      window.addEventListener('keydown', (event) => {
+        (window as Window & { escapeClaimed?: boolean }).escapeClaimed = event.defaultPrevented;
+      });
+    });
+    await shownBy.focus(page);
+    await page.waitForSelector('.pds-tooltip.pds-tooltip--is-open');
+    await scroll(page, 'away');
+    expect(await tooltipState(page)).toMatchObject({ shown: false });
+
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+    expect(await page.evaluate(() => (window as Window & { escapeClaimed?: boolean }).escapeClaimed)).toBe(false);
+
+    await scroll(page, 'back');
+    expect(await tooltipState(page)).toMatchObject({ opened: false, shown: false });
+  });
+});
+
 describe('pds-tooltip width', () => {
   it('renders at its max-width, padding included', async () => {
     const page = await newE2EPage();
