@@ -300,7 +300,8 @@ export class PdsMultiselect {
 
   /**
    * Whether the component is currently loading async options. While the list has no options to show, a loading
-   * indicator fills it; options already listed stay in place until the new ones arrive.
+   * indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search
+   * input.
    */
   @Prop({ mutable: true }) loading: boolean = false;
 
