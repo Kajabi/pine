@@ -392,6 +392,31 @@ jobs:
             gh release create "$TAG" --title "$TAG" --generate-notes
           fi
 
+      - name: Trigger a pine-mcp rebuild for this stable release
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          PINE_MCP_BUILD_HOOK_URL: ${{ secrets.PINE_MCP_BUILD_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PINE_MCP_BUILD_HOOK_URL:-}" ]; then
+            echo "PINE_MCP_BUILD_HOOK_URL is not set; skipping the pine-mcp rebuild."
+            exit 0
+          fi
+
+          VERSION=$(node -p "require('./libs/core/package.json').version")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${VERSION} is not a stable X.Y.Z release; skipping the pine-mcp rebuild."
+            exit 0
+          fi
+
+          curl --fail --silent --show-error --retry 2 --retry-connrefused --max-time 30 -X POST \
+            "${PINE_MCP_BUILD_HOOK_URL}?trigger_title=Pine%20v${VERSION}%20released" \
+            -H 'Content-Type: application/json' \
+            --data "{\"package\":\"@pine-ds/core\",\"version\":\"${VERSION}\"}"
+          echo "Requested a pine-mcp rebuild for @pine-ds/core ${VERSION}."
+
   send-slack-notification:
     runs-on: ubuntu-latest
     needs: release
