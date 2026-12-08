@@ -67,6 +67,8 @@ export class PdsMultiselect {
   private loadingPage?: number;
   // The search the loaded options came from. Closing clears the search field but keeps those options.
   private lastFetchedQuery = '';
+  // A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets.
+  private failedPage?: { query: string; page: number };
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -403,10 +405,11 @@ export class PdsMultiselect {
   @Event() pdsMultiselectSearch!: EventEmitter<MultiselectSearchEventDetail>;
 
   /**
-   * Emitted with `async-url` when the list is scrolled near its end and the response's `totalCount` says more
-   * options remain, as the multiselect fetches the next page itself. `detail` has `query` and `page`, the page being
-   * fetched. It can be emitted more than once for the same page while that page waits to load, and never without
-   * `async-url`.
+   * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option,
+   * and the response's `totalCount` says more options remain, as the multiselect fetches the next page itself.
+   * `detail` has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted
+   * once per page while that page loads, not again for a page that just failed until a new search loads, and never
+   * without `async-url`.
    */
   @Event() pdsMultiselectLoadOptions!: EventEmitter<MultiselectLoadOptionsEventDetail>;
 
@@ -832,6 +835,7 @@ export class PdsMultiselect {
   }
 
   private clearAsyncFetchState() {
+    this.failedPage = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
       this.fetchDebounceTimer = undefined;
@@ -1079,6 +1083,7 @@ export class PdsMultiselect {
       if (page === 1) {
         this.internalOptions = formattedResults;
         this.lastFetchedQuery = query;
+        this.failedPage = undefined;
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1096,6 +1101,9 @@ export class PdsMultiselect {
       if ((error as Error).name !== 'AbortError') {
         console.error('PdsMultiselect: Failed to fetch options', error);
       }
+      // Still the current request, so it failed or timed out rather than being replaced: asking again for the same
+      // page on every key press or scroll would repeat the failing request.
+      if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
         this.loadingPage = undefined;
@@ -1648,6 +1656,7 @@ export class PdsMultiselect {
     if (this.fetchDebounceTimer !== undefined) return;
     const query = this.lastFetchedQuery;
     const page = this.currentPage + 1;
+    if (this.failedPage?.query === query && this.failedPage.page === page) return;
     this.pdsMultiselectLoadOptions.emit({ query, page });
     this.debouncedFetchAsyncOptions(query, page);
   }
@@ -1891,7 +1900,8 @@ export class PdsMultiselect {
 
           {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. A new
               search hides it: no next page is loading, and the results may not have one. Hidden from assistive
-              tech: a listbox holds only options and groups, and the loader is a live region that would sit in it. */}
+              tech: a listbox holds only options and groups, and the loader is a live region that would sit in it.
+              The status beside the listbox announces the load instead. */}
           {this.hasMore && (!this.loading || loadingNextPage) && (
             <li class="pds-multiselect__load-more" role="presentation" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
@@ -2155,6 +2165,14 @@ export class PdsMultiselect {
           >
             {this.removalAnnouncement}
           </span>
+
+          {/* Says a next page is loading, which the hidden load-more row can't. Outside the listbox, which holds only
+              options and groups, and always present, so adding the loader is announced. */}
+          {this.asyncUrl && (
+            <span class="visually-hidden" role="status">
+              {this.isOpen && this.loading && (this.loadingPage ?? 1) > 1 && <pds-loader />}
+            </span>
+          )}
 
           {this.helperMessage && !(this.errorMessage && this.errorMessage.length > 0) && (
             <p class="pds-multiselect__helper" id={messageId(this.componentId, 'helper')}>
