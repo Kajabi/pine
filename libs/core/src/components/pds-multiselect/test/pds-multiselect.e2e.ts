@@ -2405,6 +2405,12 @@ describe('pds-multiselect async search with options listed', () => {
       searchLoader: true,
     });
     expect(await axeViolations(page)).toBe('');
+    // It keeps its size beside a long query rather than shrinking away.
+    expect(
+      await page.$eval('pds-multiselect', el =>
+        getComputedStyle(el.shadowRoot!.querySelector('.pds-multiselect__search-loader')!).flexShrink
+      )
+    ).toBe('0');
 
     held.forEach(answer => answer());
   });
