@@ -6601,15 +6601,56 @@ describe('pds-combobox keyboard paging', () => {
     expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: 'a', page: 2 });
   });
 
-  it('asks for the next page when the grouped panel highlights the last loaded option', async () => {
+  // The panel shows rows in data order, while ungrouped options come first among the selectable ones, so the
+  // last selectable option can sit mid-panel.
+  it("asks for the next page from the grouped panel's last row, not the last selectable option", async () => {
     hangingFetch();
-    const { component, loadSpy } = await setUp();
+    const { page, component, loadSpy } = await setUp();
+    component.internalOptions = [
+      { id: 'ada', text: 'Ada Lovelace', group: 'Pioneers' },
+      { id: 'grace', text: 'Grace Hopper', group: 'Pioneers' },
+      { id: 'katherine', text: 'Katherine Johnson' },
+    ];
+    component.updateOptionsFromAsync();
+    await page.waitForChanges();
 
-    component.highlightPanelItem(1);
+    const entries = component.panelEntries();
+    const lastRow = entries[entries.length - 1];
+    expect(lastRow.kind).toBe('option');
+    const group = entries.find((entry: { kind: string }) => entry.kind === 'group').group;
+    const lastInGroup = group.options[group.options.length - 1].index;
+    expect(lastInGroup).not.toBe(lastRow.index);
+
+    component.highlightPanelItem(group.optgroup);
+    component.highlightPanelItem(lastInGroup);
     expect(loadSpy).not.toHaveBeenCalled();
 
-    component.highlightPanelItem(2);
+    component.highlightPanelItem(lastRow.index);
     expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the next page from a last group row and from its last option', async () => {
+    hangingFetch();
+    const { page, component, loadSpy } = await setUp('async-url="/api/people" debounce="300"');
+    component.internalOptions = [
+      { id: 'katherine', text: 'Katherine Johnson' },
+      { id: 'ada', text: 'Ada Lovelace', group: 'Pioneers' },
+      { id: 'grace', text: 'Grace Hopper', group: 'Pioneers' },
+    ];
+    component.updateOptionsFromAsync();
+    await page.waitForChanges();
+
+    const entries = component.panelEntries();
+    const last = entries[entries.length - 1];
+    expect(last.kind).toBe('group');
+
+    component.highlightPanelItem(last.group.optgroup);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    clearTimeout(component.fetchDebounceTimer);
+    component.fetchDebounceTimer = undefined;
+    component.highlightPanelItem(last.group.options[last.group.options.length - 1].index);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
   });
 
   // A newer search aborts the older one; the older one's cleanup must not end the newer one's loading.
