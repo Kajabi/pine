@@ -2346,3 +2346,60 @@ describe('pds-multiselect native change event', () => {
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-multiselect:1']);
   });
 });
+
+describe('pds-multiselect async search with options listed', () => {
+  // A search refetches while the last results are still listed. A loading row above them would push them down
+  // on every keystroke, so they have to stay put until the answer arrives.
+  it('keeps the listed options in place while a search loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-multiselect component-id="tags" label="Tags" async-url="/api/tags" debounce="0"></pds-multiselect>
+      </div>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+
+    // Answers the unsearched first page and holds every search. Stencil's setContent handler continues every
+    // request, and two handlers can't both settle one, so it gives way to this one.
+    const held: (() => void)[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/tags') {
+        void request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const body = JSON.stringify({ results: tagOptions.filter(option => option.text.toLowerCase().includes(search)) });
+      const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
+      if (search === '') answer();
+      else held.push(answer);
+    });
+
+    const listed = () =>
+      page.$eval('pds-multiselect', el => {
+        const listbox = el.shadowRoot!.querySelector('.pds-multiselect__listbox')!;
+        return {
+          firstOptionTop: listbox.querySelector('[role="option"]')!.getBoundingClientRect().top,
+          options: listbox.querySelectorAll('[role="option"]').length,
+          loadingRow: !!listbox.querySelector('.pds-multiselect__loading'),
+          busy: listbox.getAttribute('aria-busy'),
+        };
+      });
+
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 2
+    );
+    const before = await listed();
+
+    await page.keyboard.type('e');
+    for (let tries = 0; tries < 50 && held.length === 0; tries++) await settle(20);
+    await page.waitForChanges();
+
+    expect(held.length).toBe(1);
+    expect(await listed()).toEqual({ firstOptionTop: before.firstOptionTop, options: 2, loadingRow: false, busy: 'true' });
+
+    held.forEach(answer => answer());
+  });
+});

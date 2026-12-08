@@ -990,6 +990,60 @@ describe('pds-multiselect', () => {
       expect(loadingEl).toBeTruthy();
     });
 
+    // A search refetches while results are listed: a row above them would push them down on every keystroke.
+    it('keeps listed options in place while loading, with no loading row above them', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [
+        { id: '1', text: 'Option 1' },
+        { id: '2', text: 'Option 2' },
+      ];
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+      expect(listbox.querySelectorAll('[role="option"]').length).toBe(2);
+      expect(listbox.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('drops aria-busy from the listbox once loading ends', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+      page.rootInstance.loading = false;
+      await page.waitForChanges();
+
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__listbox').hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('keeps the load-more row while the next page loads', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__load-more')).toBeTruthy();
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+    });
+
     it('renders empty state when no options match', async () => {
       const page = await newSpecPage({
         components: [PdsMultiselect],
