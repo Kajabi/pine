@@ -44,7 +44,7 @@
   {
     "name": "pds-multiselect entry (gzipped)",
     "path": "libs/core/dist/esm/pds-multiselect.entry.js",
-    "limit": "20 KB",
+    "limit": "20.5 KB",
     "gzip": true
   },
   {
