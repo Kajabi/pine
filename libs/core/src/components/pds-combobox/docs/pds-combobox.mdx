@@ -43,7 +43,7 @@ With the dropdown closed, on the trigger:
 
 With the dropdown open, in a list of options or `inline` groups:
 
-- `↓` and `↑` move through the options. `Home` and `End` go to the first and last, and `Page Up` and `Page Down` move ten at a time.
+- `↓` and `↑` move through the options. `Home` and `End` go to the first and last, and `Page Up` and `Page Down` move ten at a time. With `async-url`, reaching the last loaded option loads the next page, if there is one, and the highlight stays on that option.
 - `Enter` picks the highlighted option and closes the dropdown, and so does `Space` on the `button` and `chip` triggers. Disabled options can be highlighted but not picked.
 - `Escape` closes the dropdown without changing the selection. Focus stays on the trigger.
 - `Tab` closes the dropdown and moves on to the next control, and `Shift`+`Tab` closes it and moves back to the previous one. On the `button` and `chip` triggers, when the arrow keys have moved focus onto an option, `Shift`+`Tab` lands on the trigger first. With `panel-search`, focus is inside the dropdown, so either one closes it and lands on the trigger.
@@ -1900,7 +1900,7 @@ How it talks to the endpoint:
 - It fetches the first page when the dropdown opens with nothing loaded yet, whether a click or a key opens it, and again when the search text changes, once `debounce` milliseconds (300 by default) have passed since the last change, starting over at page 1. A list that opened empty highlights nothing when its results arrive, so `↓` then starts at the first option and `↑` at the last.
 - With `async-method="GET"`, the default, the search text and the page, counted from 1, are added to the URL's query string as `search` and `page`, as in `/api/users?search=ada&page=1`. With `POST`, they go in a JSON body, `{ "search": "ada", "page": 1 }`.
 - Every request sends `Content-Type: application/json` and `Accept: application/json`. Unlike `pds-multiselect`, it sends no CSRF token.
-- The response is JSON, `{ "results": [{ "id": "ada", "text": "Ada Lovelace" }], "totalCount": 42 }`. Each result takes the same fields as an `options` entry, such as `group` and `icon` (see [Option reference](#option-reference)), and `formatResult` can turn items of another shape into options. While fewer options than `totalCount` have loaded, scrolling near the end of the list fetches the next page.
+- The response is JSON, `{ "results": [{ "id": "ada", "text": "Ada Lovelace" }], "totalCount": 42 }`. Each result takes the same fields as an `options` entry, such as `group` and `icon` (see [Option reference](#option-reference)), and `formatResult` can turn items of another shape into options. While fewer options than `totalCount` have loaded, scrolling near the end of the list, or the keyboard reaching the last loaded option, fetches the next page.
 - The combobox also filters the results by the search text, as it does slotted options, so a result the endpoint matched on something else, such as an email address, isn't listed. It filters in `filter` mode, and with `panel-search` in either mode; only `mode="select-only"` without `panel-search` lists every result.
 - A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failure is logged to the console; a timeout isn't.
 
@@ -1969,9 +1969,9 @@ export function UserSearch() {
 
 #### Pagination Support
 
-The combobox automatically handles infinite scroll pagination when the API response includes a `totalCount` property. As users scroll near the bottom of the dropdown, additional pages are loaded automatically.
+The combobox automatically handles infinite scroll pagination when the API response includes a `totalCount` property. As users scroll near the bottom of the dropdown, or move the keyboard highlight onto the last loaded option, additional pages are loaded automatically. A list without `max-height` doesn't scroll, so there the keyboard is what loads more.
 
-When scrolling loads another page, it emits `pdsComboboxLoadOptions` with the `query` and the `page` it's fetching, so you can follow pagination; you don't need to fetch anything. It's emitted only with `async-url`.
+When it loads another page, it emits `pdsComboboxLoadOptions` with the `query` the loaded options came from and the `page` it's fetching, so you can follow pagination; you don't need to fetch anything. The `query` can differ from the field's text, such as when the field shows the chosen option's label. It's emitted once per page while that page loads, and only with `async-url`. A next page that fails isn't asked for again until a new search loads or the dropdown reopens.
 
 #### Consumer-Managed Async
 
