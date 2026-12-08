@@ -1886,9 +1886,10 @@ export class PdsMultiselect {
           })}
 
           {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. A new
-              search hides it: no next page is loading, and the results may not have one. */}
+              search hides it: no next page is loading, and the results may not have one. Hidden from assistive
+              tech: a listbox holds only options and groups, and the loader is a live region that would sit in it. */}
           {this.hasMore && (!this.loading || loadingNextPage) && (
-            <li class="pds-multiselect__load-more" role="presentation">
+            <li class="pds-multiselect__load-more" role="presentation" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
             </li>
           )}
