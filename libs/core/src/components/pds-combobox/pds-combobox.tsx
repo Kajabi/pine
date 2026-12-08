@@ -2982,8 +2982,10 @@ export class PdsCombobox implements BasePdsProps {
     if (!this.hasMore) return null;
     // A search refreshing the first page isn't loading the next one, so the row waits for its answer.
     if (this.loading && (!listsOptions || this.reloadsFirstPage)) return null;
+    // Hidden from assistive tech: a listbox holds only options and groups, and the loader is a live region that
+    // would sit in it. The row is there for the scroll that loads more; the new options announce themselves.
     return (
-      <li class="pds-combobox__load-more" role="presentation">
+      <li class="pds-combobox__load-more" role="presentation" aria-hidden="true">
         <pds-loader size="var(--pine-dimension-sm)" />
       </li>
     );
