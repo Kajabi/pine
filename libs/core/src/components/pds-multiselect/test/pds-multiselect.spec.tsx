@@ -3296,6 +3296,25 @@ describe('pds-multiselect', () => {
     });
   });
 
+  describe('closing while a consumer loads', () => {
+    // Without async-url, loading is the consumer's: closing the panel mid-fetch mustn't end it.
+    it('leaves a loading value set by the consumer', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+      page.root.loading = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+      await page.waitForChanges();
+
+      page.rootInstance['closeDropdown']();
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(true);
+    });
+  });
+
   describe('refreshOptions method', () => {
     it('refetches the first page and updates selected items without emitting a change', async () => {
       const mockFetch = jest.fn(() =>

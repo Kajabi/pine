@@ -834,7 +834,10 @@ export class PdsMultiselect {
       window.clearTimeout(this.fetchTimeoutTimer);
       this.fetchTimeoutTimer = undefined;
     }
-    this.abortController?.abort();
+    // Only a request this component started is its to end. Without one, `loading` belongs to a consumer that
+    // fetches its own options, and closing mustn't clear it mid-fetch.
+    if (!this.abortController) return;
+    this.abortController.abort();
     this.abortController = undefined;
     // The aborted request no longer counts as current, so its own cleanup leaves loading alone. Nothing else
     // will end it: a reopen with options already listed doesn't fetch, and pagination waits on it.
