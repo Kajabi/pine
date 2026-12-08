@@ -2064,7 +2064,9 @@ export function UserSearch() {
 
 #### Loading States
 
-The combobox displays a loading indicator automatically when `loading` is `true`. You can customize the loading indicator using the `loading` slot:
+The combobox displays a loading indicator automatically when `loading` is `true`. While the list has no options to show, such as on the first load, the indicator fills it. Once options are listed, a search no longer moves them: with the `input` trigger or `panel-search`, the listed options stay in place until the new ones arrive, and a small spinner shows beside the search field (in place of the input trigger's search icon). A `button` or `chip` trigger without `panel-search` has no search field, so its indicator shows above the listed options.
+
+The `loading` slot replaces the indicator inside the list, so it shows only where that indicator does: while the list is empty, or above the listed options on a trigger with no search field. The spinner beside the search field isn't customizable. You can customize the loading indicator using the `loading` slot:
 
 With `dropdown-mount="body"`, the `loading` and `empty` slots aren't shown; the default content is.
 

@@ -75,7 +75,7 @@ function isInScrollView(el: HTMLElement): boolean {
  * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set.
  * @slot trigger-content - Custom content for the button trigger when customTriggerContent is true
  * @slot empty - Custom empty state message when no options match
- * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet
+ * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet, or above the listed options when there's no search field
  * @part button-trigger - Exposes the button trigger for styling. Appears only when `trigger` is `button`.
  * @part chip-trigger - Exposes the chip trigger for styling. Appears only when `trigger` is `chip`.
  * @part combobox - Exposes the outer container around the label, trigger and messages for styling.
@@ -358,7 +358,8 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Whether the component is currently loading async options. While the list has no options to show, a loading
-   * indicator fills it; options already listed stay in place until the new ones arrive.
+   * indicator fills it. With the `input` trigger or `panel-search`, options already listed stay in place and a small
+   * indicator appears beside the search field; otherwise the indicator shows above them.
    */
   @Prop({ mutable: true }) loading: boolean = false;
 
@@ -2956,8 +2957,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * The row shown while options load, at the top of the list or of a drilled-in group's options. Only while nothing
-   * is listed there: a row above options already showing would push them down on every search.
+   * The row shown while options load, at the top of the list or of a drilled-in group's options. While options are
+   * listed there, only when no search field shows a cue instead (a button or chip trigger without `panel-search`, or
+   * a drilled-in group): beside a search field, a row above the options would push them down on every search.
    */
   private renderLoadingRow(listsOptions: boolean) {
     // The next page's cue is the load-more row. A first page reloading with no search to show the cue beside keeps
