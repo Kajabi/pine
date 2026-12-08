@@ -4217,6 +4217,53 @@ describe('pds-multiselect keyboard paging', () => {
     expect(loadSpy).not.toHaveBeenCalled();
   });
 
+  it("doesn't ask again for a page that failed, until the panel reopens", async () => {
+    const fetchMock = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { page, loadSpy, press } = await setUp();
+
+    await press(3);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(page.rootInstance.loading).toBe(false);
+
+    await press(2);
+    page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+    page.rootInstance['closeDropdown']();
+    page.rootInstance.isOpen = true;
+    page.rootInstance.highlightedIndex = -1;
+    await page.waitForChanges();
+    await press(3);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    (console.error as jest.Mock).mockRestore();
+  });
+
+  // The load-more row is hidden from assistive tech, so a status beside the listbox says a next page is loading.
+  it('says a next page is loading in a status outside the listbox, and not for a new search', async () => {
+    hangingFetch();
+    const { page, press } = await setUp();
+    const statusLoader = () =>
+      Array.from(page.root.shadowRoot.querySelectorAll('.visually-hidden[role="status"]')).find(el => el.querySelector('pds-loader'));
+    expect(page.root.shadowRoot.querySelector('.visually-hidden[role="status"]')).not.toBeNull();
+    expect(statusLoader()).toBeUndefined();
+
+    await press(3);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(statusLoader()).toBeDefined();
+    expect(statusLoader().closest('[role="listbox"]')).toBeNull();
+
+    page.rootInstance['clearAsyncFetchState']();
+    void page.rootInstance['fetchOptions']('we', 1);
+    await page.waitForChanges();
+    expect(statusLoader()).toBeUndefined();
+  });
+
   // Closing clears the search field but keeps the options its search loaded.
   it('asks for the next page of the search the loaded options came from', async () => {
     global.fetch = jest.fn(() =>
