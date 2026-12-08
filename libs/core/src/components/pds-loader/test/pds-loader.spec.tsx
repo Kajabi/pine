@@ -45,7 +45,7 @@ describe('pds-loader', () => {
     });
     afterEach(() => warn.mockRestore());
 
-    it.each(['small', 'auto', 'large', 'constructor', 'size2'])('renders "%s" at md and warns', async size => {
+    it.each(['small', 'auto', 'large', 'constructor', 'size2', '24bananas', '60', '1e2'])('renders "%s" at md and warns', async size => {
       const page = await newSpecPage({
         components: [PdsLoader],
         html: `<pds-loader size="${size}"></pds-loader>`,
@@ -68,7 +68,17 @@ describe('pds-loader', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
-    it.each(['calc(var(--pine-dimension-md) + var(--pine-dimension-xs))', 'max(var(--a), var(--b))', '1.5rem'])(
+    it.each([
+      'calc(var(--pine-dimension-md) + var(--pine-dimension-xs))',
+      'calc(var(--pine-dimension-md)\n  + var(--pine-dimension-xs))',
+      'max(var(--a), var(--b))',
+      '1.5rem',
+      '+24px',
+      '1e2px',
+      '.5em',
+      '10dvh',
+      '50%',
+    ])(
       'takes "%s" as a length, without warning',
       async size => {
         const page = await newSpecPage({
