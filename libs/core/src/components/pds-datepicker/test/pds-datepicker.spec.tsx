@@ -374,11 +374,13 @@ describe('pds-datepicker', () => {
         expect(root.preset).toBe('launch');
       });
 
-      it('checks the picked preset and reports it on Apply', async () => {
+      it('marks the picked preset and reports it on Apply', async () => {
         const { page, changes } = await setup();
 
         await click(page, presets(page)[1]);
         expect(checked(page)).toEqual(['false', 'true', 'false']);
+        // The one Tab stop follows the checked preset.
+        expect(presets(page).map((button) => button.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
 
         await click(page, cal(page)?.querySelector('.pds-datepicker__action--primary'));
         expect(changes).toEqual([{ ...RANGE_DETAIL, preset: 'launch' }]);
@@ -404,7 +406,7 @@ describe('pds-datepicker', () => {
         expect(changes).toEqual([]);
       });
 
-      it('checks the preset set, and the first when the one set does not cover the value', async () => {
+      it('marks the preset set, and the first when the one set does not cover the value', async () => {
         const { page, root } = await setup(`value="${DAYS}" preset="launch"`);
         expect(checked(page)).toEqual(['false', 'true', 'false']);
 
@@ -435,6 +437,58 @@ describe('pds-datepicker', () => {
 
         expect(changes).toEqual([{ value: '2026-03-03/2026-03-05', start: '2026-03-03', end: '2026-03-05' }]);
         expect(root.preset).toBeUndefined();
+      });
+
+      it('drops the preset when the range is cleared', async () => {
+        const { page, root, changes } = await setup(`clearable value="${DAYS}" preset="launch"`);
+
+        // With `clearable`, the first footer button is Clear.
+        await click(page, cal(page)?.querySelector('.pds-datepicker__action'));
+
+        expect(changes).toEqual([{ value: '' }]);
+        expect(root.preset).toBeUndefined();
+      });
+
+      it('keeps the applied preset when another is picked and then cancelled', async () => {
+        const { page, root, changes } = await setup(`value="${DAYS}" preset="launch"`);
+
+        await click(page, presets(page)[0]);
+        expect(checked(page)).toEqual(['true', 'false', 'false']);
+        await click(page, cal(page)?.querySelector('.pds-datepicker__action'));
+
+        expect(changes).toEqual([]);
+        expect(root.preset).toBe('launch');
+      });
+
+      it('forgets a preset it set itself once the value is set from outside to other days', async () => {
+        const { page, root, changes } = await setup('auto-apply');
+        await click(page, presets(page)[1]);
+        expect(root.preset).toBe('launch');
+
+        root.value = '2026-03-03/2026-03-05';
+        await page.waitForChanges();
+        expect(root.preset).toBeUndefined();
+
+        // Back on the shared days, they match the first preset again.
+        root.value = DAYS;
+        await page.waitForChanges();
+        await root.open();
+        await page.waitForChanges();
+        expect(checked(page)).toEqual(['true', 'false', 'false']);
+        expect(changes).toHaveLength(1);
+      });
+
+      it('keeps a preset set from outside while the value is set to other days and back', async () => {
+        const { page, root } = await setup(`value="${DAYS}" preset="launch"`);
+
+        root.value = '2026-03-03/2026-03-05';
+        await page.waitForChanges();
+        expect(checked(page)).toEqual(['false', 'false', 'true']);
+
+        root.value = DAYS;
+        await page.waitForChanges();
+        expect(root.preset).toBe('launch');
+        expect(checked(page)).toEqual(['false', 'true', 'false']);
       });
     });
   });

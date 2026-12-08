@@ -1476,19 +1476,23 @@ describe('pds-datepicker', () => {
         });
       });
 
-      it('goes back to the preset as well as the range on Escape', async () => {
-        const page = await setupSameDays();
-        const change = await page.spyOnEvent('pdsDatepickerChange');
+      /** Types a range in the field and moves focus to the calendar: with no Apply, leaving the field commits it. */
+      async function typeRange(page: E2EPage, text: string) {
         await page.click('pds-datepicker >>> input');
         await page.waitForChanges();
-
         await page.evaluate(() => {
           const input = document.querySelector('pds-datepicker')?.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('input');
           if (input) input.select();
         });
-        await page.keyboard.type('2026-03-03 – 2026-03-05');
-        // With no Apply, the typed range is committed as focus leaves the field for the calendar.
+        await page.keyboard.type(text);
         await press(page, 'ArrowDown', 'Alt');
+      }
+
+      it('goes back to the preset as well as the range on Escape', async () => {
+        const page = await setupSameDays();
+        const change = await page.spyOnEvent('pdsDatepickerChange');
+
+        await typeRange(page, '2026-03-03 – 2026-03-05');
         expect(change).toHaveReceivedEventTimes(1);
         await press(page, 'Escape');
 
@@ -1497,6 +1501,42 @@ describe('pds-datepicker', () => {
         expect(change.lastEvent.detail.preset).toBe('launch');
         expect(await datepicker.getProperty('value')).toBe('2026-03-02/2026-03-08');
         expect(await datepicker.getProperty('preset')).toBe('launch');
+      });
+
+      it('goes back to the preset on Escape when the same days were typed back', async () => {
+        const page = await setupSameDays();
+        const change = await page.spyOnEvent('pdsDatepickerChange');
+
+        await typeRange(page, '2026-03-03 – 2026-03-05');
+        // Typed, the days match the first preset that covers them.
+        await typeRange(page, '2026-03-02 – 2026-03-08');
+        expect(change.lastEvent.detail.preset).toBe('sprint');
+        await press(page, 'Escape');
+
+        expect(change).toHaveReceivedEventTimes(3);
+        expect(change.lastEvent.detail.preset).toBe('launch');
+        expect(await (await page.find('pds-datepicker')).getProperty('preset')).toBe('launch');
+      });
+
+      it('goes back on Escape to a preset set from outside while the calendar is open', async () => {
+        const page = await setupSameDays();
+        await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => {
+          el.preset = undefined;
+        });
+        await page.waitForChanges();
+        const change = await page.spyOnEvent('pdsDatepickerChange');
+        await page.click('pds-datepicker >>> input');
+        await page.waitForChanges();
+        await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => {
+          el.preset = 'launch';
+        });
+        await page.waitForChanges();
+
+        await typeRange(page, '2026-03-03 – 2026-03-05');
+        await press(page, 'Escape');
+
+        expect(change.lastEvent.detail.preset).toBe('launch');
+        expect(await (await page.find('pds-datepicker')).getProperty('preset')).toBe('launch');
       });
     });
 

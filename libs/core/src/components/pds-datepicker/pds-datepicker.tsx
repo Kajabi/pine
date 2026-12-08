@@ -120,6 +120,8 @@ export class PdsDatepicker {
   private valueAtOpen = '';
   /** The preset applied when the calendar opened, or as last set from outside, which goes back with `valueAtOpen`. */
   private presetAtOpen = '';
+  /** Whether `preset` holds a key the datepicker wrote for a value the user picked, not one set from outside. */
+  private presetIsOwn = false;
   /** The draft's start and end times from before text typed in the field changed them. */
   private timesBeforeTyping?: [string, string];
   /** Set while the datepicker commits a value itself, as opposed to one set from outside. */
@@ -319,9 +321,10 @@ export class PdsDatepicker {
 
   /**
    * The key of the preset the value was picked as, such as `this-month`. When more than one preset
-   * covers the value's days, it is the one the list checks and the change event reports; without
+   * covers the value's days, it is the one the list marks and the change event reports; without
    * it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no
-   * effect. The datepicker sets it as the value changes. Range mode with presets only.
+   * effect. The datepicker sets it when the user changes the value; when setting `value` yourself,
+   * set `preset` along with it. Range mode with presets only.
    */
   @Prop({ mutable: true }) preset?: string;
 
@@ -414,7 +417,7 @@ export class PdsDatepicker {
    *
    * It doesn't emit when the value stays the same, unless a different preset covering the same days was picked; when
    * typed text isn't a date that can be picked; or when a form reset clears the date. This event will not emit when
-   * programmatically setting the `value` property.
+   * programmatically setting the `value` or `preset` property.
    */
   @Event() pdsDatepickerChange!: EventEmitter<DatepickerChangeEventDetail>;
 
@@ -490,14 +493,20 @@ export class PdsDatepicker {
 
   @Watch('value')
   protected valueChanged() {
-    // A value set from outside while the calendar is open is what Cancel keeps.
-    if (!this.committing) this.valueAtOpen = this.value ?? '';
+    if (!this.committing) {
+      // A value set from outside while the calendar is open is what Cancel keeps.
+      this.valueAtOpen = this.value ?? '';
+      // A key the datepicker wrote went with the value it was picked for. One set from outside
+      // stays: its value, or the presets it names, may be set after it.
+      if (this.presetIsOwn && this.appliedPreset() !== this.preset) this.preset = undefined;
+    }
     this.refreshFromValue();
   }
 
   @Watch('preset')
   protected presetChanged() {
     if (this.committing) return;
+    this.presetIsOwn = false;
     // A preset set from outside while the calendar is open is what Cancel keeps, as with the value.
     this.presetAtOpen = this.preset ?? '';
     if (this.isOpen) this.draftPreset = this.presetAtOpen;
@@ -828,6 +837,7 @@ export class PdsDatepicker {
     this.committing = true;
     // Before the value, whose watcher reloads an open calendar's draft from both.
     this.preset = detail.preset;
+    this.presetIsOwn = true;
     this.value = next;
     this.committing = false;
     this.text = this.fieldText();
@@ -842,10 +852,10 @@ export class PdsDatepicker {
   }
 
   /** The key the committed range reports: `preset` when it covers the range, or the first preset that does. */
-  private appliedPreset(): string {
+  private appliedPreset(value = this.value, preferred = this.preset): string {
     if (!this.isRange) return '';
-    const [start, end] = this.parsedValue() ?? [];
-    return matchPreset(this.resolvedPresets, start?.date ?? null, end?.date ?? null, this.preset)?.key ?? '';
+    const [start, end] = this.parsedValue(value) ?? [];
+    return matchPreset(this.resolvedPresets, start?.date ?? null, end?.date ?? null, preferred)?.key ?? '';
   }
 
   /**
@@ -910,7 +920,8 @@ export class PdsDatepicker {
    * field is committed when it loses focus, so that commit is undone here.
    */
   private restoreValueAtOpen() {
-    if (this.valueAtOpen === (this.value ?? '')) {
+    const presetAtOpen = this.appliedPreset(this.valueAtOpen, this.presetAtOpen);
+    if (this.valueAtOpen === (this.value ?? '') && presetAtOpen === this.appliedPreset()) {
       // Nothing was committed, so nothing to emit.
       this.dropTypedText();
       return;
