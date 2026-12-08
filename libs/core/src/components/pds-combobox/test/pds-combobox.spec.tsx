@@ -683,6 +683,29 @@ describe('pds-combobox', () => {
     expect(component.highlightedIndex).toBe(0);
   });
 
+  it('keeps a second ArrowDown that lands before the keyboard open finishes', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="pets"><option value="cat">Cat</option><option value="dog">Dog</option></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    const input = page.root!.shadowRoot!.querySelector('input')!;
+
+    // A busy page can handle the next key before the open's deferred step runs.
+    jest.useFakeTimers();
+    try {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+      jest.advanceTimersByTime(0);
+    } finally {
+      jest.useRealTimers();
+    }
+    await page.waitForChanges();
+
+    expect(component.highlightedIndex).toBe(1);
+    expect(input.getAttribute('aria-activedescendant')).toBe('pets-option-1');
+  });
+
     it('handles Enter key to select option', async () => {
     const page = await newSpecPage({
       components: [PdsCombobox],
@@ -3344,6 +3367,32 @@ describe('pds-combobox', () => {
         expect(component.openGroup).toBeNull();
         expect(component.highlightedIndex).toBe(-1);
         expect(trigger.getAttribute('aria-activedescendant')).toBe(root.querySelector('.pds-combobox__group-row')!.id);
+      });
+
+      it('keeps ArrowRight that lands before the keyboard open finishes in the group it opened', async () => {
+        const page = await newSpecPage({
+          components: [PdsCombobox],
+          html: `<pds-combobox component-id="actions" group-display="flyout" mode="select-only" trigger="button"></pds-combobox>`,
+        });
+        const component = page.rootInstance;
+        (page.root as HTMLPdsComboboxElement).options = actions;
+        await page.waitForChanges();
+        const trigger = page.root!.shadowRoot!.querySelector('[role="combobox"]')!;
+
+        // A busy page can handle the next key before the open's deferred step runs.
+        jest.useFakeTimers();
+        try {
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+          jest.advanceTimersByTime(0);
+        } finally {
+          jest.useRealTimers();
+        }
+        await page.waitForChanges();
+
+        expect(component.openGroup?.label).toBe('Tag');
+        expect(component.highlightedIndex).toBe(0);
+        expect(trigger.getAttribute('aria-activedescendant')).toBe('actions-option-0');
       });
 
       it('opens a group with Enter, selects with Enter, and closes the group with Escape before the panel', async () => {
