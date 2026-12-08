@@ -2,6 +2,36 @@ import { Component, Element, Host, h, Prop, Watch } from '@stencil/core';
 import { HostStylingKeeper } from '@utils/attributes';
 import { restoreReflectedDefault } from '@utils/reflected-attribute-default';
 
+const PRESET_SIZES: { [key: string]: string } = {
+  xs: '24px',
+  sm: '32px',
+  md: '48px',
+  lg: '64px',
+  xl: '80px',
+};
+
+// CSS's length units, so an unknown one such as `24bananas` falls back even where CSS.supports can't judge it.
+const LENGTH_UNITS =
+  'px|em|rem|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh|cm|mm|q|in|pt|pc|vw|vh|vi|vb|vmin|vmax|' +
+  '[sld]vw|[sld]vh|[sld]vi|[sld]vb|[sld]vmin|[sld]vmax|cqw|cqh|cqi|cqb|cqmin|cqmax';
+
+// A number with a unit (sign and exponent allowed), a bare zero, or a CSS function such as var() or calc(),
+// which may span lines. The number's two forms can't both match the same digits, which keeps a long run of
+// digits linear.
+const LENGTH_SHAPE = new RegExp(
+  `^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?(?:${LENGTH_UNITS}|%)|[+-]?0|(?:var|calc|min|max|clamp)\\([\\s\\S]+\\))$`,
+  'i'
+);
+
+// A length the SVG can take. A bare word such as `auto` passes CSS.supports but leaves the SVG with no size. The
+// shape check runs everywhere, because server rendering's CSS.supports accepts anything, and the browser's
+// CSS.supports then rules out what it can't parse.
+const isCustomLength = (value: string): boolean =>
+  LENGTH_SHAPE.test(value) &&
+  (typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('width', value));
+
+const isPresetSize = (value: string): boolean => Object.prototype.hasOwnProperty.call(PRESET_SIZES, value);
+
 /**
  * @part loader-svg - Exposes the spinner SVG element for color customization.
  * @slot label - Label text. Defaults to "Loading...". Text outside this slot isn't shown or read.
@@ -36,7 +66,8 @@ export class PdsLoader {
 
   /**
    * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px),
-   * or a custom CSS length such as `128px`. The `typing` variant ignores it.
+   * or a custom CSS length such as `128px`. Any other non-empty value renders at `md`, with a console warning. The `typing`
+   * variant ignores it.
    */
   @Prop({ reflect: true, mutable: true }) size?:
   | 'xs' // 24px
@@ -51,25 +82,36 @@ export class PdsLoader {
    */
   @Prop() variant: 'spinner' | 'typing' = 'spinner';
 
+  componentWillLoad() {
+    this.warnOnInvalidSize();
+  }
+
   @Watch('size')
   restoreSizeDefault(newValue: typeof this.size) {
     this.size = restoreReflectedDefault(this.el, 'size', newValue, 'md');
+    this.warnOnInvalidSize();
+  }
+
+  @Watch('variant')
+  variantChanged() {
+    this.warnOnInvalidSize();
+  }
+
+  /** The SVG's width and height, or undefined when `size` is neither a preset nor a length the SVG can take. */
+  private resolveSize(): string | undefined {
+    const size = (this.size ?? '').trim() || 'md';
+    if (isPresetSize(size)) return PRESET_SIZES[size];
+    return isCustomLength(size) ? size : undefined;
+  }
+
+  // An unknown size would reach the SVG as an invalid length and collapse it to nothing, with no sign why.
+  private warnOnInvalidSize() {
+    if (this.variant !== 'spinner' || this.resolveSize() !== undefined) return;
+    console.warn(`pds-loader: invalid size "${String(this.size).slice(0, 50)}", using md`);
   }
 
   private loaderSize() {
-    const sizes: { [key: string]: string } = {
-      xs: '24px',
-      sm: '32px',
-      md: '48px',
-      lg: '64px',
-      xl: '80px',
-    };
-
-    if (sizes[this.size]) {
-      return sizes[this.size];
-    } else {
-      return this.size;
-    }
+    return this.resolveSize() ?? PRESET_SIZES.md;
   }
 
   private getSvgStyle = () => {

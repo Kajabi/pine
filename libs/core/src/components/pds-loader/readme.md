@@ -7,12 +7,12 @@
 
 ## Properties
 
-| Property    | Attribute    | Description                                                                                                                                                                    | Type                    | Default     |
-| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ----------- |
-| `isLoading` | `is-loading` | If false, the loader will be hidden.                                                                                                                                           | `boolean`               | `true`      |
-| `showLabel` | `show-label` | Determines whether the loader should display a label.                                                                                                                          | `boolean`               | `false`     |
-| `size`      | `size`       | Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. The `typing` variant ignores it. | `string`                | `'md'`      |
-| `variant`   | `variant`    | Determines the type of loader.                                                                                                                                                 | `"spinner" \| "typing"` | `'spinner'` |
+| Property    | Attribute    | Description                                                                                                                                                                                                                                       | Type                    | Default     |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ----------- |
+| `isLoading` | `is-loading` | If false, the loader will be hidden.                                                                                                                                                                                                              | `boolean`               | `true`      |
+| `showLabel` | `show-label` | Determines whether the loader should display a label.                                                                                                                                                                                             | `boolean`               | `false`     |
+| `size`      | `size`       | Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. Any other non-empty value renders at `md`, with a console warning. The `typing` variant ignores it. | `string`                | `'md'`      |
+| `variant`   | `variant`    | Determines the type of loader.                                                                                                                                                                                                                    | `"spinner" \| "typing"` | `'spinner'` |
 
 
 ## Slots

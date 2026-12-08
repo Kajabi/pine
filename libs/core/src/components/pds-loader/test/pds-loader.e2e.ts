@@ -147,6 +147,50 @@ describe('pds-loader', () => {
   });
 });
 
+describe('pds-loader with an unknown size', () => {
+  // Passed straight to the SVG, an unknown name was an invalid length and the spinner collapsed to nothing.
+  it('still renders a visible spinner, at md', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-loader size="small"></pds-loader>');
+    await page.waitForChanges();
+
+    const box = await page.$eval('pds-loader', el => {
+      const svg = el.shadowRoot!.querySelector('svg')!;
+      const style = getComputedStyle(svg);
+      return { width: style.width, height: style.height };
+    });
+
+    expect(box).toEqual({ width: '48px', height: '48px' });
+  });
+
+  it.each([
+    ['+24px', '24px'],
+    ['1e1px', '10px'],
+    ['24bananas', '48px'],
+  ])('renders size "%s" at %s', async (size, expected) => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-loader size="${size}"></pds-loader>`);
+    await page.waitForChanges();
+
+    const width = await page.$eval('pds-loader', el => getComputedStyle(el.shadowRoot!.querySelector('svg')!).width);
+
+    expect(width).toBe(expected);
+  });
+
+  // The browser's CSS.supports decides here, so a valid CSS function of custom properties is kept as given.
+  it('keeps a calc() of custom properties', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-loader size="calc(var(--pine-dimension-md) + var(--pine-dimension-xs))" style="--pine-dimension-md: 24px; --pine-dimension-xs: 8px"></pds-loader>'
+    );
+    await page.waitForChanges();
+
+    const width = await page.$eval('pds-loader', el => getComputedStyle(el.shadowRoot!.querySelector('svg')!).width);
+
+    expect(width).toBe('32px');
+  });
+});
+
 describe('pds-loader accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();
