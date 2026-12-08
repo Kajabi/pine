@@ -3255,6 +3255,43 @@ describe('pds-multiselect', () => {
     });
   });
 
+  describe('closing while a page loads', () => {
+    // Closing aborts the request, so its own cleanup no longer counts as current. Reopening with options listed
+    // doesn't fetch, so loading has to end with the close, or the next page never loads.
+    it('ends loading so the next page can load after reopening', async () => {
+      const mockFetch = jest.fn((_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        })
+      );
+      global.fetch = mockFetch as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Webinar' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.currentPage = 1;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+
+      const pageTwo = page.rootInstance['fetchOptions']('', 2);
+      expect(page.rootInstance.loading).toBe(true);
+
+      page.rootInstance['closeDropdown']();
+      await pageTwo;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(false);
+
+      const loadSpy = jest.fn();
+      page.root.addEventListener('pdsMultiselectLoadOptions', loadSpy);
+      page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+
+      expect(loadSpy).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.objectContaining({ page: 2 }) }));
+    });
+  });
+
   describe('refreshOptions method', () => {
     it('refetches the first page and updates selected items without emitting a change', async () => {
       const mockFetch = jest.fn(() =>
