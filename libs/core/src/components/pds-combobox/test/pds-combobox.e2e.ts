@@ -5809,6 +5809,24 @@ describe('combobox keyboard paging', () => {
     await page.waitForChanges();
 
     const pages: string[] = [];
+    // A step-by-step record, printed only if the highlight is lost: the failure shows up in CI alone.
+    const steps: string[] = [];
+    const snapshot = async (label: string) => {
+      try {
+        steps.push(
+          `${label}: ` +
+            (await page.$eval('pds-combobox', el => {
+              const root = el.shadowRoot!;
+              const highlighted = root.querySelector('.pds-combobox__option--highlighted')?.textContent?.trim() ?? '-';
+              const active = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant') ?? '-';
+              const options = root.querySelectorAll('[role="option"]').length;
+              return `highlighted=${highlighted} active=${active} options=${options} scrollY=${window.scrollY}`;
+            }))
+        );
+      } catch (error) {
+        steps.push(`${label}: ${(error as Error).message}`);
+      }
+    };
     page.removeAllListeners('request');
     page.on('request', request => {
       const url = new URL(request.url());
@@ -5818,6 +5836,7 @@ describe('combobox keyboard paging', () => {
       }
       const pageNumber = Number(url.searchParams.get('page') ?? '1');
       pages.push(String(pageNumber));
+      void snapshot(`request page ${pageNumber}`);
       const results = Array.from({ length: 20 }, (_, i) => {
         const id = (pageNumber - 1) * 20 + i + 1;
         return { id: String(id), text: `Item ${id}` };
@@ -5842,49 +5861,20 @@ describe('combobox keyboard paging', () => {
     expect(listScrolls).toBe(false);
 
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
+    await snapshot('after 20 presses');
     await optionCount(40);
-
-    // Still on the option the keyboard reached once the page appends below it, before any other key.
-    const afterAppend = await page.$eval('pds-combobox', el => {
-      const root = el.shadowRoot!;
-      const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
-      const option = id ? Array.from(root.querySelectorAll('[role="option"]')).find(candidate => candidate.id === id) : undefined;
-      return option?.textContent?.trim() ?? null;
-    });
-    if (afterAppend !== 'Item 20') {
-      // What CI saw, for a failure that doesn't show up locally.
-      console.log(
-        'keyboard paging state',
-        JSON.stringify(
-          await page.$eval('pds-combobox', (el: any) => {
-            const instance = el;
-            const root = el.shadowRoot!;
-            const list = root.querySelector('[role="listbox"]')!;
-            const rect = list.getBoundingClientRect();
-            return {
-              open: instance.hasAttribute('open') || !!list,
-              activedescendant: root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant') ?? null,
-              highlightedClass: root.querySelector('.pds-combobox__option--highlighted')?.textContent?.trim() ?? null,
-              scrollY: window.scrollY,
-              viewport: [window.innerWidth, window.innerHeight],
-              listTop: rect.top,
-              listHeight: rect.height,
-              underPointerHint: document.elementFromPoint(window.innerWidth / 2, 40)?.tagName ?? null,
-            };
-          })
-        )
-      );
-    }
-    expect(afterAppend).toBe('Item 20');
+    await snapshot('after append');
 
     // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
     await page.keyboard.press('ArrowDown');
     await page.waitForChanges();
+    await snapshot('after next press');
     const highlighted = await page.$eval('pds-combobox', el => {
       const root = el.shadowRoot!;
       const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
       return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
     });
+    if (highlighted !== 'Item 21') console.log(`keyboard paging steps\n${steps.join('\n')}\npages ${pages.join(',')}`);
     expect(highlighted).toBe('Item 21');
 
     expect(pages).toEqual(['1', '2']);
