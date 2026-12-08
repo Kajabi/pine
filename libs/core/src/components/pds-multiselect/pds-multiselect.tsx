@@ -1873,7 +1873,7 @@ export class PdsMultiselect {
               search hides it: no next page is loading, and the results may not have one. */}
           {this.hasMore && (!this.loading || loadingNextPage) && (
             <li class="pds-multiselect__load-more" role="presentation">
-              <pds-loader size="xs" />
+              <pds-loader size="var(--pine-dimension-sm)" />
             </li>
           )}
         </ul>
