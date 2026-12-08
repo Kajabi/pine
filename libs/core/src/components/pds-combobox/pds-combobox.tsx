@@ -3826,6 +3826,7 @@ export class PdsCombobox implements BasePdsProps {
     ]
       .filter(Boolean)
       .join(' ');
+    const ariaRequired = this.required && !this.usesPanelSearch ? 'true' : undefined;
     return (
       <Host aria-disabled={this.disabled ? 'true' : null}>
         <div class="pds-combobox" tabIndex={-1} onFocusout={this.onComboboxFocusOut} part="combobox">
@@ -3857,6 +3858,7 @@ export class PdsCombobox implements BasePdsProps {
                 aria-controls={this.listboxId}
                 aria-describedby={assignDescription(this.componentId, this.isInvalid(), this.helperMessage, this.errorMessage)}
                 aria-invalid={this.isInvalid() ? 'true' : undefined}
+                aria-required={ariaRequired}
                 aria-activedescendant={this.usesPanelSearch ? undefined : this.activeDescendantId}
                 aria-expanded={this.isOpen ? 'true' : 'false'}
                 aria-disabled={this.disabled ? 'true' : 'false'}
@@ -3882,6 +3884,7 @@ export class PdsCombobox implements BasePdsProps {
               aria-controls={this.listboxId}
               aria-describedby={assignDescription(this.componentId, this.isInvalid(), this.helperMessage, this.errorMessage)}
               aria-invalid={this.isInvalid() ? 'true' : undefined}
+              aria-required={ariaRequired}
               aria-activedescendant={this.usesPanelSearch ? undefined : this.activeDescendantId}
               aria-expanded={this.isOpen ? 'true' : 'false'}
               aria-disabled={this.disabled ? 'true' : 'false'}
@@ -3907,6 +3910,7 @@ export class PdsCombobox implements BasePdsProps {
               aria-controls={this.listboxId}
               aria-describedby={assignDescription(this.componentId, this.isInvalid(), this.helperMessage, this.errorMessage)}
               aria-invalid={this.isInvalid() ? 'true' : undefined}
+              aria-required={ariaRequired}
               aria-activedescendant={this.usesPanelSearch ? undefined : this.activeDescendantId}
               aria-expanded={this.isOpen ? 'true' : 'false'}
               aria-disabled={this.disabled ? 'true' : 'false'}
