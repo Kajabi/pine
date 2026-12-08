@@ -2966,7 +2966,7 @@ export class PdsCombobox implements BasePdsProps {
     const hasSlottedLoading = !this.usesBodyPortal && !!this.el.querySelector('[slot="loading"]');
     return (
       <li class="pds-combobox__loading" role="presentation">
-        {hasSlottedLoading ? <slot name="loading" /> : <pds-loader size="small" />}
+        {hasSlottedLoading ? <slot name="loading" /> : <pds-loader size="xs" />}
       </li>
     );
   }
@@ -2981,7 +2981,7 @@ export class PdsCombobox implements BasePdsProps {
     if (this.loading && (!listsOptions || this.reloadsFirstPage)) return null;
     return (
       <li class="pds-combobox__load-more" role="presentation">
-        <pds-loader size="small" />
+        <pds-loader size="var(--pine-dimension-sm)" />
       </li>
     );
   }

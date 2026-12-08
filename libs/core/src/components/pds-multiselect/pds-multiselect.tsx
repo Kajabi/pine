@@ -28,7 +28,7 @@ const DEFAULT_REQUIRED_MESSAGE = 'Please select at least one option.';
 /**
  * @slot (default) - Static option elements for the multiselect
  * @slot empty - Custom empty state message when no options match
- * @slot loading - Custom loading indicator
+ * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet
  * @slot trigger - Custom trigger element that replaces the built-in trigger. It opens the dropdown panel and receives `aria-expanded` and `aria-haspopup`; it supplies its own accessible name. Slot the focusable control itself, not a wrapper around it.
  * @slot footer - Links or buttons displayed below the options inside the dropdown panel
  * @part trigger - The trigger surface that opens the dropdown panel
@@ -62,6 +62,9 @@ export class PdsMultiselect {
   private panelEl?: HTMLElement;
   private internals?: ElementInternals;
   private abortController?: AbortController;
+  // The page this component's own request is fetching, so a next page shows at the bottom and a new search
+  // beside the search input. Unset while loading belongs to the consumer.
+  private loadingPage?: number;
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -296,7 +299,9 @@ export class PdsMultiselect {
   @Prop() requiredMessage = 'Please select at least one option.';
 
   /**
-   * Whether the component is currently loading async options.
+   * Whether the component is currently loading async options. While the list has no options to show, a loading
+   * indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search
+   * input.
    */
   @Prop({ mutable: true }) loading: boolean = false;
 
@@ -833,8 +838,15 @@ export class PdsMultiselect {
       window.clearTimeout(this.fetchTimeoutTimer);
       this.fetchTimeoutTimer = undefined;
     }
-    this.abortController?.abort();
+    // Only a request this component started is its to end. Without one, `loading` belongs to a consumer that
+    // fetches its own options, and closing mustn't clear it mid-fetch.
+    if (!this.abortController) return;
+    this.abortController.abort();
     this.abortController = undefined;
+    this.loadingPage = undefined;
+    // The aborted request no longer counts as current, so its own cleanup leaves loading alone. Nothing else
+    // will end it: a reopen with options already listed doesn't fetch, and pagination waits on it.
+    this.loading = false;
   }
 
   private debouncedFetchAsyncOptions(query: string, page: number = 1) {
@@ -983,7 +995,11 @@ export class PdsMultiselect {
       this.fetchTimeoutTimer = undefined;
     }
 
-    this.abortController = new AbortController();
+    // This request's own controller: a newer request replaces this.abortController, and once it has, this one's
+    // cleanup must leave the newer request's loading state and timeout alone.
+    const controller = new AbortController();
+    this.abortController = controller;
+    this.loadingPage = page;
     this.loading = true;
 
     // Set up timeout for fetch request
@@ -1069,7 +1085,7 @@ export class PdsMultiselect {
 
     } catch (error) {
       // Clear timeout on error
-      if (this.fetchTimeoutTimer !== undefined) {
+      if (this.abortController === controller && this.fetchTimeoutTimer !== undefined) {
         window.clearTimeout(this.fetchTimeoutTimer);
         this.fetchTimeoutTimer = undefined;
       }
@@ -1078,15 +1094,18 @@ export class PdsMultiselect {
         console.error('PdsMultiselect: Failed to fetch options', error);
       }
     } finally {
-      this.loading = false;
+      if (this.abortController === controller) {
+        this.loadingPage = undefined;
+        this.loading = false;
 
-      // Check if value changed during loading and still has unresolved values
-      if (this.pendingUnresolvedFetch) {
-        this.pendingUnresolvedFetch = false;
-        const valueArray = this.ensureValueArray();
-        const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
-        if (hasUnresolvedValues) {
-          this.fetchOptions('', 1);
+        // Check if value changed during loading and still has unresolved values
+        if (this.pendingUnresolvedFetch) {
+          this.pendingUnresolvedFetch = false;
+          const valueArray = this.ensureValueArray();
+          const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
+          if (hasUnresolvedValues) {
+            this.fetchOptions('', 1);
+          }
         }
       }
     }
@@ -1743,6 +1762,14 @@ export class PdsMultiselect {
     if (!this.isOpen) return null;
 
     const filteredOptions = this.getFilteredOptions();
+    // The "Create" row isn't a result, so a list showing only it still waits on its options.
+    const listsOptions = filteredOptions.some(option => !option.isCreateOption);
+    const loadingRow = this.loading && !listsOptions;
+    // A next page loads at the bottom, in the load-more row; anything else is a new search, or the consumer's load.
+    const loadingNextPage = this.loading && (this.loadingPage ?? 1) > 1;
+    // Busy only while there's no row to reach: a "Create" row can still be arrowed to and chosen, and some screen
+    // readers stop announcing a busy listbox.
+    const listboxBusy = this.loading && filteredOptions.length === 0;
     const valueArray = this.ensureValueArray();
     const hasSlottedEmpty = !!this.el.querySelector('[slot="empty"]');
     const hasSlottedLoading = !!this.el.querySelector('[slot="loading"]');
@@ -1775,6 +1802,13 @@ export class PdsMultiselect {
             onInput={this.handleSearchInputChange}
             onKeyDown={this.handleSearchInputKeyDown}
           />
+          {/* A visual cue while listed options reload, beside the search rather than in the list, which stays put.
+              Hidden from assistive tech: the loader is a live region and would announce every search. */}
+          {this.loading && listsOptions && !loadingNextPage && (
+            <span class="pds-multiselect__search-loader" aria-hidden="true">
+              <pds-loader size="var(--pine-dimension-sm)" />
+            </span>
+          )}
         </div>
 
         {/* Selected items section */}
@@ -1789,14 +1823,16 @@ export class PdsMultiselect {
           id={`${this.componentId}-listbox`}
           ref={el => (this.listboxEl = el)}
           style={{ maxHeight: this.maxHeight }}
+          aria-busy={listboxBusy ? 'true' : undefined}
           onScroll={this.handleScroll}
         >
-          {this.loading && (
+          {/* Only while nothing is listed: a row above options already showing would push them down on every search. */}
+          {loadingRow && (
             <li class="pds-multiselect__loading" role="presentation">
               {hasSlottedLoading ? (
                 <slot name="loading" />
               ) : (
-                <pds-loader size="small" />
+                <pds-loader size="xs" />
               )}
             </li>
           )}
@@ -1833,9 +1869,11 @@ export class PdsMultiselect {
             return this.renderOption(item.option, item.index, valueArray);
           })}
 
-          {this.hasMore && !this.loading && (
+          {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. A new
+              search hides it: no next page is loading, and the results may not have one. */}
+          {this.hasMore && (!this.loading || loadingNextPage) && (
             <li class="pds-multiselect__load-more" role="presentation">
-              <pds-loader size="small" />
+              <pds-loader size="var(--pine-dimension-sm)" />
             </li>
           )}
         </ul>

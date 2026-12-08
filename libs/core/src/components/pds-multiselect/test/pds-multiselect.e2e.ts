@@ -2346,3 +2346,113 @@ describe('pds-multiselect native change event', () => {
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-multiselect:1']);
   });
 });
+
+describe('pds-multiselect async search with options listed', () => {
+  // A search refetches while the last results are still listed. A loading row above them would push them down
+  // on every keystroke, so they have to stay put until the answer arrives.
+  it('keeps the listed options in place while a search loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-multiselect component-id="tags" label="Tags" async-url="/api/tags" debounce="0"></pds-multiselect>
+      </div>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+
+    // Answers the unsearched first page and holds every search. Stencil's setContent handler continues every
+    // request, and two handlers can't both settle one, so it gives way to this one.
+    const held: (() => void)[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/tags') {
+        void request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const body = JSON.stringify({ results: tagOptions.filter(option => option.text.toLowerCase().includes(search)) });
+      const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
+      if (search === '') answer();
+      else held.push(answer);
+    });
+
+    const listed = () =>
+      page.$eval('pds-multiselect', el => {
+        const listbox = el.shadowRoot!.querySelector('.pds-multiselect__listbox')!;
+        return {
+          firstOptionTop: listbox.querySelector('[role="option"]')!.getBoundingClientRect().top,
+          options: listbox.querySelectorAll('[role="option"]').length,
+          loadingRow: !!listbox.querySelector('.pds-multiselect__loading'),
+          searchLoader: !!el.shadowRoot!.querySelector('.pds-multiselect__search-loader'),
+        };
+      });
+
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 2
+    );
+    const before = await listed();
+
+    await page.keyboard.type('e');
+    for (let tries = 0; tries < 50 && held.length === 0; tries++) await settle(20);
+    await page.waitForChanges();
+
+    expect(held.length).toBe(1);
+    expect(await listed()).toEqual({
+      firstOptionTop: before.firstOptionTop,
+      options: 2,
+      loadingRow: false,
+      searchLoader: true,
+    });
+    expect(await axeViolations(page)).toBe('');
+    // It keeps its size beside a long query rather than shrinking away.
+    expect(
+      await page.$eval('pds-multiselect', el =>
+        getComputedStyle(el.shadowRoot!.querySelector('.pds-multiselect__search-loader')!).flexShrink
+      )
+    ).toBe('0');
+
+    held.forEach(answer => answer());
+  });
+});
+
+describe('multiselect keyboard paging', () => {
+  // The next page loads when the list scrolls near its bottom. Arrowing to the last option scrolls it into view
+  // but leaves the load-more row below, so that row has to stay short enough for paging to reach the threshold.
+  it('loads the next page when the keyboard reaches the last loaded option', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-multiselect component-id="paged" label="Items" async-url="/api/paged" debounce="0"></pds-multiselect>'
+    );
+    await page.waitForChanges();
+
+    const pages: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/paged') {
+        void request.continue();
+        return;
+      }
+      const pageNumber = Number(url.searchParams.get('page') ?? '1');
+      pages.push(String(pageNumber));
+      const results = Array.from({ length: 20 }, (_, i) => {
+        const id = (pageNumber - 1) * 20 + i + 1;
+        return { id: String(id), text: `Item ${id}` };
+      });
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+    });
+
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 20
+    );
+
+    for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 40
+    );
+
+    expect(pages).toContain('2');
+  });
+});

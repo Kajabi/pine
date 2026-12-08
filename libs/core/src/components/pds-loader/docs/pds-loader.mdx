@@ -77,6 +77,8 @@ The loader label is visually hidden by default, but still read by screenreaders.
 
 Set `size` to a preset, `xs` (24px), `sm` (32px), `md` (48px, the default), `lg` (64px) or `xl` (80px), or to a custom CSS length. The `typing` variant ignores `size`.
 
+A value that is neither a preset nor a valid CSS length (a keyword like `auto`, a unitless number like `60` or a typo like `small`, for example) falls back to `md` and logs a console warning. An empty `size` renders at `md` without a warning.
+
 #### Preset
 
 <DocCanvas

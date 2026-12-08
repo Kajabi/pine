@@ -3772,6 +3772,9 @@ describe('pds-combobox', () => {
       const options = () => root.querySelector('.pds-combobox__drill-in-options')!;
       expect(options().lastElementChild!.classList.contains('pds-combobox__load-more')).toBe(true);
       expect(root.querySelectorAll('.pds-combobox__load-more')).toHaveLength(1);
+      // pds-loader reads only xs to xl as names, anything else as a CSS length: an unknown name renders no spinner.
+      // Kept small: a taller row leaves keyboard users short of the scroll that loads the next page.
+      expect(root.querySelector('.pds-combobox__load-more pds-loader')!.getAttribute('size')).toBe('var(--pine-dimension-sm)');
 
       // Loading the next page: the group's options stay put, with no row above them, and the row after them stays.
       component.fetchingPage = 2;

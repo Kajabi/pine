@@ -1917,7 +1917,7 @@ export namespace Components {
          */
         "showLabel"?: boolean;
         /**
-          * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. The `typing` variant ignores it.
+          * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. Any other non-empty value renders at `md`, with a console warning. The `typing` variant ignores it.
           * @default 'md'
          */
         "size"?: | 'xs' // 24px
@@ -2098,7 +2098,7 @@ export namespace Components {
          */
         "label"?: string;
         /**
-          * Whether the component is currently loading async options.
+          * Whether the component is currently loading async options. While the list has no options to show, a loading indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search input.
           * @default false
          */
         "loading": boolean;
@@ -6015,7 +6015,7 @@ declare namespace LocalJSX {
          */
         "showLabel"?: boolean;
         /**
-          * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. The `typing` variant ignores it.
+          * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px), or a custom CSS length such as `128px`. Any other non-empty value renders at `md`, with a console warning. The `typing` variant ignores it.
           * @default 'md'
          */
         "size"?: | 'xs' // 24px
@@ -6196,7 +6196,7 @@ declare namespace LocalJSX {
          */
         "label"?: string;
         /**
-          * Whether the component is currently loading async options.
+          * Whether the component is currently loading async options. While the list has no options to show, a loading indicator fills it; otherwise the listed options stay in place and a small indicator appears beside the search input.
           * @default false
          */
         "loading"?: boolean;

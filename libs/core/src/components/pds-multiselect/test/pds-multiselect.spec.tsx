@@ -988,6 +988,154 @@ describe('pds-multiselect', () => {
 
       const loadingEl = page.root.shadowRoot.querySelector('.pds-multiselect__loading');
       expect(loadingEl).toBeTruthy();
+      // pds-loader reads only xs to xl as names, anything else as a CSS length: an unknown name renders no spinner.
+      expect(loadingEl.querySelector('pds-loader').getAttribute('size')).toBe('xs');
+    });
+
+    it('renders a sized spinner in the load-more row', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      await page.waitForChanges();
+
+      // Kept small: a taller row leaves keyboard users short of the scroll that loads the next page.
+      const loader = page.root.shadowRoot.querySelector('.pds-multiselect__load-more pds-loader');
+      expect(loader.getAttribute('size')).toBe('var(--pine-dimension-sm)');
+    });
+
+    // A search refetches while results are listed: a row above them would push them down on every keystroke.
+    it('keeps listed options in place while loading, with no loading row above them', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [
+        { id: '1', text: 'Option 1' },
+        { id: '2', text: 'Option 2' },
+      ];
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+      expect(listbox.querySelectorAll('[role="option"]').length).toBe(2);
+      // Options stay navigable, so the listbox isn't marked busy, which some screen readers read as "don't announce".
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+      // The cue moves beside the search, hidden from assistive tech: the loader would announce every search.
+      const searchLoader = page.root.shadowRoot.querySelector('.pds-multiselect__search-loader');
+      expect(searchLoader).toBeTruthy();
+      expect(searchLoader.getAttribute('aria-hidden')).toBe('true');
+      // Sized to match the search icon: pds-loader reads only xs to xl as names, anything else as a CSS length.
+      expect(searchLoader.querySelector('pds-loader').getAttribute('size')).toBe('var(--pine-dimension-sm)');
+    });
+
+    it('marks the listbox busy only while the loading row fills it', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [];
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.getAttribute('aria-busy')).toBe('true');
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+
+      page.rootInstance.loading = false;
+      await page.waitForChanges();
+
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    // With create-url, a search with no loaded match lists only the "Create" row. That isn't a result, so the
+    // list still shows it's loading rather than looking final.
+    it('shows the loading row above a lone "Create" row', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" create-url="/api/tags"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Marketing' }];
+      page.rootInstance.searchQuery = 'Zebra';
+      page.rootInstance.isOpen = true;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__option--create')).toBeTruthy();
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeTruthy();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+      // The "Create" row can still be reached and chosen, so the listbox isn't marked busy.
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('keeps the load-more row while the next page loads, with no loader beside the search', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['loadingPage'] = 2;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
+      expect(listbox.querySelector('.pds-multiselect__load-more')).toBeTruthy();
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+    });
+
+    // A new search isn't loading a next page, and its results may not have one.
+    it('hides the load-more row while a new search loads', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['loadingPage'] = 1;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__load-more')).toBeNull();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeTruthy();
+    });
+
+    it('tracks the page its own request fetches, and clears it when the request settles', async () => {
+      let answer: () => void = () => undefined;
+      global.fetch = jest.fn(() =>
+        new Promise(resolve => {
+          answer = () => resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: '2', text: 'Two' }] }) });
+        })
+      ) as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = [{ id: '1', text: 'One' }];
+
+      const pageTwo = page.rootInstance['fetchOptions']('', 2);
+      expect(page.rootInstance['loadingPage']).toBe(2);
+
+      answer();
+      await pageTwo;
+
+      expect(page.rootInstance['loadingPage']).toBeUndefined();
     });
 
     it('renders empty state when no options match', async () => {
@@ -3136,6 +3284,94 @@ describe('pds-multiselect', () => {
       expect(bestsellers.dotColor).toBe('--pine-color-purple-600');
       expect('dotColor' in webinar).toBe(false);
       expect(springLaunch).toEqual(expect.objectContaining({ dotColor: 'success', group: 'Seasonal' }));
+    });
+  });
+
+  describe('a search replaced while it loads', () => {
+    // A newer search aborts the older one. The older one's cleanup must not end the newer one's loading state.
+    it('stays loading until the newest request settles', async () => {
+      const answers: (() => void)[] = [];
+      const mockFetch = jest.fn((_url: string, init: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+          answers.push(() => resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: '1', text: 'Webinar' }] }) }));
+        })
+      );
+      global.fetch = mockFetch as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+
+      const older = page.rootInstance['fetchOptions']('w', 1);
+      const newer = page.rootInstance['fetchOptions']('we', 1);
+      await older;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(true);
+
+      answers[1]();
+      await newer;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(false);
+      expect(page.rootInstance.internalOptions).toEqual([{ id: '1', text: 'Webinar' }]);
+    });
+  });
+
+  describe('closing while a page loads', () => {
+    // Closing aborts the request, so its own cleanup no longer counts as current. Reopening with options listed
+    // doesn't fetch, so loading has to end with the close, or the next page never loads.
+    it('ends loading so the next page can load after reopening', async () => {
+      const mockFetch = jest.fn((_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        })
+      );
+      global.fetch = mockFetch as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Webinar' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.currentPage = 1;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+
+      const pageTwo = page.rootInstance['fetchOptions']('', 2);
+      expect(page.rootInstance.loading).toBe(true);
+
+      page.rootInstance['closeDropdown']();
+      await pageTwo;
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(false);
+
+      const loadSpy = jest.fn();
+      page.root.addEventListener('pdsMultiselectLoadOptions', loadSpy);
+      page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+
+      expect(loadSpy).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.objectContaining({ page: 2 }) }));
+    });
+  });
+
+  describe('closing while a consumer loads', () => {
+    // Without async-url, loading is the consumer's: closing the panel mid-fetch mustn't end it.
+    it('leaves a loading value set by the consumer', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+      page.root.loading = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+      await page.waitForChanges();
+
+      page.rootInstance['closeDropdown']();
+      await page.waitForChanges();
+
+      expect(page.rootInstance.loading).toBe(true);
     });
   });
 
