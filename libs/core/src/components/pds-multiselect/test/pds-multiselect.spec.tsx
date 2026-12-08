@@ -988,6 +988,23 @@ describe('pds-multiselect', () => {
 
       const loadingEl = page.root.shadowRoot.querySelector('.pds-multiselect__loading');
       expect(loadingEl).toBeTruthy();
+      // pds-loader reads only xs to xl as names, anything else as a CSS length: an unknown name renders no spinner.
+      expect(loadingEl.querySelector('pds-loader').getAttribute('size')).toBe('xs');
+    });
+
+    it('renders a sized spinner in the load-more row', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      await page.waitForChanges();
+
+      const loader = page.root.shadowRoot.querySelector('.pds-multiselect__load-more pds-loader');
+      expect(loader.getAttribute('size')).toBe('xs');
     });
 
     // A search refetches while results are listed: a row above them would push them down on every keystroke.
