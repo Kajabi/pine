@@ -5678,3 +5678,72 @@ describe('pds-combobox native change event', () => {
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-combobox:dog']);
   });
 });
+
+describe('pds-combobox async search with options listed', () => {
+  const people = [
+    { id: 'ada', text: 'Ada Lovelace' },
+    { id: 'alan', text: 'Alan Turing' },
+  ];
+
+  // A search refetches while the last results are still listed. A loading row above them would push them down
+  // on every keystroke, so they have to stay put until the answer arrives.
+  it('keeps the listed options in place while a search loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-combobox component-id="people" label="Person" async-url="/api/people" debounce="0"></pds-combobox>
+      </div>
+    `);
+    await page.waitForChanges();
+
+    // Answers the unsearched first page and holds every search. Stencil's setContent handler continues every
+    // request, and two handlers can't both settle one, so it gives way to this one.
+    const held: (() => void)[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/people') {
+        void request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const body = JSON.stringify({ results: people.filter(person => person.text.toLowerCase().includes(search)) });
+      const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
+      if (search === '') answer();
+      else held.push(answer);
+    });
+
+    const listed = () =>
+      page.$eval('pds-combobox', el => {
+        const listbox = el.shadowRoot!.querySelector('[role="listbox"]')!;
+        return {
+          firstOptionTop: listbox.querySelector('[role="option"]')!.getBoundingClientRect().top,
+          options: listbox.querySelectorAll('[role="option"]').length,
+          loadingRow: !!listbox.querySelector('.pds-combobox__loading'),
+          searchLoader: !!el.shadowRoot!.querySelector('.pds-combobox__search-loader'),
+        };
+      });
+
+    const input = await page.find('pds-combobox >>> input');
+    await input.click();
+    await page.waitForFunction(
+      () => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 2,
+    );
+    // The panel opens with a short move as it settles, so measure once its animation has finished.
+    await page.waitForFunction(() => {
+      const listbox = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('[role="listbox"]')!;
+      return listbox.getAnimations().every(animation => animation.playState === 'finished');
+    });
+    const before = await listed();
+
+    await page.keyboard.type('a');
+    for (let tries = 0; tries < 50 && held.length === 0; tries++) await new Promise(resolve => setTimeout(resolve, 20));
+    await page.waitForChanges();
+
+    expect(held.length).toBe(1);
+    expect(await listed()).toEqual({ firstOptionTop: before.firstOptionTop, options: 2, loadingRow: false, searchLoader: true });
+    expect(formatViolations(await runAxe(page))).toBe('');
+
+    held.forEach(answer => answer());
+  });
+});
