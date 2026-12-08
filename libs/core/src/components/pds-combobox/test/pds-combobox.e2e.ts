@@ -5747,3 +5747,54 @@ describe('pds-combobox async search with options listed', () => {
     held.forEach(answer => answer());
   });
 });
+
+describe('pds-combobox panel-search loader', () => {
+  // Beside panel-search the reload spinner sits at the end of the search row, out of its flow, so the field keeps
+  // its width while loading starts and stops, and a query longer than the field doesn't shift sideways.
+  it('keeps the search field the same width while the listed options reload', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-combobox component-id="fruit" label="Fruit" trigger="button" panel-search mode="select-only">
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+        </pds-combobox>
+      </div>
+    `);
+    await page.waitForChanges();
+
+    await (await page.find('pds-combobox')).callMethod('open');
+    await page.waitForChanges();
+    await page.waitForFunction(() => !!document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__panel-search-input'));
+
+    const field = () =>
+      page.$eval('pds-combobox', el => {
+        const row = el.shadowRoot!.querySelector('.pds-combobox__panel-search')!;
+        const input = row.querySelector('input')!;
+        const loader = row.querySelector('.pds-combobox__search-loader');
+        const inputRect = input.getBoundingClientRect();
+        const loaderRect = loader?.getBoundingClientRect();
+        return {
+          inputWidth: inputRect.width,
+          loader: !!loader,
+          // The spinner sits over the input's reserved end padding, never over its text.
+          loaderInsideRow: loaderRect ? loaderRect.right <= row.getBoundingClientRect().right : true,
+          textEndBeforeLoader: loaderRect ? inputRect.right - parseFloat(getComputedStyle(input).paddingInlineEnd) <= loaderRect.left + 1 : true,
+        };
+      });
+
+    const before = await field();
+    expect(before.loader).toBe(false);
+
+    await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).loading = true));
+    await page.waitForChanges();
+    const loading = await field();
+
+    expect(loading).toEqual({ inputWidth: before.inputWidth, loader: true, loaderInsideRow: true, textEndBeforeLoader: true });
+    expect(formatViolations(await runAxe(page))).toBe('');
+
+    await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).loading = false));
+    await page.waitForChanges();
+    expect((await field()).inputWidth).toBe(before.inputWidth);
+  });
+});
