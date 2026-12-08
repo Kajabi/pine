@@ -1003,8 +1003,9 @@ describe('pds-multiselect', () => {
       page.rootInstance.isOpen = true;
       await page.waitForChanges();
 
+      // Kept small: a taller row leaves keyboard users short of the scroll that loads the next page.
       const loader = page.root.shadowRoot.querySelector('.pds-multiselect__load-more pds-loader');
-      expect(loader.getAttribute('size')).toBe('xs');
+      expect(loader.getAttribute('size')).toBe('var(--pine-dimension-sm)');
     });
 
     // A search refetches while results are listed: a row above them would push them down on every keystroke.
