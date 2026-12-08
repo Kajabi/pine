@@ -1,3 +1,20 @@
+## 5.5.0 (2026-12-08)
+
+### Features 🚀
+
+- **pds-datepicker:** report the picked preset when several cover the same days ([e8e7fd96](https://github.com/Kajabi/pine/commit/e8e7fd96))
+
+### Bug Fixes 🐛
+
+- **pds-combobox:** keep a key pressed before the keyboard open finishes ([#1070](https://github.com/Kajabi/pine/pull/1070))
+- **pds-datepicker:** drop a preset the datepicker set when the value is set from outside ([e2075cdc](https://github.com/Kajabi/pine/commit/e2075cdc))
+- **pds-datepicker:** keep the picked preset in the datepicker, not in the preset prop ([9527bd16](https://github.com/Kajabi/pine/commit/9527bd16))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Tom Kiefhaber
+
 ## 5.4.0 (2026-12-07)
 
 ### Features 🚀
