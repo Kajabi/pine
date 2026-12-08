@@ -16,9 +16,10 @@ const LENGTH_UNITS =
   '[sld]vw|[sld]vh|[sld]vi|[sld]vb|[sld]vmin|[sld]vmax|cqw|cqh|cqi|cqb|cqmin|cqmax';
 
 // A number with a unit (sign and exponent allowed), a bare zero, or a CSS function such as var() or calc(),
-// which may span lines.
+// which may span lines. The number's two forms can't both match the same digits, which keeps a long run of
+// digits linear.
 const LENGTH_SHAPE = new RegExp(
-  `^(?:[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?(?:${LENGTH_UNITS}|%)|[+-]?0|(?:var|calc|min|max|clamp)\\([\\s\\S]+\\))$`,
+  `^(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?(?:${LENGTH_UNITS}|%)|[+-]?0|(?:var|calc|min|max|clamp)\\([\\s\\S]+\\))$`,
   'i'
 );
 
@@ -65,7 +66,7 @@ export class PdsLoader {
 
   /**
    * Sets the size of the spinner loader: `xs` (24px), `sm` (32px), `md` (48px), `lg` (64px), `xl` (80px),
-   * or a custom CSS length such as `128px`. Any other value renders at `md`, with a console warning. The `typing`
+   * or a custom CSS length such as `128px`. Any other non-empty value renders at `md`, with a console warning. The `typing`
    * variant ignores it.
    */
   @Prop({ reflect: true, mutable: true }) size?:
