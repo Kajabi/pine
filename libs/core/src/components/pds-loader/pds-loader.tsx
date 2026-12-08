@@ -10,11 +10,14 @@ const PRESET_SIZES: { [key: string]: string } = {
   xl: '80px',
 };
 
-// A length the SVG can take. A bare word such as `auto` passes CSS.supports but leaves the SVG with no size, so a
-// custom value needs a number or a custom property. Without CSS.supports, the value is taken as given.
+// A length the SVG can take: a number with a unit, or a CSS function such as var() or calc(). A bare word such as
+// `auto` passes CSS.supports but leaves the SVG with no size. The shape check runs everywhere, because server
+// rendering's CSS.supports accepts anything, and the browser's CSS.supports then rules out what it can't parse.
 const isCustomLength = (value: string): boolean =>
-  (/\d/.test(value) || /^var\(\s*--/i.test(value)) &&
-  (typeof CSS === 'undefined' || CSS.supports('width', value));
+  /^(\d*\.?\d+[a-z%]*|(var|calc|min|max|clamp)\(.+\))$/i.test(value) &&
+  (typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('width', value));
+
+const isPresetSize = (value: string): boolean => Object.prototype.hasOwnProperty.call(PRESET_SIZES, value);
 
 /**
  * @part loader-svg - Exposes the spinner SVG element for color customization.
@@ -76,10 +79,15 @@ export class PdsLoader {
     this.warnOnInvalidSize();
   }
 
+  @Watch('variant')
+  variantChanged() {
+    this.warnOnInvalidSize();
+  }
+
   /** The SVG's width and height, or undefined when `size` is neither a preset nor a length the SVG can take. */
   private resolveSize(): string | undefined {
     const size = (this.size ?? '').trim() || 'md';
-    if (PRESET_SIZES[size]) return PRESET_SIZES[size];
+    if (isPresetSize(size)) return PRESET_SIZES[size];
     return isCustomLength(size) ? size : undefined;
   }
 
