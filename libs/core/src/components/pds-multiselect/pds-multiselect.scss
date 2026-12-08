@@ -233,6 +233,11 @@
   }
 }
 
+.pds-multiselect__search-loader {
+  display: flex;
+  flex-shrink: var(--pine-dimension-none);
+}
+
 .pds-multiselect__selected-section {
   border-block-end: var(--pine-border);
   border-block-end-color: var(--pine-color-border-subtle);

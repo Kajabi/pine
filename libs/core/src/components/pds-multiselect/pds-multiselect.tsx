@@ -984,7 +984,10 @@ export class PdsMultiselect {
       this.fetchTimeoutTimer = undefined;
     }
 
-    this.abortController = new AbortController();
+    // This request's own controller: a newer request replaces this.abortController, and once it has, this one's
+    // cleanup must leave the newer request's loading state and timeout alone.
+    const controller = new AbortController();
+    this.abortController = controller;
     this.loading = true;
 
     // Set up timeout for fetch request
@@ -1070,7 +1073,7 @@ export class PdsMultiselect {
 
     } catch (error) {
       // Clear timeout on error
-      if (this.fetchTimeoutTimer !== undefined) {
+      if (this.abortController === controller && this.fetchTimeoutTimer !== undefined) {
         window.clearTimeout(this.fetchTimeoutTimer);
         this.fetchTimeoutTimer = undefined;
       }
@@ -1079,15 +1082,17 @@ export class PdsMultiselect {
         console.error('PdsMultiselect: Failed to fetch options', error);
       }
     } finally {
-      this.loading = false;
+      if (this.abortController === controller) {
+        this.loading = false;
 
-      // Check if value changed during loading and still has unresolved values
-      if (this.pendingUnresolvedFetch) {
-        this.pendingUnresolvedFetch = false;
-        const valueArray = this.ensureValueArray();
-        const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
-        if (hasUnresolvedValues) {
-          this.fetchOptions('', 1);
+        // Check if value changed during loading and still has unresolved values
+        if (this.pendingUnresolvedFetch) {
+          this.pendingUnresolvedFetch = false;
+          const valueArray = this.ensureValueArray();
+          const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
+          if (hasUnresolvedValues) {
+            this.fetchOptions('', 1);
+          }
         }
       }
     }
@@ -1744,6 +1749,9 @@ export class PdsMultiselect {
     if (!this.isOpen) return null;
 
     const filteredOptions = this.getFilteredOptions();
+    // The "Create" row isn't a result, so a list showing only it still waits on its options.
+    const listsOptions = filteredOptions.some(option => !option.isCreateOption);
+    const loadingRow = this.loading && !listsOptions;
     const valueArray = this.ensureValueArray();
     const hasSlottedEmpty = !!this.el.querySelector('[slot="empty"]');
     const hasSlottedLoading = !!this.el.querySelector('[slot="loading"]');
@@ -1776,6 +1784,13 @@ export class PdsMultiselect {
             onInput={this.handleSearchInputChange}
             onKeyDown={this.handleSearchInputKeyDown}
           />
+          {/* A visual cue while listed options reload, beside the search rather than in the list, which stays put.
+              Hidden from assistive tech: the loader is a live region and would announce every search. */}
+          {this.loading && listsOptions && (
+            <span class="pds-multiselect__search-loader" aria-hidden="true">
+              <pds-loader size="small" />
+            </span>
+          )}
         </div>
 
         {/* Selected items section */}
@@ -1790,11 +1805,11 @@ export class PdsMultiselect {
           id={`${this.componentId}-listbox`}
           ref={el => (this.listboxEl = el)}
           style={{ maxHeight: this.maxHeight }}
-          aria-busy={this.loading ? 'true' : undefined}
+          aria-busy={loadingRow ? 'true' : undefined}
           onScroll={this.handleScroll}
         >
           {/* Only while nothing is listed: a row above options already showing would push them down on every search. */}
-          {this.loading && filteredOptions.length === 0 && (
+          {loadingRow && (
             <li class="pds-multiselect__loading" role="presentation">
               {hasSlottedLoading ? (
                 <slot name="loading" />
@@ -1837,7 +1852,7 @@ export class PdsMultiselect {
           })}
 
           {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. */}
-          {this.hasMore && (!this.loading || filteredOptions.length > 0) && (
+          {this.hasMore && (!this.loading || listsOptions) && (
             <li class="pds-multiselect__load-more" role="presentation">
               <pds-loader size="small" />
             </li>
