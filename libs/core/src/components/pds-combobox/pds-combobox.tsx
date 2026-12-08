@@ -516,7 +516,8 @@ export class PdsCombobox implements BasePdsProps {
   private isUpdatingFromSelection: boolean = false;
   private abortController?: AbortController;
   // The page the current `async-url` request loads: a first page refreshes the listed options, a later one adds to them.
-  private fetchingPage?: number;
+  // State, so a search that replaces a next-page request while still loading moves the cue to the search.
+  @State() private fetchingPage?: number;
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -1357,6 +1358,8 @@ export class PdsCombobox implements BasePdsProps {
       }
     } finally {
       if (this.abortController === controller) {
+        // Settled, so it no longer counts as in flight: a later reset leaves a consumer's own loading alone.
+        this.abortController = undefined;
         this.fetchingPage = undefined;
         this.loading = false;
       }
@@ -3342,9 +3345,12 @@ export class PdsCombobox implements BasePdsProps {
     return this.filteredItems.some(item => item.tagName === 'OPTION');
   }
 
-  /** Whether a search field shows, for the reload cue to sit beside: the input trigger or `panel-search`. */
+  /**
+   * Whether a search field shows, for the reload cue to sit beside: the input trigger or `panel-search`. A
+   * drilled-in group hides the panel search, so the list keeps its own loading row there.
+   */
   private get hasSearchCue() {
-    return this.trigger === 'input' || this.usesPanelSearch;
+    return this.trigger === 'input' || (this.usesPanelSearch && !this.hidesPanelSearch);
   }
 
   /** Whether the loading is a first page refreshing the list (or the consumer's own), not the next page. */
