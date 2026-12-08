@@ -39,7 +39,7 @@
   .pds-tooltip--is-open & {
     // TODO: need to use block / none but the tooltip content width and height are needed for calculations
     opacity: 1;
-    visibility: visible;
+    visibility: inherit;
     z-index: var(--pine-z-index-raised);
   }
 
