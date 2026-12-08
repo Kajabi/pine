@@ -91,6 +91,20 @@ describe('pds-loader', () => {
       },
     );
 
+    it('rejects a long run of digits with no unit in linear time', async () => {
+      // Quadratic backtracking took seconds at this length; a linear check takes well under a millisecond.
+      const size = `${'1'.repeat(50000)}!`;
+      const started = performance.now();
+      const page = await newSpecPage({
+        components: [PdsLoader],
+        html: `<pds-loader size="${size}"></pds-loader>`,
+      });
+
+      expect(performance.now() - started).toBeLessThan(1000);
+      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px;');
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+
     it('warns again when changed to another unknown size', async () => {
       const page = await newSpecPage({
         components: [PdsLoader],
