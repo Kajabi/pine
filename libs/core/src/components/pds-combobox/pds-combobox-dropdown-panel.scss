@@ -432,6 +432,12 @@
     }
   }
 
+  // Shown while listed options reload, beside the search field or in place of the input trigger's search icon.
+  .pds-combobox__search-loader {
+    display: flex;
+    flex-shrink: 0;
+  }
+
   .pds-combobox__panel-search-input {
     background: transparent;
     border: 0;
