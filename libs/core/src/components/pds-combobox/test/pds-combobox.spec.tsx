@@ -6589,6 +6589,75 @@ describe('pds-combobox keyboard paging', () => {
     expect(options[component.highlightedIndex].value).toBe('mary');
   });
 
+  // A touch or scrollbar user scrolls past the highlight; pulling the list back to it would undo their scroll.
+  it('leaves the highlight alone when scrolling loaded the page', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ results: [{ id: 'mary', text: 'Mary Jackson' }], totalCount: 4 }),
+      })
+    ) as unknown as typeof fetch;
+    const { page, component } = await setUp();
+    component.highlightedIndex = 0;
+
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+
+    expect(component.filteredItems.filter((item: Element) => item.tagName === 'OPTION')).toHaveLength(4);
+    expect(component.highlightedIndex).toBe(-1);
+    expect(component.pendingOptionFocus).toBe(false);
+  });
+
+  it("doesn't ask again for a page that failed, until the list reopens", async () => {
+    const fetchMock = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { page, component, loadSpy, press } = await setUp();
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(component.loading).toBe(false);
+
+    await press('ArrowDown', 3);
+    await press('End');
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    component.isOpen = false;
+    await page.waitForChanges();
+    component.isOpen = true;
+    await page.waitForChanges();
+    await press('End');
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    (console.error as jest.Mock).mockRestore();
+  });
+
+  // The load-more row is hidden from assistive tech, so a status beside the listbox says a next page is loading.
+  it('says a next page is loading in a status outside the listbox, and not for a new search', async () => {
+    hangingFetch();
+    const { page, component, press } = await setUp();
+    const loaderInStatus = () =>
+      Array.from(page.root!.shadowRoot!.querySelectorAll('.visually-hidden[role="status"]')).some(el => el.querySelector('pds-loader'));
+    expect(page.root!.shadowRoot!.querySelector('.visually-hidden[role="status"]')).not.toBeNull();
+    expect(loaderInStatus()).toBe(false);
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(component.fetchingPage).toBe(2);
+    expect(loaderInStatus()).toBe(true);
+    const statusEl = Array.from(page.root!.shadowRoot!.querySelectorAll('.visually-hidden[role="status"]')).find(el => el.querySelector('pds-loader'))!;
+    expect(statusEl.closest('[role="listbox"]')).toBeNull();
+
+    component.clearAsyncFetchState();
+    void component.fetchOptions('gr', 1);
+    await page.waitForChanges();
+    expect(loaderInStatus()).toBe(false);
+  });
+
   // The field can show other text than the loaded options' query, such as the chosen option's label.
   it('asks for the next page of the query the loaded options came from', async () => {
     hangingFetch();
