@@ -5798,3 +5798,53 @@ describe('pds-combobox panel-search loader', () => {
     expect((await field()).inputWidth).toBe(before.inputWidth);
   });
 });
+
+describe('combobox keyboard paging', () => {
+  // Without max-height the list doesn't scroll, so only the keyboard can ask for the next page.
+  it('loads the next page when the keyboard reaches the last loaded option', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-combobox component-id="paged" label="Items" async-url="/api/paged" debounce="0"></pds-combobox>'
+    );
+    await page.waitForChanges();
+
+    const pages: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/paged') {
+        void request.continue();
+        return;
+      }
+      const pageNumber = Number(url.searchParams.get('page') ?? '1');
+      pages.push(String(pageNumber));
+      const results = Array.from({ length: 20 }, (_, i) => {
+        const id = (pageNumber - 1) * 20 + i + 1;
+        return { id: String(id), text: `Item ${id}` };
+      });
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+    });
+
+    const optionCount = (count: number) =>
+      page.waitForFunction(
+        expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
+        {},
+        count,
+      );
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await optionCount(20);
+    const listScrolls = await page.$eval('pds-combobox', el => {
+      const list = el.shadowRoot!.querySelector('[role="listbox"]')!;
+      return list.scrollHeight > list.clientHeight;
+    });
+    expect(listScrolls).toBe(false);
+
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
+    await optionCount(40);
+
+    expect(pages).toEqual(['1', '2']);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});

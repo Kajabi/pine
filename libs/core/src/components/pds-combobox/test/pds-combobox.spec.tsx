@@ -6474,3 +6474,123 @@ describe('native change event', () => {
     expect(change).not.toHaveBeenCalled();
   });
 });
+
+describe('pds-combobox keyboard paging', () => {
+  const hangingFetch = () => {
+    const fetchMock = jest.fn(() => new Promise(() => undefined));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  };
+
+  const setUp = async (attributes = 'async-url="/api/people" debounce="0"') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test" label="People" ${attributes}></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [
+      { id: 'ada', text: 'Ada Lovelace' },
+      { id: 'grace', text: 'Grace Hopper' },
+      { id: 'katherine', text: 'Katherine Johnson' },
+    ];
+    component.updateOptionsFromAsync();
+    component.hasMore = true;
+    component.currentPage = 1;
+    component.isOpen = true;
+    await page.waitForChanges();
+    const input = page.root!.shadowRoot!.querySelector('input')!;
+    const loadSpy = jest.fn();
+    page.root!.addEventListener('pdsComboboxLoadOptions', loadSpy);
+    const press = async (key: string, times = 1) => {
+      for (let i = 0; i < times; i++) input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+      await page.waitForChanges();
+    };
+    return { page, component, loadSpy, press };
+  };
+
+  // Without max-height the list doesn't scroll at all, so only the keyboard can ask for the next page.
+  it('asks for the next page when the keyboard reaches the last loaded option', async () => {
+    const fetchMock = hangingFetch();
+    const { component, loadSpy, press } = await setUp();
+
+    await press('ArrowDown', 2);
+    expect(loadSpy).not.toHaveBeenCalled();
+
+    await press('ArrowDown');
+    expect(component.highlightedIndex).toBe(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: '', page: 2 });
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const url = new URL((fetchMock.mock.calls[0] as unknown as [string])[0], 'http://localhost');
+    expect(url.searchParams.get('page')).toBe('2');
+  });
+
+  it.each(['End', 'PageDown'])('asks for the next page when %s reaches the last loaded option', async key => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp();
+
+    await press(key);
+
+    expect(component.highlightedIndex).toBe(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once, however often the keyboard and scrolling ask before it loads', async () => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp('async-url="/api/people" debounce="300"');
+
+    const scrollToBottom = () =>
+      component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    scrollToBottom();
+    scrollToBottom();
+    await press('End');
+    await press('ArrowDown', 2);
+
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't ask while a new search waits to run, so the old results' next page can't replace it", async () => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp('async-url="/api/people" debounce="300"');
+    component.debouncedFetchAsyncOptions('gr', 1);
+
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    await press('End');
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nothing more to load', { hasMore: false }],
+    ['a page already loading', { loading: true }],
+  ])("doesn't ask with %s", async (_case, state) => {
+    hangingFetch();
+    const { page, component, loadSpy, press } = await setUp();
+    Object.assign(component, state);
+    await page.waitForChanges();
+
+    await press('End');
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('pds-combobox load-more row', () => {
+  // A listbox holds only options and groups; the row's loader is a live region.
+  it('is hidden from assistive tech', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test" label="People" async-url="/api/people"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [{ id: 'ada', text: 'Ada Lovelace' }];
+    component.updateOptionsFromAsync();
+    component.hasMore = true;
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    const row = page.root!.shadowRoot!.querySelector('.pds-combobox__load-more')!;
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+  });
+});
