@@ -1794,7 +1794,7 @@ export class PdsMultiselect {
               Hidden from assistive tech: the loader is a live region and would announce every search. */}
           {this.loading && listsOptions && (
             <span class="pds-multiselect__search-loader" aria-hidden="true">
-              <pds-loader size="small" />
+              <pds-loader size="var(--pine-dimension-sm)" />
             </span>
           )}
         </div>

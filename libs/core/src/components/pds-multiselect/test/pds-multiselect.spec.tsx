@@ -1014,6 +1014,8 @@ describe('pds-multiselect', () => {
       const searchLoader = page.root.shadowRoot.querySelector('.pds-multiselect__search-loader');
       expect(searchLoader).toBeTruthy();
       expect(searchLoader.getAttribute('aria-hidden')).toBe('true');
+      // Sized to match the search icon: pds-loader reads only xs to xl as names, anything else as a CSS length.
+      expect(searchLoader.querySelector('pds-loader').getAttribute('size')).toBe('var(--pine-dimension-sm)');
     });
 
     it('marks the listbox busy only while the loading row fills it', async () => {
