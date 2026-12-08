@@ -1061,7 +1061,7 @@ describe('pds-multiselect', () => {
       expect(listbox.hasAttribute('aria-busy')).toBe(false);
     });
 
-    it('keeps the load-more row while the next page loads', async () => {
+    it('keeps the load-more row while the next page loads, with no loader beside the search', async () => {
       const page = await newSpecPage({
         components: [PdsMultiselect],
         html: `<pds-multiselect component-id="test"></pds-multiselect>`,
@@ -1070,12 +1070,54 @@ describe('pds-multiselect', () => {
       page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
       page.rootInstance.hasMore = true;
       page.rootInstance.isOpen = true;
+      page.rootInstance['loadingPage'] = 2;
       page.rootInstance.loading = true;
       await page.waitForChanges();
 
       const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
       expect(listbox.querySelector('.pds-multiselect__load-more')).toBeTruthy();
       expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+    });
+
+    // A new search isn't loading a next page, and its results may not have one.
+    it('hides the load-more row while a new search loads', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Option 1' }];
+      page.rootInstance.hasMore = true;
+      page.rootInstance.isOpen = true;
+      page.rootInstance['loadingPage'] = 1;
+      page.rootInstance.loading = true;
+      await page.waitForChanges();
+
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__load-more')).toBeNull();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeTruthy();
+    });
+
+    it('tracks the page its own request fetches, and clears it when the request settles', async () => {
+      let answer: () => void = () => undefined;
+      global.fetch = jest.fn(() =>
+        new Promise(resolve => {
+          answer = () => resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: '2', text: 'Two' }] }) });
+        })
+      ) as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = [{ id: '1', text: 'One' }];
+
+      const pageTwo = page.rootInstance['fetchOptions']('', 2);
+      expect(page.rootInstance['loadingPage']).toBe(2);
+
+      answer();
+      await pageTwo;
+
+      expect(page.rootInstance['loadingPage']).toBeUndefined();
     });
 
     it('renders empty state when no options match', async () => {

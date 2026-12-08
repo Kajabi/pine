@@ -62,6 +62,9 @@ export class PdsMultiselect {
   private panelEl?: HTMLElement;
   private internals?: ElementInternals;
   private abortController?: AbortController;
+  // The page this component's own request is fetching, so a next page shows at the bottom and a new search
+  // beside the search input. Unset while loading belongs to the consumer.
+  private loadingPage?: number;
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -839,6 +842,7 @@ export class PdsMultiselect {
     if (!this.abortController) return;
     this.abortController.abort();
     this.abortController = undefined;
+    this.loadingPage = undefined;
     // The aborted request no longer counts as current, so its own cleanup leaves loading alone. Nothing else
     // will end it: a reopen with options already listed doesn't fetch, and pagination waits on it.
     this.loading = false;
@@ -994,6 +998,7 @@ export class PdsMultiselect {
     // cleanup must leave the newer request's loading state and timeout alone.
     const controller = new AbortController();
     this.abortController = controller;
+    this.loadingPage = page;
     this.loading = true;
 
     // Set up timeout for fetch request
@@ -1089,6 +1094,7 @@ export class PdsMultiselect {
       }
     } finally {
       if (this.abortController === controller) {
+        this.loadingPage = undefined;
         this.loading = false;
 
         // Check if value changed during loading and still has unresolved values
@@ -1758,6 +1764,8 @@ export class PdsMultiselect {
     // The "Create" row isn't a result, so a list showing only it still waits on its options.
     const listsOptions = filteredOptions.some(option => !option.isCreateOption);
     const loadingRow = this.loading && !listsOptions;
+    // A next page loads at the bottom, in the load-more row; anything else is a new search, or the consumer's load.
+    const loadingNextPage = this.loading && (this.loadingPage ?? 1) > 1;
     // Busy only while there's no row to reach: a "Create" row can still be arrowed to and chosen, and some screen
     // readers stop announcing a busy listbox.
     const listboxBusy = this.loading && filteredOptions.length === 0;
@@ -1795,7 +1803,7 @@ export class PdsMultiselect {
           />
           {/* A visual cue while listed options reload, beside the search rather than in the list, which stays put.
               Hidden from assistive tech: the loader is a live region and would announce every search. */}
-          {this.loading && listsOptions && (
+          {this.loading && listsOptions && !loadingNextPage && (
             <span class="pds-multiselect__search-loader" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
             </span>
@@ -1860,8 +1868,9 @@ export class PdsMultiselect {
             return this.renderOption(item.option, item.index, valueArray);
           })}
 
-          {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. */}
-          {this.hasMore && (!this.loading || listsOptions) && (
+          {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. A new
+              search hides it: no next page is loading, and the results may not have one. */}
+          {this.hasMore && (!this.loading || loadingNextPage) && (
             <li class="pds-multiselect__load-more" role="presentation">
               <pds-loader size="small" />
             </li>
