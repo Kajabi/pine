@@ -45,7 +45,7 @@ describe('pds-loader', () => {
     });
     afterEach(() => warn.mockRestore());
 
-    it.each(['small', 'auto', 'large'])('renders "%s" at md and warns', async size => {
+    it.each(['small', 'auto', 'large', 'constructor', 'size2'])('renders "%s" at md and warns', async size => {
       const page = await newSpecPage({
         components: [PdsLoader],
         html: `<pds-loader size="${size}"></pds-loader>`,
@@ -68,27 +68,45 @@ describe('pds-loader', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it.each(['calc(var(--pine-dimension-md) + var(--pine-dimension-xs))', 'max(var(--a), var(--b))', '1.5rem'])(
+      'takes "%s" as a length, without warning',
+      async size => {
+        const page = await newSpecPage({
+          components: [PdsLoader],
+          html: `<pds-loader size="${size}"></pds-loader>`,
+        });
+
+        expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', `height: ${size}; width: ${size};`);
+        expect(warn).not.toHaveBeenCalled();
+      },
+    );
+
     it('warns again when changed to another unknown size', async () => {
       const page = await newSpecPage({
         components: [PdsLoader],
-        html: `<pds-loader size="sm"></pds-loader>`,
+        html: `<pds-loader size="small"></pds-loader>`,
       });
-      expect(warn).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
 
       page.root!.size = 'tiny';
       await page.waitForChanges();
 
-      expect(warn).toHaveBeenCalledWith('pds-loader: invalid size "tiny", using md');
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenLastCalledWith('pds-loader: invalid size "tiny", using md');
       expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px;');
     });
 
-    it("doesn't warn for the typing variant, which ignores size", async () => {
-      await newSpecPage({
+    it("doesn't warn for the typing variant, which ignores size, until it becomes a spinner", async () => {
+      const page = await newSpecPage({
         components: [PdsLoader],
         html: `<pds-loader variant="typing" size="small"></pds-loader>`,
       });
-
       expect(warn).not.toHaveBeenCalled();
+
+      page.root!.variant = 'spinner';
+      await page.waitForChanges();
+
+      expect(warn).toHaveBeenCalledWith('pds-loader: invalid size "small", using md');
     });
   });
 

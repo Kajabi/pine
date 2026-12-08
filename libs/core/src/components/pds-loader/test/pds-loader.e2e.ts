@@ -162,6 +162,19 @@ describe('pds-loader with an unknown size', () => {
 
     expect(box).toEqual({ width: '48px', height: '48px' });
   });
+
+  // The browser's CSS.supports decides here, so a valid CSS function of custom properties is kept as given.
+  it('keeps a calc() of custom properties', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-loader size="calc(var(--pine-dimension-md) + var(--pine-dimension-xs))" style="--pine-dimension-md: 24px; --pine-dimension-xs: 8px"></pds-loader>'
+    );
+    await page.waitForChanges();
+
+    const width = await page.$eval('pds-loader', el => getComputedStyle(el.shadowRoot!.querySelector('svg')!).width);
+
+    expect(width).toBe('32px');
+  });
 });
 
 describe('pds-loader accessibility', () => {
