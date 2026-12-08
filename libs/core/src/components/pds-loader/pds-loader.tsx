@@ -10,11 +10,23 @@ const PRESET_SIZES: { [key: string]: string } = {
   xl: '80px',
 };
 
-// A length the SVG can take: a number with a unit, or a CSS function such as var() or calc(). A bare word such as
-// `auto` passes CSS.supports but leaves the SVG with no size. The shape check runs everywhere, because server
-// rendering's CSS.supports accepts anything, and the browser's CSS.supports then rules out what it can't parse.
+// CSS's length units, so an unknown one such as `24bananas` falls back even where CSS.supports can't judge it.
+const LENGTH_UNITS =
+  'px|em|rem|ex|rex|ch|rch|cap|rcap|ic|ric|lh|rlh|cm|mm|q|in|pt|pc|vw|vh|vi|vb|vmin|vmax|' +
+  '[sld]vw|[sld]vh|[sld]vi|[sld]vb|[sld]vmin|[sld]vmax|cqw|cqh|cqi|cqb|cqmin|cqmax';
+
+// A number with a unit (sign and exponent allowed), a bare zero, or a CSS function such as var() or calc(),
+// which may span lines.
+const LENGTH_SHAPE = new RegExp(
+  `^(?:[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?(?:${LENGTH_UNITS}|%)|[+-]?0|(?:var|calc|min|max|clamp)\\([\\s\\S]+\\))$`,
+  'i'
+);
+
+// A length the SVG can take. A bare word such as `auto` passes CSS.supports but leaves the SVG with no size. The
+// shape check runs everywhere, because server rendering's CSS.supports accepts anything, and the browser's
+// CSS.supports then rules out what it can't parse.
 const isCustomLength = (value: string): boolean =>
-  /^(\d*\.?\d+[a-z%]*|(var|calc|min|max|clamp)\(.+\))$/i.test(value) &&
+  LENGTH_SHAPE.test(value) &&
   (typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('width', value));
 
 const isPresetSize = (value: string): boolean => Object.prototype.hasOwnProperty.call(PRESET_SIZES, value);
