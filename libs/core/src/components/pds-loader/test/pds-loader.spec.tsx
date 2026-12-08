@@ -38,6 +38,60 @@ describe('pds-loader', () => {
     expect(svg).toEqualAttribute('style', 'height: 64px; width: 64px;');
   });
 
+  describe('an unknown size', () => {
+    let warn: jest.SpyInstance;
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => warn.mockRestore());
+
+    it.each(['small', 'auto', 'large'])('renders "%s" at md and warns', async size => {
+      const page = await newSpecPage({
+        components: [PdsLoader],
+        html: `<pds-loader size="${size}"></pds-loader>`,
+      });
+      const svg = page.root?.shadowRoot?.querySelector('svg');
+
+      expect(svg).toEqualAttribute('style', 'height: 48px; width: 48px;');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(`pds-loader: invalid size "${size}", using md`);
+    });
+
+    it('takes a custom property as a length, without warning', async () => {
+      const page = await newSpecPage({
+        components: [PdsLoader],
+        html: `<pds-loader size="var(--pine-dimension-sm)"></pds-loader>`,
+      });
+      const svg = page.root?.shadowRoot?.querySelector('svg');
+
+      expect(svg).toEqualAttribute('style', 'height: var(--pine-dimension-sm); width: var(--pine-dimension-sm);');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns again when changed to another unknown size', async () => {
+      const page = await newSpecPage({
+        components: [PdsLoader],
+        html: `<pds-loader size="sm"></pds-loader>`,
+      });
+      expect(warn).not.toHaveBeenCalled();
+
+      page.root!.size = 'tiny';
+      await page.waitForChanges();
+
+      expect(warn).toHaveBeenCalledWith('pds-loader: invalid size "tiny", using md');
+      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px;');
+    });
+
+    it("doesn't warn for the typing variant, which ignores size", async () => {
+      await newSpecPage({
+        components: [PdsLoader],
+        html: `<pds-loader variant="typing" size="small"></pds-loader>`,
+      });
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it('shows label when show-label prop is set', async () => {
     const page = await newSpecPage({
       components: [PdsLoader],

@@ -147,6 +147,23 @@ describe('pds-loader', () => {
   });
 });
 
+describe('pds-loader with an unknown size', () => {
+  // Passed straight to the SVG, an unknown name was an invalid length and the spinner collapsed to nothing.
+  it('still renders a visible spinner, at md', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-loader size="small"></pds-loader>');
+    await page.waitForChanges();
+
+    const box = await page.$eval('pds-loader', el => {
+      const svg = el.shadowRoot!.querySelector('svg')!;
+      const style = getComputedStyle(svg);
+      return { width: style.width, height: style.height };
+    });
+
+    expect(box).toEqual({ width: '48px', height: '48px' });
+  });
+});
+
 describe('pds-loader accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();
