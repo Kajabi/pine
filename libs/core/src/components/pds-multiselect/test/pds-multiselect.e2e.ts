@@ -2415,3 +2415,44 @@ describe('pds-multiselect async search with options listed', () => {
     held.forEach(answer => answer());
   });
 });
+
+describe('multiselect keyboard paging', () => {
+  // The next page loads when the list scrolls near its bottom. Arrowing to the last option scrolls it into view
+  // but leaves the load-more row below, so that row has to stay short enough for paging to reach the threshold.
+  it('loads the next page when the keyboard reaches the last loaded option', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-multiselect component-id="paged" label="Items" async-url="/api/paged" debounce="0"></pds-multiselect>'
+    );
+    await page.waitForChanges();
+
+    const pages: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/paged') {
+        void request.continue();
+        return;
+      }
+      const pageNumber = Number(url.searchParams.get('page') ?? '1');
+      pages.push(String(pageNumber));
+      const results = Array.from({ length: 20 }, (_, i) => {
+        const id = (pageNumber - 1) * 20 + i + 1;
+        return { id: String(id), text: `Item ${id}` };
+      });
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+    });
+
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 20
+    );
+
+    for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 40
+    );
+
+    expect(pages).toContain('2');
+  });
+});
