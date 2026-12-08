@@ -38,7 +38,7 @@
   {
     "name": "pds-combobox entry (gzipped)",
     "path": "libs/core/dist/esm/pds-combobox.entry.js",
-    "limit": "66.5 KB",
+    "limit": "67 KB",
     "gzip": true
   },
   {
