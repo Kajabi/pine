@@ -425,10 +425,19 @@
     flex-shrink: 0;
     gap: var(--pine-dimension-xs);
     padding: var(--pine-dimension-150) var(--pine-dimension-sm);
+    position: relative;
 
     pds-icon {
       color: var(--pine-color-text-muted);
       flex-shrink: 0;
+    }
+
+    // Out of the row's flow, at its end, so the field keeps its width while it shows and the text never shifts.
+    .pds-combobox__search-loader {
+      inset-block-start: 50%;
+      inset-inline-end: var(--pine-dimension-sm);
+      position: absolute;
+      transform: translateY(-50%);
     }
   }
 
@@ -449,6 +458,8 @@
     outline: none;
     // No browser padding, so the field is one line of text tall, like the drilled-in header.
     padding: 0;
+    // Room for the reload spinner at the row's end (16px, plus the row's 8px gap), kept whether or not it shows.
+    padding-inline-end: calc(var(--pine-dimension-sm) + var(--pine-dimension-xs));
 
     &::placeholder {
       color: var(--pine-color-text-placeholder);
