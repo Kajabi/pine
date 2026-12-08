@@ -28,7 +28,7 @@ const DEFAULT_REQUIRED_MESSAGE = 'Please select at least one option.';
 /**
  * @slot (default) - Static option elements for the multiselect
  * @slot empty - Custom empty state message when no options match
- * @slot loading - Custom loading indicator
+ * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet
  * @slot trigger - Custom trigger element that replaces the built-in trigger. It opens the dropdown panel and receives `aria-expanded` and `aria-haspopup`; it supplies its own accessible name. Slot the focusable control itself, not a wrapper around it.
  * @slot footer - Links or buttons displayed below the options inside the dropdown panel
  * @part trigger - The trigger surface that opens the dropdown panel
@@ -296,7 +296,8 @@ export class PdsMultiselect {
   @Prop() requiredMessage = 'Please select at least one option.';
 
   /**
-   * Whether the component is currently loading async options.
+   * Whether the component is currently loading async options. While the list has no options to show, a loading
+   * indicator fills it; options already listed stay in place until the new ones arrive.
    */
   @Prop({ mutable: true }) loading: boolean = false;
 
@@ -1789,9 +1790,11 @@ export class PdsMultiselect {
           id={`${this.componentId}-listbox`}
           ref={el => (this.listboxEl = el)}
           style={{ maxHeight: this.maxHeight }}
+          aria-busy={this.loading ? 'true' : undefined}
           onScroll={this.handleScroll}
         >
-          {this.loading && (
+          {/* Only while nothing is listed: a row above options already showing would push them down on every search. */}
+          {this.loading && filteredOptions.length === 0 && (
             <li class="pds-multiselect__loading" role="presentation">
               {hasSlottedLoading ? (
                 <slot name="loading" />
@@ -1833,7 +1836,8 @@ export class PdsMultiselect {
             return this.renderOption(item.option, item.index, valueArray);
           })}
 
-          {this.hasMore && !this.loading && (
+          {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. */}
+          {this.hasMore && (!this.loading || filteredOptions.length > 0) && (
             <li class="pds-multiselect__load-more" role="presentation">
               <pds-loader size="small" />
             </li>
