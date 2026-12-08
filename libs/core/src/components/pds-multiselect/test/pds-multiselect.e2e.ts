@@ -2460,6 +2460,15 @@ describe('multiselect keyboard paging', () => {
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
     await optionCount(40);
 
+    // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
+    await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+    const highlighted = await page.$eval('pds-multiselect', el =>
+      el.shadowRoot!.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant')
+    );
+    // The 21st option, the first of the new page.
+    expect(highlighted).toBe('paged-option-20');
+
     expect(pages).toEqual(['1', '2']);
     expect(await axeViolations(page)).toBe('');
   });

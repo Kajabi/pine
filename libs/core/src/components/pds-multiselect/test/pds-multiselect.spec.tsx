@@ -4120,6 +4120,11 @@ describe('native change event', () => {
 });
 
 describe('pds-multiselect keyboard paging', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
   const hangingFetch = () => {
     const fetchMock = jest.fn(() => new Promise(() => undefined));
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -4209,6 +4214,38 @@ describe('pds-multiselect keyboard paging', () => {
 
     await press(3);
 
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  // Closing clears the search field but keeps the options its search loaded.
+  it('asks for the next page of the search the loaded options came from', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ results: [{ id: '1', text: 'Webinar' }, { id: '2', text: 'Website' }], totalCount: 10 }),
+      })
+    ) as unknown as typeof fetch;
+    const { page, loadSpy, press } = await setUp();
+    await page.rootInstance['fetchOptions']('we', 1);
+    page.rootInstance.searchQuery = '';
+    page.rootInstance.highlightedIndex = -1;
+    global.fetch = jest.fn(() => new Promise(() => undefined)) as unknown as typeof fetch;
+
+    await press(2);
+
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: 'we', page: 2 });
+  });
+
+  // The next page could replace the "Create" row with a match, and Enter would choose that instead.
+  it("doesn't ask while the highlight is on the Create row", async () => {
+    hangingFetch();
+    const { page, loadSpy, press } = await setUp('async-url="/api/tags" create-url="/api/tags" debounce="0"');
+    page.rootInstance.searchQuery = 'zed';
+    await page.waitForChanges();
+
+    await press(1);
+
+    expect(page.rootInstance['getFilteredOptions']()[page.rootInstance.highlightedIndex].isCreateOption).toBe(true);
     expect(loadSpy).not.toHaveBeenCalled();
   });
 
