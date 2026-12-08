@@ -5844,6 +5844,16 @@ describe('combobox keyboard paging', () => {
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
     await optionCount(40);
 
+    // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
+    await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+    const highlighted = await page.$eval('pds-combobox', el => {
+      const root = el.shadowRoot!;
+      const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
+      return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
+    });
+    expect(highlighted).toBe('Item 21');
+
     expect(pages).toEqual(['1', '2']);
     expect(formatViolations(await runAxe(page))).toBe('');
   });
