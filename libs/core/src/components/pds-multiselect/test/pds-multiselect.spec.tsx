@@ -1055,6 +1055,8 @@ describe('pds-multiselect', () => {
       expect(listbox.querySelector('.pds-multiselect__option--create')).toBeTruthy();
       expect(listbox.querySelector('.pds-multiselect__loading')).toBeTruthy();
       expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+      // The "Create" row can still be reached and chosen, so the listbox isn't marked busy.
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
     });
 
     it('keeps the load-more row while the next page loads', async () => {

@@ -1755,6 +1755,9 @@ export class PdsMultiselect {
     // The "Create" row isn't a result, so a list showing only it still waits on its options.
     const listsOptions = filteredOptions.some(option => !option.isCreateOption);
     const loadingRow = this.loading && !listsOptions;
+    // Busy only while there's no row to reach: a "Create" row can still be arrowed to and chosen, and some screen
+    // readers stop announcing a busy listbox.
+    const listboxBusy = this.loading && filteredOptions.length === 0;
     const valueArray = this.ensureValueArray();
     const hasSlottedEmpty = !!this.el.querySelector('[slot="empty"]');
     const hasSlottedLoading = !!this.el.querySelector('[slot="loading"]');
@@ -1808,7 +1811,7 @@ export class PdsMultiselect {
           id={`${this.componentId}-listbox`}
           ref={el => (this.listboxEl = el)}
           style={{ maxHeight: this.maxHeight }}
-          aria-busy={loadingRow ? 'true' : undefined}
+          aria-busy={listboxBusy ? 'true' : undefined}
           onScroll={this.handleScroll}
         >
           {/* Only while nothing is listed: a row above options already showing would push them down on every search. */}
