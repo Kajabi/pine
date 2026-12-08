@@ -75,7 +75,7 @@ function isInScrollView(el: HTMLElement): boolean {
  * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set.
  * @slot trigger-content - Custom content for the button trigger when customTriggerContent is true
  * @slot empty - Custom empty state message when no options match
- * @slot loading - Custom loading indicator
+ * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet, or above the listed options when there's no search field
  * @part button-trigger - Exposes the button trigger for styling. Appears only when `trigger` is `button`.
  * @part chip-trigger - Exposes the chip trigger for styling. Appears only when `trigger` is `chip`.
  * @part combobox - Exposes the outer container around the label, trigger and messages for styling.
@@ -357,7 +357,9 @@ export class PdsCombobox implements BasePdsProps {
   @Prop() fetchTimeout: number = 30000;
 
   /**
-   * Whether the component is currently loading async options.
+   * Whether the component is currently loading async options. While the list has no options to show, a loading
+   * indicator fills it. With the `input` trigger or `panel-search`, options already listed stay in place and a small
+   * indicator appears beside the search field; otherwise the indicator shows above them.
    */
   @Prop({ mutable: true }) loading: boolean = false;
 
@@ -514,6 +516,9 @@ export class PdsCombobox implements BasePdsProps {
   private validityAnchorEl?: HTMLElement;
   private isUpdatingFromSelection: boolean = false;
   private abortController?: AbortController;
+  // The page the current `async-url` request loads: a first page refreshes the listed options, a later one adds to them.
+  // State, so a search that replaces a next-page request while still loading moves the cue to the search.
+  @State() private fetchingPage?: number;
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -1212,8 +1217,14 @@ export class PdsCombobox implements BasePdsProps {
       window.clearTimeout(this.fetchTimeoutTimer);
       this.fetchTimeoutTimer = undefined;
     }
-    this.abortController?.abort();
+    // Only a request of its own: with none in flight, `loading` may be a consumer's own, still waiting on theirs.
+    if (this.abortController === undefined) return;
+    this.abortController.abort();
     this.abortController = undefined;
+    this.fetchingPage = undefined;
+    // The aborted request no longer counts as current, so its own cleanup leaves loading alone. Nothing else
+    // will end it: a reopen with options already listed doesn't fetch, and pagination waits on it.
+    this.loading = false;
   }
 
   /** The query behind the options loaded from `async-url`. */
@@ -1251,12 +1262,16 @@ export class PdsCombobox implements BasePdsProps {
       this.fetchTimeoutTimer = undefined;
     }
 
-    this.abortController = new AbortController();
+    // This request's own controller: a newer request replaces this.abortController, and once it has, this one's
+    // cleanup must leave the newer request's loading state and timeout alone.
+    const controller = new AbortController();
+    this.abortController = controller;
+    this.fetchingPage = page;
     this.loading = true;
 
     // Set up timeout for fetch request
     this.fetchTimeoutTimer = window.setTimeout(() => {
-      this.abortController?.abort();
+      controller.abort();
       this.fetchTimeoutTimer = undefined;
     }, this.fetchTimeout);
 
@@ -1276,7 +1291,7 @@ export class PdsCombobox implements BasePdsProps {
 
       const response = await fetch(url.toString(), {
         method: this.asyncMethod,
-        signal: this.abortController.signal,
+        signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -1287,7 +1302,7 @@ export class PdsCombobox implements BasePdsProps {
       });
 
       // Clear timeout on successful response
-      if (this.fetchTimeoutTimer !== undefined) {
+      if (this.abortController === controller && this.fetchTimeoutTimer !== undefined) {
         window.clearTimeout(this.fetchTimeoutTimer);
         this.fetchTimeoutTimer = undefined;
       }
@@ -1334,7 +1349,7 @@ export class PdsCombobox implements BasePdsProps {
 
     } catch (error) {
       // Clear timeout on error
-      if (this.fetchTimeoutTimer !== undefined) {
+      if (this.abortController === controller && this.fetchTimeoutTimer !== undefined) {
         window.clearTimeout(this.fetchTimeoutTimer);
         this.fetchTimeoutTimer = undefined;
       }
@@ -1343,7 +1358,12 @@ export class PdsCombobox implements BasePdsProps {
         console.error('PdsCombobox: Failed to fetch options', error);
       }
     } finally {
-      this.loading = false;
+      if (this.abortController === controller) {
+        // Settled, so it no longer counts as in flight: a later reset leaves a consumer's own loading alone.
+        this.abortController = undefined;
+        this.fetchingPage = undefined;
+        this.loading = false;
+      }
     }
   }
 
@@ -2936,9 +2956,15 @@ export class PdsCombobox implements BasePdsProps {
     if (changed) emitNativeChange(this.el);
   }
 
-  /** The row shown while options load: at the top of the list, or of a drilled-in group's options. */
-  private renderLoadingRow() {
-    if (!this.loading) return null;
+  /**
+   * The row shown while options load, at the top of the list or of a drilled-in group's options. While options are
+   * listed there, only when no search field shows a cue instead (a button or chip trigger without `panel-search`, or
+   * a drilled-in group): beside a search field, a row above the options would push them down on every search.
+   */
+  private renderLoadingRow(listsOptions: boolean) {
+    // The next page's cue is the load-more row. A first page reloading with no search to show the cue beside keeps
+    // this row: nothing is typed there, so nothing jumps per keystroke.
+    if (!this.loading || (listsOptions && (this.hasSearchCue || !this.reloadsFirstPage))) return null;
     const hasSlottedLoading = !this.usesBodyPortal && !!this.el.querySelector('[slot="loading"]');
     return (
       <li class="pds-combobox__loading" role="presentation">
@@ -2947,9 +2973,14 @@ export class PdsCombobox implements BasePdsProps {
     );
   }
 
-  /** The row after the last option while more can load, inside whatever scrolls them. */
-  private renderLoadMoreRow() {
-    if (!this.hasMore || this.loading) return null;
+  /**
+   * The row after the last option while more can load, inside whatever scrolls them. It stays while the next page
+   * loads, so the options above it keep their place.
+   */
+  private renderLoadMoreRow(listsOptions: boolean) {
+    if (!this.hasMore) return null;
+    // A search refreshing the first page isn't loading the next one, so the row waits for its answer.
+    if (this.loading && (!listsOptions || this.reloadsFirstPage)) return null;
     return (
       <li class="pds-combobox__load-more" role="presentation">
         <pds-loader size="var(--pine-dimension-sm)" />
@@ -3018,6 +3049,8 @@ export class PdsCombobox implements BasePdsProps {
         id={this.listboxId}
         aria-label={this.label || 'Options'}
         aria-multiselectable="false"
+        // Busy only while there's no row to reach: some screen readers stop announcing a busy list.
+        aria-busy={this.loading && !this.listsOptions ? 'true' : undefined}
         // Focusable but out of the tab order with panel search, so it can take focus when a
         // drilled-in group hides the field. Dropping it while focused would blur the list and close.
         tabIndex={withSearch ? -1 : undefined}
@@ -3029,7 +3062,7 @@ export class PdsCombobox implements BasePdsProps {
         }}
         onScroll={this.handleScroll}
       >
-        {!drilledIn && this.renderLoadingRow()}
+        {!drilledIn && this.renderLoadingRow(this.listsOptions)}
 
         {!this.loading && this.filteredItems.length === 0 && (
           <li class="pds-combobox__empty" role="presentation">
@@ -3043,7 +3076,7 @@ export class PdsCombobox implements BasePdsProps {
 
         {this.showsGroupedPanel ? this.renderGroupedPanel() : this.renderListboxItems(selectableOptions.length)}
 
-        {!drilledIn && this.renderLoadMoreRow()}
+        {!drilledIn && this.renderLoadMoreRow(this.listsOptions)}
       </ul>
     );
 
@@ -3304,7 +3337,44 @@ export class PdsCombobox implements BasePdsProps {
           onInput={this.onPanelSearchInput}
           onKeyDown={this.onPanelSearchKeyDown}
         />
+        {this.renderSearchLoader()}
       </div>
+    );
+  }
+
+  /** Whether the list shows any option, which the loading row, `aria-busy` and the search cue all go by. */
+  private get listsOptions() {
+    return this.filteredItems.some(item => item.tagName === 'OPTION');
+  }
+
+  /**
+   * Whether a search field shows, for the reload cue to sit beside: the input trigger or `panel-search`. A
+   * drilled-in group hides the panel search, so the list keeps its own loading row there.
+   */
+  private get hasSearchCue() {
+    return this.trigger === 'input' || (this.usesPanelSearch && !this.hidesPanelSearch);
+  }
+
+  /** Whether the loading is a first page refreshing the list (or the consumer's own), not the next page. */
+  private get reloadsFirstPage() {
+    return this.fetchingPage === undefined || this.fetchingPage === 1;
+  }
+
+  /** Whether options already listed are reloading: they stay put, so the cue sits by the search instead. */
+  private get reloadsListedOptions() {
+    return this.isOpen && this.loading && this.reloadsFirstPage && this.listsOptions;
+  }
+
+  /**
+   * A visual cue while listed options reload, beside the search rather than in the list, which stays put. Hidden
+   * from assistive tech: the loader is a live region and would announce every search.
+   */
+  private renderSearchLoader(extraClass?: string) {
+    if (!this.reloadsListedOptions) return null;
+    return (
+      <span class={`pds-combobox__search-loader${extraClass ? ` ${extraClass}` : ''}`} aria-hidden="true">
+        <pds-loader size="var(--pine-dimension-sm)" />
+      </span>
     );
   }
 
@@ -3504,9 +3574,9 @@ export class PdsCombobox implements BasePdsProps {
           </span>
         </div>
         <ul class="pds-combobox__drill-in-options" role="group" aria-label={group.label} onScroll={this.handleScroll}>
-          {this.renderLoadingRow()}
+          {this.renderLoadingRow(group.options.length > 0)}
           {this.renderGroupOptions(group)}
-          {this.renderLoadMoreRow()}
+          {this.renderLoadMoreRow(group.options.length > 0)}
         </ul>
       </li>
     );
@@ -3873,7 +3943,11 @@ export class PdsCombobox implements BasePdsProps {
                 autocomplete="off"
                 part="input"
               />
-              <pds-icon icon="enlarge" aria-hidden="true" class="pds-combobox__input-icon" />
+              {this.reloadsListedOptions ? (
+                this.renderSearchLoader('pds-combobox__input-icon')
+              ) : (
+                <pds-icon icon="enlarge" aria-hidden="true" class="pds-combobox__input-icon" />
+              )}
             </div>
           ) : this.trigger === 'chip' ? (
             <div

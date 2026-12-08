@@ -1,4 +1,4 @@
-import { newSpecPage } from '@stencil/core/testing';
+import { newSpecPage, SpecPage } from '@stencil/core/testing';
 import { PdsChip } from '../../pds-chip/pds-chip';
 import { PdsModal } from '../../pds-modal/pds-modal';
 import { PdsCombobox } from '../pds-combobox';
@@ -2471,6 +2471,247 @@ describe('pds-combobox', () => {
     });
   });
 
+  describe('async-url while a search loads', () => {
+    const people = [
+      { id: 'ada', text: 'Ada' },
+      { id: 'grace', text: 'Grace' },
+    ];
+
+    const setUp = async (attrs = '') => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="loading" label="Person" async-url="/api/people" ${attrs}></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      jest.spyOn(component, 'debouncedFetchAsyncOptions').mockImplementation(() => undefined);
+      return { page, component, root: page.root!.shadowRoot! };
+    };
+
+    const openWith = async (page: SpecPage, component: any, options: { id: string; text: string }[]) => {
+      (page.root as HTMLPdsComboboxElement).options = options;
+      await page.waitForChanges();
+      component.isOpen = true;
+      component.filterOptions();
+      await page.waitForChanges();
+    };
+
+    it('keeps listed options in place, with no loading row above them', async () => {
+      const { page, component, root } = await setUp();
+      await openWith(page, component, people);
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      const listbox = root.querySelector('[role="listbox"]')!;
+      expect(listbox.querySelector('.pds-combobox__loading')).toBeNull();
+      expect(listbox.firstElementChild!.getAttribute('role')).toBe('option');
+      expect(listbox.querySelectorAll('[role="option"]')).toHaveLength(2);
+      // Options stay reachable, so the list isn't marked busy, which some screen readers read as "don't announce".
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('fills an empty list with the loading row and marks it busy', async () => {
+      const { page, component, root } = await setUp();
+      await openWith(page, component, []);
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      const listbox = root.querySelector('[role="listbox"]')!;
+      expect(listbox.querySelector('.pds-combobox__loading')).not.toBeNull();
+      expect(listbox.getAttribute('aria-busy')).toBe('true');
+      expect(root.querySelector('.pds-combobox__search-loader')).toBeNull();
+    });
+
+    it('keeps the load-more row, and no search cue, while the next page loads', async () => {
+      const { page, component, root } = await setUp();
+      await openWith(page, component, people);
+      component.hasMore = true;
+      component.fetchingPage = 2;
+      component.loading = true;
+      await page.waitForChanges();
+
+      const listbox = root.querySelector('[role="listbox"]')!;
+      expect(listbox.lastElementChild!.classList.contains('pds-combobox__load-more')).toBe(true);
+      expect(root.querySelector('.pds-combobox__search-loader')).toBeNull();
+    });
+
+    // The last search's "more" belongs to its results: a new search loading its first page isn't loading the next.
+    it('drops the load-more row while a search refreshes the first page', async () => {
+      const { page, component, root } = await setUp();
+      await openWith(page, component, people);
+      component.hasMore = true;
+      component.fetchingPage = 1;
+      component.loading = true;
+      await page.waitForChanges();
+
+      expect(root.querySelector('.pds-combobox__load-more')).toBeNull();
+      expect(root.querySelector('.pds-combobox__search-loader')).not.toBeNull();
+    });
+
+    // With no search field there's nowhere beside it for the cue, and nothing typed to make the list jump.
+    it('keeps the loading row above listed options when there is no search field', async () => {
+      const { page, component, root } = await setUp('trigger="button" mode="select-only"');
+      await openWith(page, component, people);
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      const listbox = root.querySelector('[role="listbox"]')!;
+      expect(listbox.firstElementChild!.classList.contains('pds-combobox__loading')).toBe(true);
+      expect(listbox.hasAttribute('aria-busy')).toBe(false);
+      expect(root.querySelector('.pds-combobox__search-loader')).toBeNull();
+    });
+
+    // Without a request of its own in flight, `loading` may be the consumer's, still waiting on their fetch.
+    it("leaves a consumer's loading alone when it's moved out of the page", async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<div><pds-combobox component-id="own" label="Person"></pds-combobox></div>`,
+      });
+      const el = page.body.querySelector('pds-combobox') as HTMLPdsComboboxElement;
+      el.loading = true;
+      await page.waitForChanges();
+
+      el.remove();
+      await page.waitForChanges();
+
+      expect(el.loading).toBe(true);
+    });
+
+    // A cue beside the search, not in the list, which stays put. Hidden from assistive tech: the loader is a live
+    // region and would announce every search.
+    it("shows a spinner in place of the input trigger's search icon while listed options reload", async () => {
+      const { page, component, root } = await setUp();
+      await openWith(page, component, people);
+      expect(root.querySelector('.pds-combobox__input-wrapper .pds-combobox__input-icon')!.tagName).toBe('PDS-ICON');
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      const loader = root.querySelector('.pds-combobox__input-wrapper .pds-combobox__search-loader')!;
+      expect(loader).not.toBeNull();
+      expect(loader.classList.contains('pds-combobox__input-icon')).toBe(true);
+      expect(loader.getAttribute('aria-hidden')).toBe('true');
+      expect(loader.querySelector('pds-loader')!.getAttribute('size')).toBe('var(--pine-dimension-sm)');
+      expect(root.querySelector('.pds-combobox__input-wrapper pds-icon')).toBeNull();
+    });
+
+    it('shows the spinner beside the panel search field while listed options reload', async () => {
+      const { page, component, root } = await setUp('trigger="button" mode="select-only" panel-search');
+      await openWith(page, component, people);
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      const loader = root.querySelector('.pds-combobox__panel-search .pds-combobox__search-loader')!;
+      expect(loader).not.toBeNull();
+      expect(loader.getAttribute('aria-hidden')).toBe('true');
+      expect(loader.querySelector('pds-loader')!.getAttribute('size')).toBe('var(--pine-dimension-sm)');
+    });
+
+    // holdFetch's requests never settle on their own, so later tests get the real fetch back.
+    const realFetch = global.fetch;
+    afterEach(() => {
+      global.fetch = realFetch;
+    });
+
+    const holdFetch = () => {
+      const answers: (() => void)[] = [];
+      global.fetch = jest.fn((_url: string, init: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init.signal!.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+          answers.push(() => resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: 'ada', text: 'Ada' }] }) }));
+        }),
+      ) as unknown as typeof fetch;
+      return answers;
+    };
+
+    // A settled request is no longer in flight, so a reset afterwards leaves the consumer's own loading alone.
+    it("leaves a consumer's loading alone on a reset after its own request settled", async () => {
+      const answers = holdFetch();
+      const { page, component } = await setUp();
+
+      const request = component.fetchOptions('', 1);
+      answers[0]();
+      await request;
+      component.loading = true;
+      await page.waitForChanges();
+
+      component.formResetCallback();
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(true);
+    });
+
+    // A search replacing a next-page request keeps loading true, so only the page it loads can move the cue.
+    it('moves the cue to the search when a search replaces a next-page request', async () => {
+      holdFetch();
+      const { page, component, root } = await setUp('trigger="button" mode="select-only" panel-search');
+      await openWith(page, component, people);
+      component.hasMore = true;
+      component.currentPage = 1;
+
+      void component.fetchOptions('', 2);
+      await page.waitForChanges();
+      expect(root.querySelector('.pds-combobox__search-loader')).toBeNull();
+
+      void component.fetchOptions('a', 1);
+      await page.waitForChanges();
+
+      expect(root.querySelector('.pds-combobox__panel-search .pds-combobox__search-loader')).not.toBeNull();
+    });
+
+    // A newer search aborts the older one. The older one's cleanup must not end the newer one's loading state.
+    it('stays loading until the newest request settles', async () => {
+      const answers = holdFetch();
+      const { page, component } = await setUp();
+
+      const older = component.fetchOptions('a', 1);
+      const newer = component.fetchOptions('ad', 1);
+      await older;
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(true);
+
+      answers[1]();
+      await newer;
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(false);
+    });
+
+    // A reset aborts the request, so its own cleanup no longer counts as current. Loading has to end with the
+    // reset, or the next page never loads.
+    it('ends loading when a form reset cancels a page fetch, so the next page can load', async () => {
+      holdFetch();
+      const { page, component, root } = await setUp();
+      await openWith(page, component, people);
+      component.hasMore = true;
+      component.currentPage = 1;
+
+      const pageTwo = component.fetchOptions('', 2);
+      expect(component.loading).toBe(true);
+
+      component.formResetCallback();
+      await pageTwo;
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(false);
+
+      component.isOpen = true;
+      component.hasMore = true;
+      await page.waitForChanges();
+      const loadSpy = jest.fn();
+      page.root!.addEventListener('pdsComboboxLoadOptions', loadSpy);
+      const listbox = root.querySelector('[role="listbox"]') as HTMLElement;
+      Object.defineProperties(listbox, { scrollHeight: { value: 100 }, scrollTop: { value: 90 }, clientHeight: { value: 10 } });
+      listbox.dispatchEvent(new Event('scroll'));
+
+      expect(loadSpy).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.objectContaining({ page: 2 }) }));
+    });
+  });
+
   describe('async-url with the input trigger', () => {
     const setUp = async () => {
       const page = await newSpecPage({
@@ -3489,6 +3730,19 @@ describe('pds-combobox', () => {
     const groupNamed = (component: { optionEls: HTMLOptionElement[] }, label: string) =>
       component.optionEls.map(o => o.parentElement as HTMLOptGroupElement).find(g => g?.label === label)!;
 
+    // Drilled in, the panel search is hidden, and its reload cue with it, so the list keeps its loading row.
+    it('keeps the loading row in a drilled-in group while its options reload', async () => {
+      const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button" panel-search');
+      (root.querySelectorAll('.pds-combobox__group-row-trigger')[1] as HTMLElement).click();
+      await page.waitForChanges();
+      expect(root.querySelector('.pds-combobox__panel-search')).toBeNull();
+
+      component.loading = true;
+      await page.waitForChanges();
+
+      expect(root.querySelector('.pds-combobox__loading')).not.toBeNull();
+    });
+
     // Drilled in, the group's options scroll under the row back, so they're what loads more.
     it("loads more as a drilled-in group's options scroll near their end", async () => {
       const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button" async-url="/api/actions"');
@@ -3522,13 +3776,13 @@ describe('pds-combobox', () => {
       // Kept small: a taller row leaves keyboard users short of the scroll that loads the next page.
       expect(root.querySelector('.pds-combobox__load-more pds-loader')!.getAttribute('size')).toBe('var(--pine-dimension-sm)');
 
-      // Loading: the row heads the options, under the row back, never above it.
+      // Loading the next page: the group's options stay put, with no row above them, and the row after them stays.
+      component.fetchingPage = 2;
       component.loading = true;
       await page.waitForChanges();
-      expect(options().firstElementChild!.classList.contains('pds-combobox__loading')).toBe(true);
-      expect(root.querySelectorAll('.pds-combobox__loading')).toHaveLength(1);
-      expect(root.querySelector('.pds-combobox__loading pds-loader')!.getAttribute('size')).toBe('xs');
-      expect(root.querySelector('.pds-combobox__load-more')).toBeNull();
+      expect(options().firstElementChild!.classList.contains('pds-combobox__loading')).toBe(false);
+      expect(root.querySelector('.pds-combobox__loading')).toBeNull();
+      expect(options().lastElementChild!.classList.contains('pds-combobox__load-more')).toBe(true);
     });
 
     it('replaces the group list with the clicked group and a row back', async () => {
