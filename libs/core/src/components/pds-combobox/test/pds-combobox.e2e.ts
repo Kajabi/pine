@@ -5844,6 +5844,39 @@ describe('combobox keyboard paging', () => {
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
     await optionCount(40);
 
+    // Still on the option the keyboard reached once the page appends below it, before any other key.
+    const afterAppend = await page.$eval('pds-combobox', el => {
+      const root = el.shadowRoot!;
+      const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
+      const option = id ? Array.from(root.querySelectorAll('[role="option"]')).find(candidate => candidate.id === id) : undefined;
+      return option?.textContent?.trim() ?? null;
+    });
+    if (afterAppend !== 'Item 20') {
+      // What CI saw, for a failure that doesn't show up locally.
+      console.log(
+        'keyboard paging state',
+        JSON.stringify(
+          await page.$eval('pds-combobox', (el: any) => {
+            const instance = el;
+            const root = el.shadowRoot!;
+            const list = root.querySelector('[role="listbox"]')!;
+            const rect = list.getBoundingClientRect();
+            return {
+              open: instance.hasAttribute('open') || !!list,
+              activedescendant: root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant') ?? null,
+              highlightedClass: root.querySelector('.pds-combobox__option--highlighted')?.textContent?.trim() ?? null,
+              scrollY: window.scrollY,
+              viewport: [window.innerWidth, window.innerHeight],
+              listTop: rect.top,
+              listHeight: rect.height,
+              underPointerHint: document.elementFromPoint(window.innerWidth / 2, 40)?.tagName ?? null,
+            };
+          })
+        )
+      );
+    }
+    expect(afterAppend).toBe('Item 20');
+
     // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
     await page.keyboard.press('ArrowDown');
     await page.waitForChanges();
