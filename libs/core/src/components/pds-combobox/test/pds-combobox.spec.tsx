@@ -5778,19 +5778,36 @@ describe('pds-combobox required', () => {
   });
 
   it.each([
-    ['input', ''],
-    ['button', 'trigger="button" mode="select-only"'],
-    ['chip', 'trigger="chip" mode="select-only"'],
-  ])('renders the %s trigger the same with or without required', async (_, attributes) => {
+    ['input', 'true', ''],
+    ['button', 'true', 'trigger="button" mode="select-only"'],
+    ['chip', 'true', 'trigger="chip" mode="select-only"'],
+    ['button with panel-search', null, 'trigger="button" mode="select-only" panel-search'],
+    ['chip with panel-search', null, 'trigger="chip" mode="select-only" panel-search'],
+  ])('with required, renders the %s trigger the same apart from aria-required=%p', async (_, ariaRequired, attributes) => {
     const render = async (extra: string) => {
       const { root } = await newSpecPage({
         components: [PdsCombobox],
         html: `<pds-combobox component-id="animal" label="Animal" ${attributes} ${extra}><option value="cat">Cat</option></pds-combobox>`,
       });
-      return root.shadowRoot.innerHTML;
+      return root.shadowRoot;
     };
+    const required = await render('required');
+    const trigger = required.querySelector('#animal');
 
-    expect(await render('required')).toBe(await render(''));
+    expect(trigger.getAttribute('aria-required')).toBe(ariaRequired);
+    trigger.removeAttribute('aria-required');
+    expect(required.innerHTML).toBe((await render('')).innerHTML);
+  });
+
+  it('removes aria-required when required is turned off', async () => {
+    const { page } = await setUp();
+    const trigger = page.root.shadowRoot.querySelector('input');
+    expect(trigger.getAttribute('aria-required')).toBe('true');
+
+    page.root.required = false;
+    await page.waitForChanges();
+
+    expect(trigger.hasAttribute('aria-required')).toBe(false);
   });
 });
 

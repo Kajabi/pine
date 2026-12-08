@@ -4930,6 +4930,23 @@ describe('pds-combobox required', () => {
       el.shadowRoot!.querySelector(triggerSelector)!.getAttribute('aria-expanded'), selector)).toBe('false');
   });
 
+  it.each([
+    ['input', true, '', 'input'],
+    ['button', true, 'trigger="button" mode="select-only"', '.pds-combobox__button-trigger'],
+    ['chip', true, 'trigger="chip" mode="select-only"', '.pds-combobox__chip-trigger'],
+    ['button with panel-search', undefined, 'trigger="button" mode="select-only" panel-search', '.pds-combobox__button-trigger'],
+    ['chip with panel-search', undefined, 'trigger="chip" mode="select-only" panel-search', '.pds-combobox__chip-trigger'],
+  ])('exposes required on the %s trigger as %p, with no axe violations', async (_, required, attributes, selector) => {
+    const { page } = await setUp(`required ${attributes}`);
+    const trigger = await page.evaluateHandle(
+      (triggerSelector: string) => document.querySelector('pds-combobox')!.shadowRoot!.querySelector(triggerSelector) as HTMLElement,
+      selector,
+    );
+
+    expect((await page.accessibility.snapshot({ root: trigger, interestingOnly: false }))?.required).toBe(required);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
   it('moves its anchor to the new trigger when trigger changes after load', async () => {
     const { page } = await setUp();
 
