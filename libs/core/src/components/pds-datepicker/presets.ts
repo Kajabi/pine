@@ -136,10 +136,21 @@ export function resolvePresets(presets: string | DatepickerPreset[] | undefined,
   return resolved;
 }
 
-/** The first preset covering exactly this range. */
-export function matchPreset(presets: ResolvedPreset[], start: Date | null, end: Date | null): ResolvedPreset | undefined {
+/**
+ * The preset covering exactly this range. When more than one does, the one with the `preferred`
+ * key, and otherwise the first.
+ */
+export function matchPreset(
+  presets: ResolvedPreset[],
+  start: Date | null,
+  end: Date | null,
+  preferred?: string,
+): ResolvedPreset | undefined {
   if (!start || !end) return undefined;
-  return presets.find((preset) => preset.start.getTime() === start.getTime() && preset.end.getTime() === end.getTime());
+  const matches = presets.filter(
+    (preset) => preset.start.getTime() === start.getTime() && preset.end.getTime() === end.getTime(),
+  );
+  return matches.find((preset) => preset.key === preferred) ?? matches[0];
 }
 
 /** Whether a preset's whole range can be picked within `min` and `max`. */

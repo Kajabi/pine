@@ -19,6 +19,7 @@ export default {
     minuteIncrement: 1,
     monthDay: false,
     name: null,
+    preset: null,
     presets: null,
     range: false,
     placeholder: null,
@@ -33,6 +34,9 @@ export default {
     placement: {
       control: 'select',
       options: ['bottom-start', 'bottom', 'bottom-end', 'top-start', 'top', 'top-end'],
+    },
+    preset: {
+      control: 'text',
     },
     presets: {
       control: 'text',
@@ -71,6 +75,7 @@ const BaseTemplate = (args) => html`<pds-datepicker
   name=${ifDefined(args.name ?? undefined)}
   placeholder=${ifDefined(args.placeholder ?? undefined)}
   placement=${ifDefined(args.placement ?? undefined)}
+  preset=${ifDefined(args.preset ?? undefined)}
   presets=${ifDefined(args.presets ?? undefined)}
   ?range=${args.range}
   ?readonly=${args.readonly}

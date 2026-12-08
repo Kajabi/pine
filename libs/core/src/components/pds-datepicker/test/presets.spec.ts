@@ -75,6 +75,24 @@ describe('pds-datepicker presets', () => {
     expect(matchPreset(presets, d('2026-11-17'), null)).toBeUndefined();
   });
 
+  it('matches the preferred preset when more than one covers the range', () => {
+    const presets = resolvePresets(
+      [
+        { key: 'sprint', label: 'Sprint', start: '2026-03-02', end: '2026-03-08' },
+        { key: 'launch', label: 'Launch week', start: '2026-03-02', end: '2026-03-08' },
+        { key: 'today' },
+      ],
+      NOW,
+    );
+    const match = (preferred?: string) => matchPreset(presets, d('2026-03-02'), d('2026-03-08'), preferred)?.key;
+
+    expect(match()).toBe('sprint');
+    expect(match('launch')).toBe('launch');
+    // A key that isn't in the list, or whose days are other days, leaves the first.
+    expect(match('missing')).toBe('sprint');
+    expect(match('today')).toBe('sprint');
+  });
+
   it('checks a preset against min and max', () => {
     const [lastYear] = resolvePresets('last-year', NOW);
     expect(presetInRange(lastYear, d('2025-01-01'), null)).toBe(true);

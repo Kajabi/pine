@@ -11,7 +11,8 @@ export interface DatepickerChangeEventDetail {
   end?: string;
   /**
    * Range mode: the key of the preset the range matches, such as `last-30-days`, so a filter can
-   * keep the range relative to today.
+   * keep the range relative to today. When more than one preset covers the range, the one picked
+   * from the list or set with `preset`, and otherwise the first.
    */
   preset?: string;
 }

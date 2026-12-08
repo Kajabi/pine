@@ -1398,6 +1398,10 @@ export namespace Components {
          */
         "placement": PlacementType;
         /**
+          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports, until the user picks another; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker doesn't change it: take the picked preset from the change event, and set it along with `value`. Range mode with presets only.
+         */
+        "preset"?: string;
+        /**
           * Ranges listed beside the calendar in range mode. A comma-separated list of built-in keys (`today`, `yesterday`, `last-7-days`, `last-30-days`, `last-90-days`, `this-month`, `last-month`, `this-quarter`, `last-quarter`, `this-year`, `last-year`, `year-to-date`, `last-12-months`), or an array of `{ key, label?, startOffset?, endOffset?, start?, end? }` to relabel built-ins or add your own: `startOffset` and `endOffset` follow today, `start` and `end` are fixed days.
          */
         "presets"?: string | DatepickerPreset[];
@@ -5424,7 +5428,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsDatepickerCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  It doesn't emit when the value stays the same, when typed text isn't a date that can be picked, or when a form reset clears the date. This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one. When more than one preset covers the range, `preset` is the one picked from the list or set with the `preset` prop, and otherwise the first.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  It doesn't emit when the value stays the same, unless a different preset covering the same days was picked; when typed text isn't a date that can be picked; or when a form reset clears the date. This event will not emit when programmatically setting the `value` or `preset` property.
          */
         "onPdsDatepickerChange"?: (event: PdsDatepickerCustomEvent<DatepickerChangeEventDetail>) => void;
         /**
@@ -5445,6 +5449,10 @@ declare namespace LocalJSX {
           * @default 'bottom-start'
          */
         "placement"?: PlacementType;
+        /**
+          * The key of the preset the value was picked as, such as `this-month`. When more than one preset covers the value's days, it is the one the list marks and the change event reports, until the user picks another; without it, the first that does. A key that isn't in `presets`, or whose days aren't the value's, has no effect. The datepicker doesn't change it: take the picked preset from the change event, and set it along with `value`. Range mode with presets only.
+         */
+        "preset"?: string;
         /**
           * Ranges listed beside the calendar in range mode. A comma-separated list of built-in keys (`today`, `yesterday`, `last-7-days`, `last-30-days`, `last-90-days`, `this-month`, `last-month`, `this-quarter`, `last-quarter`, `this-year`, `last-year`, `year-to-date`, `last-12-months`), or an array of `{ key, label?, startOffset?, endOffset?, start?, end? }` to relabel built-ins or add your own: `startOffset` and `endOffset` follow today, `start` and `end` are fixed days.
          */
@@ -7574,6 +7582,7 @@ declare namespace LocalJSX {
         "periodLabel": string;
         "placeholder": string;
         "placement": PlacementType;
+        "preset": string;
         "presets": string | DatepickerPreset[];
         "presetsLabel": string;
         "previousMonthLabel": string;
