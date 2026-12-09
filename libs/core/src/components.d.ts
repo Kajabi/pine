@@ -2012,7 +2012,7 @@ export namespace Components {
          */
         "asyncUrl"?: string;
         /**
-          * Clears all selected values and resets the component. Works while disabled too, as setting a native control's value from script does.
+          * Clears all selected values and resets the component. Works while disabled too, as setting a native control's value from script does. Emits `pdsMultiselectChange` with empty `values` when something was selected or typed.
          */
         "clear": () => Promise<void>;
         /**
@@ -6229,7 +6229,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or removes a pill. Also emitted when `create-url` adds an option, and by `clear()` when something was selected or typed. `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values this change selected and deselected.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a native control's value from script doesn't.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user selects or deselects an option or removes a pill, when `create-url` adds and selects one, and when `clear()` empties it. `detail` has the selected values and options as `values` and `items`, and what this change selected and deselected as `added` and `removed`.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select multiple>`. It doesn't fire for `clear()`.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsMultiselectChange"?: (event: PdsMultiselectCustomEvent<MultiselectChangeEventDetail>) => void;
         /**
