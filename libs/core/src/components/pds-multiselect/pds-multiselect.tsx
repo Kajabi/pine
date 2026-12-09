@@ -190,7 +190,9 @@ export class PdsMultiselect {
   @Prop() disabled: boolean = false;
 
   /**
-   * URL endpoint for async data fetching.
+   * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without
+   * being filtered by their text again, so the endpoint can match a search on more than an option's text, such as
+   * its id.
    */
   @Prop() asyncUrl?: string;
 
@@ -921,7 +923,11 @@ export class PdsMultiselect {
 
   private getFilteredOptions(): MultiselectOption[] {
     const allOptions = this.getAllOptions();
-    const query = this.searchQuery.toLowerCase();
+    // async-url's results are listed as the server sent them, since it may match a search on more than the text
+    // shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside the search,
+    // until the new ones arrive: narrowing them by text would empty the list of anything matched otherwise.
+    const fromServer = !!this.asyncUrl && !this.options;
+    const query = fromServer ? '' : this.searchQuery.toLowerCase();
 
     const filtered = allOptions.filter(opt => {
       // Filter by search query only - don't filter out selected items
@@ -931,16 +937,18 @@ export class PdsMultiselect {
       return true;
     });
 
-    // Add create option if enabled and no matches found
-    if (this.createUrl && this.searchQuery.trim() && filtered.length === 0) {
-      return [{
-        id: '__create__',
-        text: this.searchQuery.trim(),
-        isCreateOption: true,
-      }];
+    // Offer to create the search when no listed option's text contains it.
+    const search = this.searchQuery.trim();
+    if (!this.createUrl || !search || filtered.some(opt => opt.text.toLowerCase().includes(search.toLowerCase()))) {
+      return filtered;
     }
 
-    return filtered;
+    const createRow: MultiselectOption = { id: '__create__', text: search, isCreateOption: true };
+    // Server results that matched the search otherwise, such as "Zebra" for "Zebras", keep it below them, but only
+    // once the server has answered this search: the results still listed are an earlier search's. A lone row stays
+    // put while the next search loads.
+    if (filtered.length === 0) return [createRow];
+    return fromServer && this.lastFetchedQuery === this.searchQuery ? [...filtered, createRow] : filtered;
   }
 
   private updateFormValue() {
