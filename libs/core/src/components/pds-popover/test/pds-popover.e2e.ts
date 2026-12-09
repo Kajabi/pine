@@ -666,6 +666,57 @@ describe('pds-popover', () => {
     });
   });
 
+  // Once the component has loaded on the page, a popover added and removed in one task runs
+  // disconnectedCallback before componentDidLoad.
+  describe('Added and removed in one task', () => {
+    const setUp = async () => {
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-popover component-id="loaded"><button slot="trigger">Loaded</button><p>Loaded content</p></pds-popover>
+        <div id="parent"></div>
+      `);
+      await page.evaluate(async () => {
+        const popover = document.createElement('pds-popover');
+        popover.setAttribute('component-id', 'early');
+        popover.innerHTML = '<button slot="trigger" id="early-trigger">Trigger</button><p>Early content</p>';
+        document.querySelector('#parent').append(popover);
+        popover.remove();
+        (window as unknown as { detached: Element }).detached = popover;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      await page.waitForChanges();
+      return page;
+    };
+
+    it('leaves no portal or focus style', async () => {
+      const page = await setUp();
+
+      expect(
+        await page.evaluate(() => document.querySelectorAll('#early-portal, style[data-pds-popover-focus="early-portal"]').length),
+      ).toBe(0);
+    });
+
+    it('builds its portal when put back, and opens from its trigger', async () => {
+      const page = await setUp();
+      await page.evaluate(() =>
+        document.querySelector('#parent').appendChild((window as unknown as { detached: Element }).detached),
+      );
+      await page.waitForChanges();
+
+      await page.click('#early-trigger');
+      await page.waitForChanges();
+
+      expect(
+        await page.evaluate(() => {
+          const portal = document.getElementById('early-portal');
+          return portal ? { shown: getComputedStyle(portal).display !== 'none', text: portal.textContent?.trim() } : null;
+        }),
+      ).toEqual({ shown: true, text: 'Early content' });
+      expect(await page.find('#early-trigger')).toEqualAttribute('aria-expanded', 'true');
+      expect(await page.evaluate(() => document.querySelectorAll('.pds-popover').length)).toBe(2);
+    });
+  });
+
   describe('Focus style escaping', () => {
     it('escapes a componentId with CSS-special characters so the focus style still applies and nothing extra leaks onto the page', async () => {
       const page = await newE2EPage();
