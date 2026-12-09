@@ -2880,6 +2880,53 @@ describe('pds-combobox', () => {
       expect(listedValues(component)).toEqual([]);
     });
 
+    // A failed or timed-out search leaves the last search's results listed under it, so they're filtered by label
+    // again, as they would be without async-url.
+    it("filters the last results by label when the typed search fails", async () => {
+      const { page, component } = await setUp();
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn(() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+      try {
+        component.lastFetchedQuery = 'ap';
+        component.internalOptions = [
+          { id: 'apple', text: 'Apple' },
+          { id: 'apricot', text: 'Apricot' },
+        ];
+        component.isOpen = true;
+        component.displayText = 'zeb';
+        component.updateOptionsFromAsync();
+        expect(listedValues(component)).toEqual(['apple', 'apricot']);
+
+        await component.fetchOptions('zeb', 1);
+        await page.waitForChanges();
+
+        expect(listedValues(component)).toEqual([]);
+        expect(component.loading).toBe(false);
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+
+    it('shows the loader beside the search while a typed search waits on its debounce', async () => {
+      const { page, component } = await setUp();
+      (component.debouncedFetchAsyncOptions as jest.Mock).mockRestore();
+      component.lastFetchedQuery = '';
+      component.internalOptions = [{ id: '7', text: 'Course' }];
+      component.updateOptionsFromAsync();
+      component.isOpen = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.pds-combobox__search-loader')).toBeNull();
+
+      component.displayText = 'tok-7';
+      component.debouncedFetchAsyncOptions('tok-7', 1);
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(false);
+      expect(page.root!.shadowRoot!.querySelector('.pds-combobox__search-loader')).not.toBeNull();
+      window.clearTimeout(component.fetchDebounceTimer);
+    });
+
     it("lists the server's results for the panel's search too", async () => {
       const { component } = await setUp('trigger="button" panel-search');
       component.panelQuery = 'tok-7';
