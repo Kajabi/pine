@@ -967,6 +967,21 @@ describe('pds-popover', () => {
         expect(trigger.getAttribute('aria-expanded')).toBe('true');
         expect(portal.querySelector('p')?.textContent).toBe('Content');
       });
+
+      it('binds hover listeners for an openOn set after it was put back before loading', async () => {
+        const { page, popover, connectedAtLoad } = await loadWhileTriggerLoads(popover => {
+          const parent = popover.parentNode!;
+          popover.remove();
+          parent.appendChild(popover);
+        });
+        expect(connectedAtLoad).toEqual([true]);
+        const spy = jest.spyOn(popover.querySelector('test-trigger')!, 'addEventListener');
+
+        popover.openOn = 'hover';
+        await page.waitForChanges();
+
+        expect(spy.mock.calls.map(([type]) => type)).toEqual(['pointerenter', 'pointerleave', 'focusout']);
+      });
     });
   });
 
