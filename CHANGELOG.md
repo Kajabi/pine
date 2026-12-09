@@ -1,3 +1,13 @@
+## 5.6.2 (2026-12-09)
+
+### Bug Fixes 🐛
+
+- **pds-multiselect:** keep a lone create row in place while an async search loads ([#1078](https://github.com/Kajabi/pine/pull/1078))
+
+### ❤️ Thank You
+
+- Quinton Jason
+
 ## 5.6.1 (2026-12-09)
 
 ### Bug Fixes 🐛
