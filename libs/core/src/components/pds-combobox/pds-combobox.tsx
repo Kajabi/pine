@@ -569,7 +569,6 @@ export class PdsCombobox implements BasePdsProps {
     // Moving the element reconnects it without rendering it again, after disconnectedCallback
     // removed its tooltips.
     this.syncTruncationTooltips();
-    if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
   }
 
   /**
@@ -646,11 +645,11 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   componentDidRender() {
-    // A render queued before removal would restart what disconnectedCallback tore down.
-    if (!this.el.isConnected) return;
-
     // A `trigger` change renders a new trigger element, which the browser's message has to point at.
     if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
+
+    // A render queued before removal would restart what disconnectedCallback tore down.
+    if (!this.el.isConnected) return;
 
     if (this.usesBodyPortal && this.isOpen) {
       this.syncBodyPortal();
