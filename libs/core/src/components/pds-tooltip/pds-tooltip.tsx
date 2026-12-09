@@ -290,18 +290,21 @@ export class PdsTooltip {
    */
   private async repositionPortal() {
     const anchor = this.determinePositioningAnchor();
+    const portal = this.portalEl;
 
-    if (anchor !== null && this.portalEl !== null) {
+    if (anchor !== null && portal !== null) {
       try {
-        const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, this.portalEl, {
+        const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, portal, {
           placement: this.placement,
           strategy: 'fixed',
           middleware: [offset(8), flip(), shift({ padding: 5 }), hide()],
         });
+        // The tooltip closed, or closed and reopened, while this position was computed.
+        if (portal !== this.portalEl) return;
 
         this.resolvedPlacement = computedPlacement as PlacementType;
 
-        Object.assign(this.portalEl.style, {
+        Object.assign(portal.style, {
           left: `${x}px`,
           top: `${y}px`,
           position: 'fixed',
@@ -310,16 +313,17 @@ export class PdsTooltip {
         });
 
         // Update CSS classes to match the resolved placement
-        this.portalEl.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
+        portal.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
       } catch (error) {
+        if (portal !== this.portalEl) return;
         console.warn('Failed to position tooltip:', error);
         this.resolvedPlacement = this.placement; // Fallback to requested placement
         // Fallback to basic positioning if floating UI fails
         const anchorRect = anchor.getBoundingClientRect();
-        this.portalEl.style.left = `${anchorRect.right + 8}px`;
-        this.portalEl.style.top = `${anchorRect.top}px`;
-        this.portalEl.style.position = 'fixed';
-        this.portalEl.style.visibility = '';
+        portal.style.left = `${anchorRect.right + 8}px`;
+        portal.style.top = `${anchorRect.top}px`;
+        portal.style.position = 'fixed';
+        portal.style.visibility = '';
       }
     }
   }
