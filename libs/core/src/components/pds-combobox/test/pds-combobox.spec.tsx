@@ -5952,6 +5952,22 @@ describe('pds-combobox removed while open', () => {
     expect({ readded, reopened: state() }).toEqual({ readded: { expanded: 'false', list: false }, reopened: open });
   });
 
+  it('shows the selected option again, not an uncommitted typed filter, once removed and added back', async () => {
+    const { page, host, input, component } = await openFruit('host');
+    const pear = host.querySelector('option[value="pear"]') as HTMLOptionElement;
+    component.setSelectedOption(pear);
+    component.value = 'pear';
+    component.displayText = 'pe';
+    await page.waitForChanges();
+
+    host.remove();
+    await page.waitForChanges();
+    page.body.appendChild(host);
+    await page.waitForChanges();
+
+    expect(input.value).toBe('Pear');
+  });
+
   // Browsers run disconnectedCallback after a one-operation move, with the element already back in the page; the
   // spec DOM runs it mid-move, before the element is back, so the move holds them and calls them in the browser's order.
   const move = (component: { el: HTMLElement; disconnectedCallback(): void; connectedCallback(): void }, to?: Element) => {
