@@ -364,12 +364,12 @@ export class PdsCombobox implements BasePdsProps {
   @Prop() formatResult?: (item: unknown) => ComboboxOption;
 
   /**
-   * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it. `detail`
+   * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail`
    * has `value`, the option's `value` as a string, or an empty string after `clear()`.
    *
-   * A native `change` event also fires from the component right after this one, so a `change` listener on the
-   * component, its form or the document hears it as it would a native `<select>`. It doesn't fire for `clear()` or a
-   * pick of the option already selected.
+   * A native `change` event also fires from the component right after this one, except for `clear()` or a pick of
+   * the option already selected, so a `change` listener on the component, its form or the document hears it as it
+   * would a native `<select>`.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
