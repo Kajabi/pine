@@ -5923,24 +5923,6 @@ describe('combobox highlight under a still pointer', () => {
 });
 
 describe('pds-combobox removed or moved while open', () => {
-  type Fruit = Window & { fruit: HTMLElement };
-
-  const state = (page: E2EPage) =>
-    page.evaluate(() => {
-      const combobox = (window as unknown as Fruit).fruit;
-      const trigger = combobox.shadowRoot!.querySelector('input')!;
-      const list =
-        combobox.shadowRoot!.querySelector('.pds-combobox__listbox') ??
-        document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox');
-      const shown = !!list && list.getBoundingClientRect().height > 0;
-      return {
-        expanded: trigger.getAttribute('aria-expanded'),
-        // 8px below the field, give or take the sub-pixel offset a move can leave.
-        besideField: shown ? Math.abs(list!.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom - 8) <= 1 : null,
-        portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
-      };
-    });
-
   const openFruit = async (mount: string) => {
     const page = await newE2EPage();
     await page.setContent(`
@@ -5953,47 +5935,58 @@ describe('pds-combobox removed or moved while open', () => {
       <div id="to" style="margin-top: 100px"></div>
     `);
     await page.waitForChanges();
-    await page.evaluate(() => {
-      (window as unknown as Fruit).fruit = document.querySelector('pds-combobox')!;
-    });
+    const fruit = (await page.$('pds-combobox'))!;
+    const state = () =>
+      page.evaluate((combobox: Element) => {
+        const trigger = combobox.shadowRoot!.querySelector('input')!;
+        const list =
+          combobox.shadowRoot!.querySelector('.pds-combobox__listbox') ??
+          document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox');
+        const shown = !!list && list.getBoundingClientRect().height > 0;
+        return {
+          expanded: trigger.getAttribute('aria-expanded'),
+          // 8px below the field, give or take the sub-pixel offset a move can leave.
+          besideField: shown ? Math.abs(list!.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom - 8) <= 1 : null,
+          portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
+        };
+      }, fruit);
+    const open = { expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 };
     await (await page.find('pds-combobox >>> input')).click();
     await page.waitForChanges();
-    expect(await state(page)).toEqual({ expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 });
-    return page;
+    expect(await state()).toEqual(open);
+    return { page, fruit, state, open };
   };
 
   it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
-    const page = await openFruit(mount);
+    const { page, fruit, state, open } = await openFruit(mount);
 
     // Chromium closes it on the focusout that removing its focused field fires; WebKit and Firefox fire none.
-    await page.evaluate(() => {
+    await page.evaluate((combobox: Element) => {
       const stop = (event: Event) => event.stopImmediatePropagation();
       window.addEventListener('focusout', stop, true);
-      (window as unknown as Fruit).fruit.remove();
+      combobox.remove();
       window.removeEventListener('focusout', stop, true);
-    });
+    }, fruit);
     await page.waitForChanges();
-    await page.evaluate(() => document.getElementById('to')!.appendChild((window as unknown as Fruit).fruit));
+    await page.evaluate((combobox: Element) => {
+      document.getElementById('to')!.appendChild(combobox);
+    }, fruit);
     await page.waitForChanges();
-    const readded = await state(page);
+    const readded = await state();
     await (await page.find('pds-combobox >>> input')).click();
     await page.waitForChanges();
 
-    expect({ readded, reopened: await state(page) }).toEqual({
-      readded: { expanded: 'false', besideField: null, portals: 0 },
-      reopened: { expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 },
-    });
+    expect({ readded, reopened: await state() }).toEqual({ readded: { expanded: 'false', besideField: null, portals: 0 }, reopened: open });
   });
 
   it.each(['host', 'body'])('stays open, with its list beside the field, when moved in one operation (%s mount)', async mount => {
-    const page = await openFruit(mount);
+    const { page, fruit, state, open } = await openFruit(mount);
 
-    await page.evaluate(() => {
-      const to = document.getElementById('to') as HTMLElement & { moveBefore(node: Node, child: Node | null): void };
-      to.moveBefore((window as unknown as Fruit).fruit, null);
-    });
+    await page.evaluate((combobox: Element) => {
+      (document.getElementById('to') as HTMLElement & { moveBefore(node: Node, child: Node | null): void }).moveBefore(combobox, null);
+    }, fruit);
     await page.waitForChanges();
 
-    expect(await state(page)).toEqual({ expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 });
+    expect(await state()).toEqual(open);
   });
 });
