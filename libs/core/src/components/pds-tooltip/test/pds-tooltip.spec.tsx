@@ -1076,6 +1076,158 @@ describe('pds-tooltip', () => {
     expect(page.body.querySelector('.pds-tooltip')).toHaveClass('pds-tooltip--is-open');
   });
 
+  it('leaves positioning on open to autoUpdate', async () => {
+    const autoUpdate = jest.spyOn(floatingUI, 'autoUpdate');
+    try {
+      const page = await newSpecPage({
+        components: [PdsTooltip],
+        html: `<pds-tooltip content="Help"><button>Trigger</button></pds-tooltip>`,
+      });
+      const tooltip = page.root as HTMLPdsTooltipElement;
+
+      tooltip.opened = true;
+      await page.waitForChanges();
+      expect(autoUpdate).toHaveBeenCalledWith(
+        tooltip.querySelector('.pds-tooltip__trigger'),
+        page.body.querySelector('.pds-tooltip'),
+        expect.any(Function),
+      );
+      expect(floatingUI.computePosition).toHaveBeenCalledTimes(1);
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      tooltip.opened = true;
+      await page.waitForChanges();
+      expect(autoUpdate).toHaveBeenCalledTimes(2);
+      expect(floatingUI.computePosition).toHaveBeenCalledTimes(2);
+    } finally {
+      autoUpdate.mockRestore();
+    }
+  });
+
+  describe('while its position is still being computed', () => {
+    type Position = { x: number; y: number; placement: string };
+    type HeldPosition = {
+      resolve: (position: Position & { middlewareData: object }) => void;
+      reject: (error: Error) => void;
+    };
+
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    const openWithPositionHeld = async () => {
+      const held: HeldPosition[] = [];
+      (floatingUI.computePosition as jest.Mock).mockImplementation(
+        () => new Promise((resolve, reject) => held.push({ resolve, reject })),
+      );
+      const page = await newSpecPage({
+        components: [PdsTooltip],
+        html: `<pds-tooltip content="Help" opened="true"><button>Trigger</button></pds-tooltip>`,
+      });
+      await page.waitForChanges();
+      return { page, held, tooltip: page.root as HTMLPdsTooltipElement };
+    };
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    const release = async (held: HeldPosition[], position: Position = { x: 100, y: 200, placement: 'bottom' }) => {
+      held.forEach(({ resolve }) => resolve({ ...position, middlewareData: {} }));
+      await settle();
+    };
+
+    it('logs nothing when it closes before the position arrives', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      await release(held);
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('logs nothing when it closes before positioning fails', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      held.forEach(({ reject }) => reject(new Error('positioning failed')));
+      await settle();
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns and sits beside its trigger when positioning fails while it is open', async () => {
+      const { page, held } = await openWithPositionHeld();
+
+      held.forEach(({ reject }) => reject(new Error('positioning failed')));
+      await settle();
+
+      const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+      expect(warn).toHaveBeenCalledWith('Failed to position tooltip:', expect.any(Error));
+      expect(portal.style.left).toBe('8px');
+      expect(portal.style.top).toBe('0px');
+    });
+
+    it('logs nothing when it is removed from the page before the position arrives', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+
+      tooltip.remove();
+      await page.waitForChanges();
+      await release(held);
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('keeps a late position from an earlier opening off the reopened tooltip', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+      const earlier = held.splice(0);
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      tooltip.opened = true;
+      await page.waitForChanges();
+      await release(held);
+      await release(earlier, { x: 900, y: 900, placement: 'top' });
+
+      const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+      expect(portal.style.left).toBe('100px');
+      expect(portal.style.top).toBe('200px');
+      expect(portal).toHaveClass('pds-tooltip--bottom');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('keeps a newer position when an earlier one from the same opening arrives after it', async () => {
+      const autoUpdate = jest.spyOn(floatingUI, 'autoUpdate');
+      try {
+        const { page, held } = await openWithPositionHeld();
+        const earlier = held.splice(0);
+        const update = autoUpdate.mock.calls[0][2];
+
+        update();
+        await release(held);
+        await release(earlier, { x: 900, y: 900, placement: 'top' });
+
+        const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+        expect(portal.style.left).toBe('100px');
+        expect(portal.style.top).toBe('200px');
+        expect(portal).toHaveClass('pds-tooltip--bottom');
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        autoUpdate.mockRestore();
+      }
+    });
+  });
+
   it('should handle tooltip creation and removal properly', async () => {
     const page = await newSpecPage({
       components: [PdsTooltip],
