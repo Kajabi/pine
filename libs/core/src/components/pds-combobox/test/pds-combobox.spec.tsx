@@ -3,6 +3,30 @@ import { PdsChip } from '../../pds-chip/pds-chip';
 import { PdsModal } from '../../pds-modal/pds-modal';
 import { PdsCombobox } from '../pds-combobox';
 
+// Spied on through the required module, the object the component reads `autoUpdate` from at call time.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const floatingUI = require('@floating-ui/dom');
+
+// The floating-ui positioning loops still running once trackPositioning() is on; teardown has to stop them all.
+const positioning = new Set<() => void>();
+const trackPositioning = () => {
+  const realAutoUpdate = floatingUI.autoUpdate;
+  jest.spyOn(floatingUI, 'autoUpdate').mockImplementation((...args: unknown[]) => {
+    const cleanup = realAutoUpdate(...args);
+    const stop = () => {
+      positioning.delete(stop);
+      cleanup();
+    };
+    positioning.add(stop);
+    return stop;
+  });
+};
+
+afterEach(() => {
+  positioning.forEach(stop => stop());
+  floatingUI.autoUpdate.mockRestore?.();
+});
+
 // Helper function to create mock options
 const createMockOption = (value: string, label: string, selected: boolean = false) => ({
   value,
@@ -2416,6 +2440,33 @@ describe('pds-combobox', () => {
       expect(option?.getAttribute('role')).toBe('option');
       expect(option?.getAttribute('aria-selected')).toBe('false');
     });
+
+    it('moves no focus onto an option opened from the keyboard in the same task it was removed in, once it is added back', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="fruit" label="Fruit" trigger="button" mode="select-only"></pds-combobox>`,
+      });
+      const host = page.root as HTMLPdsComboboxElement;
+      host.options = [
+        { id: 'apple', text: 'Apple' },
+        { id: 'pear', text: 'Pear' },
+      ];
+      await page.waitForChanges();
+
+      host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      host.remove();
+      // Lets the arrow-key open's deferred move to an option run while the combobox is still removed.
+      await new Promise(resolve => setTimeout(resolve));
+      await page.waitForChanges();
+      page.body.appendChild(host);
+      const options = Array.from(host.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]'));
+      expect(options).toHaveLength(2);
+      const focused = options.map(option => jest.spyOn(option, 'focus'));
+      host.label = 'Next fruit';
+      await page.waitForChanges();
+
+      expect(focused.map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+    });
   });
 
   describe('async options preselection', () => {
@@ -3304,6 +3355,20 @@ describe('pds-combobox', () => {
         'Remove a tag',
       ]);
       page.doc.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
+    });
+
+    it.each(['host', 'body'])('stops positioning the flyout when a render queued before removal runs afterwards, with dropdown-mount="%s"', async mount => {
+      trackPositioning();
+      const { page, component } = await openFlyoutPanel(`mode="select-only" dropdown-mount="${mount}"`);
+      component.openGroup = groupNamed(component, 'Tag');
+      await page.waitForChanges();
+      expect(positioning.size).toBe(mount === 'body' ? 2 : 1);
+
+      component.highlightedIndex = 0;
+      page.root!.remove();
+      await page.waitForChanges();
+
+      expect({ portals: page.doc.querySelectorAll('.pds-combobox-dropdown-portal').length, positioning: positioning.size }).toEqual({ portals: 0, positioning: 0 });
     });
 
     it('keeps two groups with the same label apart', async () => {
@@ -4374,6 +4439,19 @@ describe('pds-combobox', () => {
 
       expect(root.querySelector('.pds-combobox__flyout')).toBeNull();
       expect(root.querySelector('.pds-combobox__group-back')).not.toBeNull();
+    });
+
+    it('holds no drill height once a combobox removed in the same task it drilled in is added back', async () => {
+      const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button"');
+      const host = page.root as HTMLPdsComboboxElement;
+
+      component.openGroup = groupNamed(component, 'Tag');
+      host.remove();
+      await page.waitForChanges();
+      page.body.appendChild(host);
+
+      const listbox = root.querySelector('.pds-combobox__listbox') as HTMLElement;
+      expect({ held: listbox.classList.contains('pds-combobox__listbox--height-hold'), height: listbox.style.height }).toEqual({ held: false, height: '' });
     });
   });
 
@@ -5549,6 +5627,27 @@ describe('pds-combobox', () => {
 
       expect(component.panelQuery).toBe('');
     });
+
+    it('moves no focus into a panel opened in the same task it was removed in, once it is added back', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="searchy" label="Action" trigger="button" mode="select-only" panel-search></pds-combobox>`,
+      });
+      const host = page.root as HTMLPdsComboboxElement;
+      host.options = actions;
+      await page.waitForChanges();
+
+      host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!.click();
+      host.remove();
+      await page.waitForChanges();
+      page.body.appendChild(host);
+      expect(search(host.shadowRoot!)).not.toBeNull();
+      const focus = jest.spyOn(search(host.shadowRoot!), 'focus');
+      host.label = 'Next action';
+      await page.waitForChanges();
+
+      expect(focus).not.toHaveBeenCalled();
+    });
   });
 
   describe('dropdownMount body', () => {
@@ -5776,6 +5875,28 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
 
       expect(document.querySelector('.pds-combobox-dropdown-portal')).toBeNull();
+    });
+
+    it('leaves no list or positioning behind when a render queued before removal runs afterwards', async () => {
+      trackPositioning();
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="portal-removed" dropdown-mount="body" label="Pick">
+          <option value="a">A</option>
+          <option value="b">B</option>
+        </pds-combobox>`,
+      });
+      const input = page.root!.shadowRoot!.querySelector('input')!;
+      input.click();
+      await page.waitForChanges();
+      expect(positioning.size).toBe(1);
+
+      input.value = 'a';
+      input.dispatchEvent(new Event('input'));
+      page.root!.remove();
+      await page.waitForChanges();
+
+      expect({ portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length, positioning: positioning.size }).toEqual({ portals: 0, positioning: 0 });
     });
   });
 });
@@ -6231,6 +6352,28 @@ describe('pds-combobox truncate', () => {
     expect(tooltip(page)).not.toBeNull();
     await key(page, trigger, 'Escape');
     expect(tooltip(page)).toBeNull();
+  });
+
+  it.each(['host', 'body'])('opens no tooltip and watches no page scrolls when a render queued before removal runs afterwards, with dropdown-mount="%s"', async mount => {
+    const { page, shadow } = await render(`trigger="button" truncate dropdown-mount="${mount}"`);
+    const trigger = shadow.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+
+    await key(page, trigger, 'ArrowDown');
+    const listRoot = page.doc.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot ?? shadow;
+    listRoot.querySelectorAll<HTMLElement>('.pds-combobox__option-text').forEach(text => measure(text, 400, 150));
+    await key(page, trigger, 'ArrowDown');
+    expect(tooltip(page)).not.toBeNull();
+
+    const addListener = jest.spyOn(window, 'addEventListener');
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    page.root!.remove();
+    await page.waitForChanges();
+    await settle();
+
+    const scrollWatchers = addListener.mock.calls.filter(([type]) => type === 'scroll').length;
+    addListener.mockRestore();
+    const count = (selector: string) => page.doc.querySelectorAll(selector).length;
+    expect({ portals: count('.pds-combobox-dropdown-portal'), tooltips: count('.pds-truncation-tooltip'), scrollWatchers }).toEqual({ portals: 0, tooltips: 0, scrollWatchers: 0 });
   });
 
   it('shows no option tooltip without truncate', async () => {

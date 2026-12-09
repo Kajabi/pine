@@ -648,6 +648,15 @@ export class PdsCombobox implements BasePdsProps {
     // A `trigger` change renders a new trigger element, which the browser's message has to point at.
     if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
 
+    // A render queued before removal would restart what disconnectedCallback tore down.
+    if (!this.el.isConnected) {
+      // Settled as if focused, so the first render after it's added back doesn't pull focus into the list.
+      this.panelFocusEl = this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl;
+      this.pendingOptionFocus = false;
+      this.endHeightGlide();
+      return;
+    }
+
     if (this.usesBodyPortal && this.isOpen) {
       this.syncBodyPortal();
     }
