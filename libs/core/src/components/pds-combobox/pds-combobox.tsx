@@ -1366,7 +1366,6 @@ export class PdsCombobox implements BasePdsProps {
 
       // Update DOM options from async data
       this.updateOptionsFromAsync();
-      (window as any).__pdsTrace?.push(['fetched', page, this.keyboardPage, highlightedValue, this.highlightedIndex]);
       if (highlightedValue !== undefined) this.restoreHighlight(highlightedValue);
 
     } catch (error) {
@@ -1406,7 +1405,6 @@ export class PdsCombobox implements BasePdsProps {
   private restoreHighlight(value: string) {
     const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
     const index = selectable.findIndex(option => option.value === value);
-    (window as any).__pdsTrace?.push(['restore', value, index]);
     if (index < 0) return;
     this.highlightedIndex = index;
     this.pendingOptionFocus = true;
@@ -1718,7 +1716,6 @@ export class PdsCombobox implements BasePdsProps {
         }
       });
     }
-    (window as any).__pdsTrace?.push(['filterOptions', this.highlightedIndex, new Error().stack?.split('\n').slice(2,6).join(' | ')]);
     this.highlightedIndex = -1;
     this.highlightedGroup = null;
   }
@@ -2129,7 +2126,6 @@ export class PdsCombobox implements BasePdsProps {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        (window as any).__pdsTrace?.push(['down', this.highlightedIndex, (this.filteredItems.filter(i => i.tagName === 'OPTION')).length]);
         // If no option is highlighted, start at the first
         this.highlightOptionAt(selectableOptions, this.highlightedIndex < 0 ? 0 : this.highlightedIndex + 1);
         break;
@@ -2567,7 +2563,6 @@ export class PdsCombobox implements BasePdsProps {
     const target = this.usesPanelSearch ? (this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl) : this.triggerEl;
     if (!target) return;
     const id = this.activeDescendantId;
-    (window as any).__pdsTrace?.push(['aad', target.tagName, id, this.highlightedIndex]);
     if (id !== undefined) {
       target.setAttribute('aria-activedescendant', id);
     } else {
@@ -2703,11 +2698,40 @@ export class PdsCombobox implements BasePdsProps {
   };
 
   // Event handler for mouse enter on option
-  private onOptionMouseEnter = (event: Event) => {
-    const row = event.currentTarget as HTMLElement;
+  private onOptionMouseEnter = (event: MouseEvent) => {
+    const moved = this.pointerMoved(event);
+    // While the keys move the highlight, the list or page can scroll an option under a pointer that hasn't moved,
+    // and the browser reports that as an enter. Only moving the pointer takes the highlight back.
+    if (this.keyboardNavigating && !moved) return;
+    this.highlightOptionByPointer(event.currentTarget as HTMLElement);
+  };
+
+  private onOptionMouseMove = (event: MouseEvent) => {
+    if (this.pointerMoved(event) && this.keyboardNavigating) this.highlightOptionByPointer(event.currentTarget as HTMLElement);
+  };
+
+  /**
+   * Where the pointer last was over the component, in the viewport. A scroll moves what's under the pointer but not
+   * this, so an option the scroll brings under it reports the same place.
+   */
+  private pointerX?: number;
+  private pointerY?: number;
+
+  private trackPointer = (event: MouseEvent) => {
+    this.pointerMoved(event);
+  };
+
+  private pointerMoved(event: MouseEvent): boolean {
+    const moved = this.pointerX !== undefined && (this.pointerX !== event.clientX || this.pointerY !== event.clientY);
+    this.pointerX = event.clientX;
+    this.pointerY = event.clientY;
+    return moved;
+  }
+
+  private highlightOptionByPointer(row: HTMLElement) {
     this.highlightedIndex = Number(row.getAttribute('data-option-index'));
     this.keyboardNavigating = false;
-  };
+  }
 
   // Group rows in the flyout panel carry their group's index, as options carry theirs.
   private groupFromEvent(event: Event): HTMLOptGroupElement | null {
@@ -3079,7 +3103,6 @@ export class PdsCombobox implements BasePdsProps {
    * list to its bottom depends on the rows below it, and without `max-height` the list doesn't scroll at all.
    */
   private loadNextPage({ fromKeyboard = false } = {}) {
-    (window as any).__pdsTrace?.push(['loadNextPage', fromKeyboard, this.hasMore, this.loading, this.fetchDebounceTimer, this.currentPage, this.highlightedIndex]);
     if (!this.asyncUrl || !this.hasMore || this.loading) return;
     // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
     // search, which the next page of the old results mustn't replace.
@@ -3503,6 +3526,7 @@ export class PdsCombobox implements BasePdsProps {
         onMouseDown={this.onOptionMouseDown}
         onClick={this.onOptionClick}
         onMouseEnter={this.onOptionMouseEnter}
+        onMouseMove={this.onOptionMouseMove}
         onKeyDown={this.onOptionKeyDown}
       >
         {isLayout ? (
@@ -3972,7 +3996,7 @@ export class PdsCombobox implements BasePdsProps {
       .join(' ');
     const ariaRequired = this.required && !this.usesPanelSearch ? 'true' : undefined;
     return (
-      <Host aria-disabled={this.disabled ? 'true' : null}>
+      <Host aria-disabled={this.disabled ? 'true' : null} onMouseMove={this.trackPointer}>
         <div class="pds-combobox" tabIndex={-1} onFocusout={this.onComboboxFocusOut} part="combobox">
           {this.hasVisibleLabel && (
             <label
