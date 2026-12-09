@@ -1,3 +1,22 @@
+## 5.6.0 (2026-12-09)
+
+### Features 🚀
+
+- **pds-combobox:** add required and requiredMessage props ([#1069](https://github.com/Kajabi/pine/pull/1069))
+
+### Bug Fixes 🐛
+
+- **pds-combobox:** pass a supported size to the loading spinners ([#1073](https://github.com/Kajabi/pine/pull/1073))
+- **pds-combobox:** keep listed options in place while a search loads ([#1075](https://github.com/Kajabi/pine/pull/1075))
+- **pds-loader:** fall back to md when size isn't a known name or a CSS length ([#1074](https://github.com/Kajabi/pine/pull/1074))
+- **pds-multiselect:** keep listed options in place while async options load ([#1072](https://github.com/Kajabi/pine/pull/1072))
+- **pds-tooltip:** hide the tooltip while its trigger is scrolled out of view ([#1068](https://github.com/Kajabi/pine/pull/1068))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.5.0 (2026-12-08)
 
 ### Features 🚀

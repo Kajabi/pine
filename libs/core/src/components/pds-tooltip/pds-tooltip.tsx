@@ -1,4 +1,4 @@
-import { Component, Element, Host, Prop, State, h, Method, Watch } from '@stencil/core';
+import { Component, Element, Host, Prop, State, forceUpdate, h, Method, Watch } from '@stencil/core';
 import { PlacementType } from '@utils/types';
 import { classNamesOf, isStencilClass } from '@utils/keep-hydrated';
 import { findPortalTarget, isTopLayerInDocument, onTopLayerClose } from '@utils/portal-target';
@@ -118,6 +118,10 @@ export class PdsTooltip {
 
   connectedCallback() {
     this.hasCheckedReconnect = false;
+    // Stencil doesn't render on reconnect, so an open tooltip would stay without its portal.
+    // A hover or focus open closes instead: the pointer or focus has moved on by then.
+    if (this._isInteractiveOpen) this.handleHide();
+    else if (this.opened) forceUpdate(this);
   }
 
   disconnectedCallback() {
@@ -321,7 +325,8 @@ export class PdsTooltip {
   }
 
   private createPortal() {
-    if (this.portalEl !== null) return;
+    // A render queued before the host was removed still runs, after disconnectedCallback, so nothing would remove this portal.
+    if (this.portalEl !== null || !this.el.isConnected) return;
 
     this.portalEl = document.createElement('div');
     this.portalEl.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
