@@ -628,6 +628,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   disconnectedCallback() {
+    // Removed, it closes as when focus leaves it, before the teardown below cancels the refetch that closing queues.
+    // Moved in one operation (a DOM morph, or a framework reparenting it), it's already back in the page and stays open.
+    if (!this.el.isConnected) void this.close();
     if (this.deferredPortalTeardownId !== undefined) {
       clearTimeout(this.deferredPortalTeardownId);
       this.deferredPortalTeardownId = undefined;
