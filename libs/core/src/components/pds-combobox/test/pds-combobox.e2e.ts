@@ -5803,6 +5803,7 @@ describe('combobox keyboard paging', () => {
   // Without max-height the list doesn't scroll, so only the keyboard can ask for the next page.
   it('loads the next page when the keyboard reaches the last loaded option', async () => {
     const page = await newE2EPage();
+    await page.evaluateOnNewDocument(() => ((window as any).__pdsTrace = []));
     await page.setContent(
       '<pds-combobox component-id="paged" label="Items" async-url="/api/paged" debounce="0"></pds-combobox>'
     );
@@ -5852,7 +5853,8 @@ describe('combobox keyboard paging', () => {
       const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
       return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
     });
-    expect(highlighted).toBe('Item 21');
+    const trace = await page.evaluate(() => JSON.stringify((window as any).__pdsTrace.filter((t: unknown[]) => t[0] !== 'down' || (t[1] as number) >= 17)));
+    expect({ highlighted, pages, trace }).toEqual({ highlighted: 'Item 21', pages: ['1', '2'], trace });
 
     expect(pages).toEqual(['1', '2']);
     expect(formatViolations(await runAxe(page))).toBe('');
