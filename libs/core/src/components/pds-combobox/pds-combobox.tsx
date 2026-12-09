@@ -1366,6 +1366,7 @@ export class PdsCombobox implements BasePdsProps {
 
       // Update DOM options from async data
       this.updateOptionsFromAsync();
+      (window as any).__pdsTrace?.push(['fetched', page, this.keyboardPage, highlightedValue, this.highlightedIndex]);
       if (highlightedValue !== undefined) this.restoreHighlight(highlightedValue);
 
     } catch (error) {
@@ -1405,6 +1406,7 @@ export class PdsCombobox implements BasePdsProps {
   private restoreHighlight(value: string) {
     const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
     const index = selectable.findIndex(option => option.value === value);
+    (window as any).__pdsTrace?.push(['restore', value, index]);
     if (index < 0) return;
     this.highlightedIndex = index;
     this.pendingOptionFocus = true;
@@ -1716,6 +1718,7 @@ export class PdsCombobox implements BasePdsProps {
         }
       });
     }
+    (window as any).__pdsTrace?.push(['filterOptions', this.highlightedIndex, new Error().stack?.split('\n').slice(2,6).join(' | ')]);
     this.highlightedIndex = -1;
     this.highlightedGroup = null;
   }
@@ -2126,6 +2129,7 @@ export class PdsCombobox implements BasePdsProps {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
+        (window as any).__pdsTrace?.push(['down', this.highlightedIndex, (this.filteredItems.filter(i => i.tagName === 'OPTION')).length]);
         // If no option is highlighted, start at the first
         this.highlightOptionAt(selectableOptions, this.highlightedIndex < 0 ? 0 : this.highlightedIndex + 1);
         break;
@@ -3074,6 +3078,7 @@ export class PdsCombobox implements BasePdsProps {
    * list to its bottom depends on the rows below it, and without `max-height` the list doesn't scroll at all.
    */
   private loadNextPage({ fromKeyboard = false } = {}) {
+    (window as any).__pdsTrace?.push(['loadNextPage', fromKeyboard, this.hasMore, this.loading, this.fetchDebounceTimer, this.currentPage, this.highlightedIndex]);
     if (!this.asyncUrl || !this.hasMore || this.loading) return;
     // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
     // search, which the next page of the old results mustn't replace.
