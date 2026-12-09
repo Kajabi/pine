@@ -4440,6 +4440,19 @@ describe('pds-combobox', () => {
       expect(root.querySelector('.pds-combobox__flyout')).toBeNull();
       expect(root.querySelector('.pds-combobox__group-back')).not.toBeNull();
     });
+
+    it('holds no drill height once a combobox removed in the same task it drilled in is added back', async () => {
+      const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button"');
+      const host = page.root as HTMLPdsComboboxElement;
+
+      component.openGroup = groupNamed(component, 'Tag');
+      host.remove();
+      await page.waitForChanges();
+      page.body.appendChild(host);
+
+      const listbox = root.querySelector('.pds-combobox__listbox') as HTMLElement;
+      expect({ held: listbox.classList.contains('pds-combobox__listbox--height-hold'), height: listbox.style.height }).toEqual({ held: false, height: '' });
+    });
   });
 
   describe('field and empty-state copy', () => {
