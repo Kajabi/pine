@@ -2567,6 +2567,7 @@ export class PdsCombobox implements BasePdsProps {
     const target = this.usesPanelSearch ? (this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl) : this.triggerEl;
     if (!target) return;
     const id = this.activeDescendantId;
+    (window as any).__pdsTrace?.push(['aad', target.tagName, id, this.highlightedIndex]);
     if (id !== undefined) {
       target.setAttribute('aria-activedescendant', id);
     } else {
