@@ -1,4 +1,4 @@
-import { Component, Element, Event, EventEmitter, forceUpdate, h, Host, Prop, State, Watch, Method } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, h, Host, Prop, State, Watch, Method } from '@stencil/core';
 import type { BasePdsProps } from '@utils/interfaces';
 import { assignDescription, emitNativeChange, isSpecTest, messageId } from '../../utils/form';
 import type { ChipSentimentType } from '@utils/types';
@@ -567,9 +567,15 @@ export class PdsCombobox implements BasePdsProps {
       this.internals = this.el.attachInternals();
     }
     // Moving the element reconnects it without rendering it again, after disconnectedCallback
-    // removed its tooltips and body portal.
+    // removed its tooltips.
     this.syncTruncationTooltips();
-    if (this.isOpen) forceUpdate(this);
+    // Still open after a move, the list follows the trigger into its dialog, if any, and autoUpdate
+    // starts again on the scroll containers around it now.
+    if (this.isOpen && this.portalEl !== null) {
+      this.ensureBodyPortal();
+      this.stopBodyPortalAutoUpdate();
+      this.startBodyPortalAutoUpdate();
+    }
   }
 
   /**
@@ -629,8 +635,13 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   disconnectedCallback() {
+    this.triggerTooltip.destroy();
+    this.cancelKeyboardTooltipTimer();
+    this.watchPageScroll(false);
+    this.syncOptionTooltips([]);
     // Moved in one operation, it's already back in the page and stays open.
-    if (!this.el.isConnected) void this.close();
+    if (this.el.isConnected) return;
+    void this.close();
     if (this.deferredPortalTeardownId !== undefined) {
       clearTimeout(this.deferredPortalTeardownId);
       this.deferredPortalTeardownId = undefined;
@@ -641,10 +652,6 @@ export class PdsCombobox implements BasePdsProps {
     this.clearAsyncFetchState();
     this.removeBodyPortal();
     this.flyout.reset();
-    this.triggerTooltip.destroy();
-    this.cancelKeyboardTooltipTimer();
-    this.watchPageScroll(false);
-    this.syncOptionTooltips([]);
   }
 
   componentDidRender() {
