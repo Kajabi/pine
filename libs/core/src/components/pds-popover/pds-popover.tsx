@@ -566,8 +566,8 @@ export class PdsPopover {
   }
 
   private createPortal() {
-    // Only disconnectedCallback removes the portal, and componentDidLoad runs after it for a popover
-    // that was removed before it loaded.
+    // componentDidLoad runs after disconnectedCallback for a popover removed before it loaded, and then
+    // nothing would remove this portal.
     if (this.portalEl !== null || !this.el.isConnected) return;
 
     this.portalEl = document.createElement('div');
