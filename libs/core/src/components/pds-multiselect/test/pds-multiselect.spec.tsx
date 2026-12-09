@@ -4327,6 +4327,10 @@ describe('pds-multiselect load-more row', () => {
 // The server may match a search on more than an option's text, such as its id, so its results for the current
 // search aren't filtered by the text again.
 describe('pds-multiselect async-url results for the current search', () => {
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
   const setUp = async (attributes = 'async-url="/api/offers"') => {
     const page = await newSpecPage({
       components: [PdsMultiselect],
@@ -4348,9 +4352,9 @@ describe('pds-multiselect async-url results for the current search', () => {
   });
 
   // Narrowing them by text would empty the list of anything the server matched otherwise, flashing "No options
-  // found" or a "Create" row for a search it's about to answer.
+  // found" for a search it's about to answer.
   it('keeps the last results listed while typed ahead of them, until the new results arrive', async () => {
-    const { component } = await setUp('async-url="/api/offers" create-url="/api/offers"');
+    const { component } = await setUp();
     component.internalOptions = [
       { id: '7', text: 'Course' },
       { id: '8', text: 'Coaching' },
@@ -4403,14 +4407,50 @@ describe('pds-multiselect async-url results for the current search', () => {
     expect(listedIds(component)).toEqual(['1', '__create__']);
   });
 
-  it("offers no create row while the results listed are an earlier search's", async () => {
+  // Typing a new tag and pressing Enter right away creates it, even with an earlier search's results listed.
+  it("leads with the create row while the results listed are an earlier search's", async () => {
     const { component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
     component.internalOptions = [{ id: '1', text: 'Zebra' }];
     component.lastFetchedQuery = 'Zeb';
     component.searchQuery = 'Zebras';
     component.searchOnItsWay = 'Zebras';
 
-    expect(listedIds(component)).toEqual(['1']);
+    expect(listedIds(component)).toEqual(['__create__', '1']);
+  });
+
+  it('moves a highlighted create row below the results once they arrive, so Enter still creates', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: '2', text: 'Zebra stripes' }] }) }),
+    ) as unknown as typeof fetch;
+    const { page, component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
+    component.internalOptions = [{ id: '1', text: 'Zebra' }];
+    component.lastFetchedQuery = 'Zeb';
+    component.searchQuery = 'Zebras';
+    component.searchOnItsWay = 'Zebras';
+    component.highlightedIndex = 0;
+
+    await component.fetchOptions('Zebras', 1);
+    await page.waitForChanges();
+
+    expect(listedIds(component)).toEqual(['2', '__create__']);
+    expect(component.highlightedIndex).toBe(1);
+  });
+
+  it('shows the loader beside the search while a typed search waits on its debounce', async () => {
+    const { page, component } = await setUp();
+    component.internalOptions = [{ id: '7', text: 'Course' }];
+    component.lastFetchedQuery = '';
+    component.isOpen = true;
+    await page.waitForChanges();
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+
+    component.searchQuery = 'tok-7';
+    component.debouncedFetchAsyncOptions('tok-7', 1);
+    await page.waitForChanges();
+
+    expect(component.loading).toBe(false);
+    expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).not.toBeNull();
+    window.clearTimeout(component.fetchDebounceTimer);
   });
 
   it("offers no create row when a result's text contains the search", async () => {
