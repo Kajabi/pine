@@ -102,6 +102,7 @@ Write each example as a `DocCanvas` with both sources, and the same markup as it
 - Keep the wording consumer-neutral: describe Pine's behavior, not a particular app or framework that uses it.
 - Write every link outside a `DocCanvas` as markdown, on any docs page: `[text](#heading)` for a heading on the same page, `[text](/docs/<id>)` for another Storybook page and `[text](https://…)` for another site. Storybook styles them like `pds-link`, and gives links to other sites the external-link icon and a new tab. Don't write `<pds-link>` or `<a>` in prose. Links in JSDoc are the exception: the Properties tables render them outside MDX, so they get the same look, but a link to another site opens in the same tab, without the icon.
 - Everything below `<!-- Auto Generated Below -->` in `readme.md` is generated. To change a prop, event or method description there, edit the JSDoc in the `.tsx` and rebuild.
+- Each `@Prop`, `@Event` and `@Method` description says what the member does in 1–3 sentences, and for a prop its values and when to pick each, because the Pine MCP returns every description in one `get_pine_component` api response, capped at 15,000 characters. How it works, edge cases and other behavior details go in the component's MDX: in the matching example section, in `## Form Integration` for a form control's events and validation, or in a `## Technical notes` section. The [docs check](#docs-check) fails a description over 700 characters.
 
 ### Docs as data (`docs-content.json`)
 
@@ -140,6 +141,7 @@ It doesn't check fenced code blocks in prose.
 Each component's JSDoc, from `docs.json` and the component's `.tsx`:
 
 - **missing-description**: a prop, event or method with no description. Deprecated members are skipped.
+- **long-description**: a prop, event or method description over 700 characters, deprecated or not. See [Writing component docs](#writing-component-docs) for what belongs in the JSDoc and what belongs in the MDX.
 - **undocumented-slot**: a `<slot>` in the component's JSX with no `@slot` line. Document the default slot as `@slot (default) - …`.
 - **undocumented-part**: a name in a JSX `part="…"` with no `@part` line.
 - **wrong-default**: an `@defaultValue` or `@default` that contradicts the prop's default in code by naming another of the prop's fixed set of strings, another number, or the other of `true` and `false`. Quotes and whitespace don't count.

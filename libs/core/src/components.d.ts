@@ -5175,7 +5175,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user picks an option, with a click or with `Enter` on the highlighted option (or `Space`, on the `button` and `chip` triggers), even the option already selected. `detail` has `value`, the option's `value` as a string. `clear()` emits it too, with an empty `value`, when something was selected or typed. Typing in the field only filters the list and doesn't emit it.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`. Like a native `<select>`, it doesn't fire when the user picks the option already selected. `clear()` doesn't fire it either, as setting a native control's value from script doesn't.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail` has `value`, the option's `value` as a string, or an empty string after `clear()`.  A native `change` event also fires from the component right after this one, except for `clear()` or a pick of the option already selected, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<{ value: string }>) => void;
         /**
@@ -5448,7 +5448,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsDatepickerCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user changes the value: by picking a day, typing a date or range and pressing `Enter` or leaving the field, or with the clear button. In the calendar, a range waits for Apply, or with `auto-apply` for its end or a preset, and a date with `time-picker` waits for Apply. `detail` has `value`, as `YYYY-MM-DD`, `YYYY-MM-DDTHH:mm` with `time-picker`, `--MM-DD` with `month-day`, or an empty string when cleared. In range mode `value` is `start/end`, and `detail` also has `start`, `end` and `preset`, the key of the preset the range matches, when it matches one. When more than one preset covers the range, `preset` is the one picked from the list or set with the `preset` prop, and otherwise the first.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  It doesn't emit when the value stays the same, unless a different preset covering the same days was picked; when typed text isn't a date that can be picked; or when a form reset clears the date. This event will not emit when programmatically setting the `value` or `preset` property.
+          * Emitted when the user picks, types or clears a date; `detail` has `value`, as the form submits it or an empty string when cleared, and for a picked or typed range also `start`, `end` and `preset`, the key of the preset the range matches, if any.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  This event will not emit when programmatically setting the `value` or `preset` property.
          */
         "onPdsDatepickerChange"?: (event: PdsDatepickerCustomEvent<DatepickerChangeEventDetail>) => void;
         /**
@@ -6229,7 +6229,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user selects or deselects an option, with a click or with `Enter` on the highlighted option, or removes a pill. Also emitted when `create-url` adds an option, and by `clear()` when something was selected or typed. `detail` has `values`, the selected values; `items`, the selected options; and `added` and `removed`, the values this change selected and deselected.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<select multiple>`. `clear()` doesn't fire it, as setting a native control's value from script doesn't.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user selects or deselects an option or removes a pill, when `create-url` adds and selects one, and when `clear()` empties it; `detail` has the selected values and options as `values` and `items`, and what this change selected and deselected as `added` and `removed`.  A native `change` event also fires from the component right after this one, except for `clear()`, so a `change` listener on the component, its form or the document hears it as it would a native `<select multiple>`.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsMultiselectChange"?: (event: PdsMultiselectCustomEvent<MultiselectChangeEventDetail>) => void;
         /**
