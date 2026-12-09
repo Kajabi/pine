@@ -655,8 +655,7 @@ export class PdsMultiselect {
 
   /**
    * Clears all selected values and resets the component. Works while disabled too, as setting a
-   * native control's value from script does. Emits `pdsMultiselectChange` with empty `values` when
-   * something was selected or typed.
+   * native control's value from script does.
    */
   @Method()
   async clear() {
