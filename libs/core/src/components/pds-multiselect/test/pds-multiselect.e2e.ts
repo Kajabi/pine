@@ -2415,8 +2415,8 @@ describe('pds-multiselect async search with options listed', () => {
     held.forEach(answer => answer());
   });
 
-  // With create-url, text matching nothing loaded lists only the "Create" row while the search loads. It stays where
-  // the options were, as they would, instead of a loading row pushing it down on every keystroke.
+  // With create-url, a search the server found nothing for lists only the "Create" row. While the next keystroke's
+  // search loads, it stays where the options were instead of a loading row pushing it down.
   it('keeps a lone "Create" row in place while a search loads', async () => {
     const page = await newE2EPage();
     await page.setContent(`
@@ -2437,7 +2437,7 @@ describe('pds-multiselect async search with options listed', () => {
       const search = (url.searchParams.get('search') ?? '').toLowerCase();
       const body = JSON.stringify({ results: tagOptions.filter(option => option.text.toLowerCase().includes(search)) });
       const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
-      if (search === '') answer();
+      if (search === '' || search === 'z') answer();
       else held.push(answer);
     });
 
@@ -2459,11 +2459,15 @@ describe('pds-multiselect async search with options listed', () => {
     );
     const before = await firstRow();
 
-    await page.keyboard.type('zq');
-    for (let tries = 0; tries < 50 && held.length < 2; tries++) await settle(20);
+    await page.keyboard.type('z');
+    await page.waitForFunction(() =>
+      document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('[role="option"].pds-multiselect__option--create')
+    );
+    await page.keyboard.type('q');
+    for (let tries = 0; tries < 50 && held.length === 0; tries++) await settle(20);
     await page.waitForChanges();
 
-    expect(held.length).toBeGreaterThan(0);
+    expect(held.length).toBe(1);
     expect(await firstRow()).toEqual({ top: before.top, create: true, loadingRow: false, searchLoader: true });
     expect(await axeViolations(page)).toBe('');
 
@@ -2599,5 +2603,39 @@ describe('multiselect highlight under a still pointer', () => {
 
     expect(underPointer).not.toBe('items-option-16');
     expect(await highlighted(page)).toBe(underPointer);
+  });
+});
+
+// The server may match a search on more than an option's text, such as its id, so the multiselect lists what it
+// returned for the search rather than filtering it by the text again.
+describe('multiselect async-url results for the current search', () => {
+  it('lists a result the server matched on something other than its text', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-multiselect component-id="offers" label="Offers" async-url="/api/offers" debounce="0"></pds-multiselect>'
+    );
+    await page.waitForSelector('pds-multiselect.hydrated');
+
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/offers') {
+        void request.continue();
+        return;
+      }
+      const search = url.searchParams.get('search') ?? '';
+      const results = search === '' || search === 'tok-7' ? [{ id: '7', text: 'Course' }] : [];
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+    });
+
+    await openBuiltInTrigger(page);
+    await page.keyboard.type('tok-7');
+    await page.waitForFunction(() => {
+      const options = document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]');
+      // An option's text is its checkbox's label.
+      return Array.from(options).some(option => (option.querySelector('pds-checkbox') as HTMLPdsCheckboxElement | null)?.label === 'Course');
+    });
+
+    expect(await axeViolations(page)).toBe('');
   });
 });

@@ -4287,7 +4287,9 @@ describe('pds-multiselect keyboard paging', () => {
   it("doesn't ask while the highlight is on the Create row", async () => {
     hangingFetch();
     const { page, loadSpy, press } = await setUp('async-url="/api/tags" create-url="/api/tags" debounce="0"');
+    // The server found nothing for the search, so only the "Create" row is listed.
     page.rootInstance.searchQuery = 'zed';
+    page.rootInstance.internalOptions = [];
     await page.waitForChanges();
 
     await press(1);
@@ -4319,5 +4321,89 @@ describe('pds-multiselect load-more row', () => {
 
     const row = page.root.shadowRoot.querySelector('.pds-multiselect__load-more');
     expect(row.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+// The server may match a search on more than an option's text, such as its id, so its results for the current
+// search aren't filtered by the text again.
+describe('pds-multiselect async-url results for the current search', () => {
+  const setUp = async (attributes = 'async-url="/api/offers"') => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="offers" ${attributes}></pds-multiselect>`,
+    });
+    return { page, component: page.rootInstance };
+  };
+
+  const listedIds = (component: { getFilteredOptions: () => { id: string }[] }) =>
+    component.getFilteredOptions().map(option => option.id);
+
+  it('lists the results the server returned for the search, matched on something other than their text', async () => {
+    const { component } = await setUp();
+    component.internalOptions = [{ id: '7', text: 'Course' }];
+    component.searchQuery = 'tok-7';
+    component.lastFetchedQuery = 'tok-7';
+
+    expect(listedIds(component)).toEqual(['7']);
+  });
+
+  // Narrowing them by text would empty the list of anything the server matched otherwise, flashing "No options
+  // found" or a "Create" row for a search it's about to answer.
+  it('keeps the last results listed while typed ahead of them, until the new results arrive', async () => {
+    const { component } = await setUp('async-url="/api/offers" create-url="/api/offers"');
+    component.internalOptions = [
+      { id: '7', text: 'Course' },
+      { id: '8', text: 'Coaching' },
+    ];
+    component.lastFetchedQuery = 'tok-7';
+    component.searchQuery = 'tok-70';
+
+    expect(listedIds(component)).toEqual(['7', '8']);
+  });
+
+  it('offers to create the search when the server found nothing for it', async () => {
+    const { component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
+    component.internalOptions = [];
+    component.searchQuery = 'Zebra';
+    component.lastFetchedQuery = 'Zebra';
+
+    expect(component.getFilteredOptions()).toEqual([{ id: '__create__', text: 'Zebra', isCreateOption: true }]);
+  });
+
+  it('filters options it was given by text, even with async-url set', async () => {
+    const { component } = await setUp();
+    component.options = [{ id: '7', text: 'Course' }];
+    component.searchQuery = 'tok-7';
+    component.lastFetchedQuery = 'tok-7';
+
+    expect(listedIds(component)).toEqual([]);
+  });
+
+  // A server can match loosely, such as "Zebra" for "Zebras", and the typed text can still be created.
+  it("offers to create the search below results whose text doesn't contain it, once the server answered it", async () => {
+    const { component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
+    component.internalOptions = [{ id: '1', text: 'Zebra' }];
+    component.searchQuery = 'Zebras';
+    component.lastFetchedQuery = 'Zebras';
+
+    expect(listedIds(component)).toEqual(['1', '__create__']);
+  });
+
+  it("offers no create row while the results listed are an earlier search's", async () => {
+    const { component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
+    component.internalOptions = [{ id: '1', text: 'Zebra' }];
+    component.lastFetchedQuery = 'Zeb';
+    component.searchQuery = 'Zebras';
+
+    expect(listedIds(component)).toEqual(['1']);
+  });
+
+  it("offers no create row when a result's text contains the search", async () => {
+    const { component } = await setUp('async-url="/api/tags" create-url="/api/tags"');
+    component.internalOptions = [{ id: '1', text: 'Zebras of Africa' }];
+    component.searchQuery = 'zebras';
+    component.lastFetchedQuery = 'zebras';
+
+    expect(listedIds(component)).toEqual(['1']);
   });
 });
