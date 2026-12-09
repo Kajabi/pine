@@ -1162,6 +1162,18 @@ describe('pds-tooltip', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('warns and sits beside its trigger when positioning fails while it is open', async () => {
+      const { page, held } = await openWithPositionHeld();
+
+      held.forEach(({ reject }) => reject(new Error('positioning failed')));
+      await settle();
+
+      const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+      expect(warn).toHaveBeenCalledWith('Failed to position tooltip:', expect.any(Error));
+      expect(portal.style.left).toBe('8px');
+      expect(portal.style.top).toBe('0px');
+    });
+
     it('logs nothing when it is removed from the page before the position arrives', async () => {
       const { page, held, tooltip } = await openWithPositionHeld();
 
