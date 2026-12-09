@@ -508,9 +508,9 @@ export class PdsPopover {
   // componentDidLoad doesn't run again when a popover comes back, so rebuild whatever
   // disconnectedCallback tore down. Each step is a no-op when nothing was.
   connectedCallback() {
+    this.isComponentMounted = true;
     if (!this.hasLoaded) return;
 
-    this.isComponentMounted = true;
     this.createPortal();
     this.triggerEl?.addEventListener('click', this.handleTriggerClick);
     this.listenForHover(this.triggerEl);
