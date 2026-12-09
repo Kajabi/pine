@@ -1078,28 +1078,31 @@ describe('pds-tooltip', () => {
 
   it('leaves positioning on open to autoUpdate', async () => {
     const autoUpdate = jest.spyOn(floatingUI, 'autoUpdate');
-    const page = await newSpecPage({
-      components: [PdsTooltip],
-      html: `<pds-tooltip content="Help"><button>Trigger</button></pds-tooltip>`,
-    });
-    const tooltip = page.root as HTMLPdsTooltipElement;
+    try {
+      const page = await newSpecPage({
+        components: [PdsTooltip],
+        html: `<pds-tooltip content="Help"><button>Trigger</button></pds-tooltip>`,
+      });
+      const tooltip = page.root as HTMLPdsTooltipElement;
 
-    tooltip.opened = true;
-    await page.waitForChanges();
-    expect(autoUpdate).toHaveBeenCalledWith(
-      tooltip.querySelector('.pds-tooltip__trigger'),
-      page.body.querySelector('.pds-tooltip'),
-      expect.any(Function),
-    );
-    expect(floatingUI.computePosition).toHaveBeenCalledTimes(1);
+      tooltip.opened = true;
+      await page.waitForChanges();
+      expect(autoUpdate).toHaveBeenCalledWith(
+        tooltip.querySelector('.pds-tooltip__trigger'),
+        page.body.querySelector('.pds-tooltip'),
+        expect.any(Function),
+      );
+      expect(floatingUI.computePosition).toHaveBeenCalledTimes(1);
 
-    tooltip.opened = false;
-    await page.waitForChanges();
-    tooltip.opened = true;
-    await page.waitForChanges();
-    expect(autoUpdate).toHaveBeenCalledTimes(2);
-    expect(floatingUI.computePosition).toHaveBeenCalledTimes(2);
-    autoUpdate.mockRestore();
+      tooltip.opened = false;
+      await page.waitForChanges();
+      tooltip.opened = true;
+      await page.waitForChanges();
+      expect(autoUpdate).toHaveBeenCalledTimes(2);
+      expect(floatingUI.computePosition).toHaveBeenCalledTimes(2);
+    } finally {
+      autoUpdate.mockRestore();
+    }
   });
 
   describe('while its position is still being computed', () => {
