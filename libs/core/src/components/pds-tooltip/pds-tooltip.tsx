@@ -43,6 +43,7 @@ export class PdsTooltip {
   private pathnameCheckInterval: ReturnType<typeof setInterval> | null = null;
   private stopAutoUpdate: (() => void) | null = null;
   private stopWatchingPortalHost: (() => void) | null = null;
+  private positionRun = 0;
 
   /**
    * Reference to the Host element
@@ -293,14 +294,15 @@ export class PdsTooltip {
     const portal = this.portalEl;
 
     if (anchor !== null && portal !== null) {
+      const run = ++this.positionRun;
       try {
         const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, portal, {
           placement: this.placement,
           strategy: 'fixed',
           middleware: [offset(8), flip(), shift({ padding: 5 }), hide()],
         });
-        // The tooltip closed, or closed and reopened, while this position was computed.
-        if (portal !== this.portalEl) return;
+        // A newer position started, or the tooltip closed, while this one was computed.
+        if (run !== this.positionRun) return;
 
         this.resolvedPlacement = computedPlacement as PlacementType;
 
@@ -315,7 +317,7 @@ export class PdsTooltip {
         // Update CSS classes to match the resolved placement
         portal.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
       } catch (error) {
-        if (portal !== this.portalEl) return;
+        if (run !== this.positionRun) return;
         console.warn('Failed to position tooltip:', error);
         this.resolvedPlacement = this.placement; // Fallback to requested placement
         // Fallback to basic positioning if floating UI fails
@@ -543,6 +545,7 @@ export class PdsTooltip {
       }
 
       this.portalEl = null;
+      this.positionRun += 1;
     }
 
     // Remove ARIA attribute from trigger
