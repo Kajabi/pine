@@ -2004,7 +2004,8 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   private syncBodyPortal() {
-    if (!this.listboxEl) {
+    // A render queued before the combobox was removed still runs, after disconnectedCallback, so nothing would remove this portal.
+    if (!this.listboxEl || !this.el.isConnected) {
       return;
     }
 
