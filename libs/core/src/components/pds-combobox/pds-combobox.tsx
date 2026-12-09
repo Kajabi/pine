@@ -649,7 +649,11 @@ export class PdsCombobox implements BasePdsProps {
     if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
 
     // A render queued before removal would restart what disconnectedCallback tore down.
-    if (!this.el.isConnected) return;
+    if (!this.el.isConnected) {
+      // Counted as focused, so the first render after it's added back doesn't pull focus into the panel.
+      this.panelFocusEl = this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl;
+      return;
+    }
 
     if (this.usesBodyPortal && this.isOpen) {
       this.syncBodyPortal();
