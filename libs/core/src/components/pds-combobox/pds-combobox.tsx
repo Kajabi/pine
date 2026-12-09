@@ -1213,6 +1213,7 @@ export class PdsCombobox implements BasePdsProps {
 
   private clearAsyncFetchState() {
     this.keyboardPage = undefined;
+    this.keyboardPageValue = undefined;
     this.failedPage = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
@@ -1236,6 +1237,8 @@ export class PdsCombobox implements BasePdsProps {
   private lastFetchedQuery = '';
   /** The next page the keyboard asked for: once it appends, the option the keyboard reached stays highlighted. */
   private keyboardPage?: number;
+  /** The option the keyboard had reached when it asked for `keyboardPage`. */
+  private keyboardPageValue?: string;
   /** A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets. */
   private failedPage?: { query: string; page: number };
 
@@ -1344,7 +1347,10 @@ export class PdsCombobox implements BasePdsProps {
 
       // The option the keyboard reached, kept highlighted once the page it asked for appends below it. A page that
       // scrolling asked for leaves the highlight and the scroll position alone, as the rebuild always has.
-      const highlightedValue = page > 1 && this.keyboardPage === page ? this.highlightedOptionValue() : undefined;
+      // The highlight it has now, if any, or the option it had reached when it asked, so an option the keyboard reached
+      // is kept even if the highlight was cleared while the page loaded.
+      const highlightedValue =
+        page > 1 && this.keyboardPage === page ? this.highlightedOptionValue() ?? this.keyboardPageValue : undefined;
 
       if (page === 1) {
         this.internalOptions = formattedResults;
@@ -1377,7 +1383,10 @@ export class PdsCombobox implements BasePdsProps {
       if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
-        if (this.keyboardPage === page) this.keyboardPage = undefined;
+        if (this.keyboardPage === page) {
+          this.keyboardPage = undefined;
+          this.keyboardPageValue = undefined;
+        }
         // Settled, so it no longer counts as in flight: a later reset leaves a consumer's own loading alone.
         this.abortController = undefined;
         this.fetchingPage = undefined;
@@ -3074,6 +3083,7 @@ export class PdsCombobox implements BasePdsProps {
     const page = this.currentPage + 1;
     if (this.failedPage?.query === query && this.failedPage.page === page) return;
     this.keyboardPage = fromKeyboard ? page : undefined;
+    this.keyboardPageValue = fromKeyboard ? this.highlightedOptionValue() : undefined;
     this.pdsComboboxLoadOptions.emit({ query, page });
     this.debouncedFetchAsyncOptions(query, page);
   }
