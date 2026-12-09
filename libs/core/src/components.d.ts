@@ -1043,7 +1043,7 @@ export namespace Components {
          */
         "drillInBackLabel": string;
         /**
-          * Where to mount the dropdown: `host` keeps it in the combobox, and `body` (“append to body”) mounts it in the nearest `<dialog>` or on `document.body`. Use `body` inside a `pds-modal` or another `overflow: hidden` container so the list isn't clipped. `body` doesn't show the `empty` and `loading` slots.
+          * Where to mount the dropdown: `host` keeps it in the combobox, and `body` (“append to body”) mounts it in the nearest `<dialog>` or on `document.body`. Use `body` inside a `pds-modal` or another `overflow: hidden` container so the list isn't clipped. Page CSS can't reach a `body` dropdown, so style it with custom properties on `pds-combobox`; it shows the default empty and loading content, not the slots.
           * @default 'host'
          */
         "dropdownMount": 'host' | 'body';
@@ -5089,7 +5089,7 @@ declare namespace LocalJSX {
          */
         "drillInBackLabel"?: string;
         /**
-          * Where to mount the dropdown: `host` keeps it in the combobox, and `body` (“append to body”) mounts it in the nearest `<dialog>` or on `document.body`. Use `body` inside a `pds-modal` or another `overflow: hidden` container so the list isn't clipped. `body` doesn't show the `empty` and `loading` slots.
+          * Where to mount the dropdown: `host` keeps it in the combobox, and `body` (“append to body”) mounts it in the nearest `<dialog>` or on `document.body`. Use `body` inside a `pds-modal` or another `overflow: hidden` container so the list isn't clipped. Page CSS can't reach a `body` dropdown, so style it with custom properties on `pds-combobox`; it shows the default empty and loading content, not the slots.
           * @default 'host'
          */
         "dropdownMount"?: 'host' | 'body';
