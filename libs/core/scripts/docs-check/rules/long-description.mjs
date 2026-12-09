@@ -1,8 +1,8 @@
 import { MEMBER_KINDS } from '../context.mjs';
 
 /**
- * The Pine MCP returns every prop, event and method description of a component in one response, capped at 15,000
- * characters. A description past this budget has outgrown the 1–3 sentences a props table needs.
+ * A description past this budget has outgrown the 1–3 sentences a props table needs. It limits each description, not
+ * a component's total, so it doesn't by itself keep a Pine MCP api response under that response's 15,000-character cap.
  */
 export const DESCRIPTION_BUDGET = 700;
 
