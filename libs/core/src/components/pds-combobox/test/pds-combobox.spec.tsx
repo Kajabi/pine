@@ -6220,7 +6220,9 @@ describe('pds-combobox truncate', () => {
     // The pointer lands on a row that fits: the keyboard's tooltip goes, and none opens for it.
     const other = shadow.querySelector<HTMLElement>(`[role="option"]:not([data-option-index="${page.rootInstance.highlightedIndex}"])`)!;
     measure(other.querySelector<HTMLElement>('.pds-combobox__option-text')!, 150, 150);
-    other.dispatchEvent(new Event('mouseenter'));
+    // Moved there from elsewhere on the combobox: a pointer that hasn't moved doesn't take the keyboard's place.
+    page.root!.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 0 }));
+    other.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));
     await page.waitForChanges();
     await settle();
     expect(tooltip(page)).toBeNull();
