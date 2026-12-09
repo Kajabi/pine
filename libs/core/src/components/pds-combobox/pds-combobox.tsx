@@ -645,6 +645,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   componentDidRender() {
+    // A render queued before removal would restart what disconnectedCallback tore down.
+    if (!this.el.isConnected) return;
+
     // A `trigger` change renders a new trigger element, which the browser's message has to point at.
     if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
 
@@ -2004,8 +2007,7 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   private syncBodyPortal() {
-    // A render queued before the combobox was removed still runs, after disconnectedCallback, so nothing would remove this portal.
-    if (!this.listboxEl || !this.el.isConnected) {
+    if (!this.listboxEl) {
       return;
     }
 
