@@ -1,5 +1,19 @@
+import { Component, h } from '@stencil/core';
 import { newSpecPage } from '@stencil/core/testing';
 import { PdsPopover } from '../pds-popover';
+
+let beforeTriggerLoads: () => void = () => undefined;
+
+@Component({ tag: 'test-trigger' })
+class TestTrigger {
+  componentWillLoad() {
+    beforeTriggerLoads();
+  }
+
+  render() {
+    return <button>Trigger</button>;
+  }
+}
 
 // Spied on as the required module, which the component reads from at call time. Since Stencil 4.43, a
 // jest.mock() factory no longer intercepts it.
@@ -898,6 +912,86 @@ describe('pds-popover', () => {
       expect(createPortalSpy).not.toHaveBeenCalledWith('div');
 
       createPortalSpy.mockRestore();
+    });
+
+    // A popover loads only after the component in its trigger slot, so removing it as that trigger loads runs
+    // disconnectedCallback before componentDidLoad, as the custom-elements build does for any early removal.
+    describe('when removed before it loads', () => {
+      afterEach(() => {
+        beforeTriggerLoads = () => undefined;
+        jest.restoreAllMocks();
+      });
+
+      const loadWhileTriggerLoads = async (duringTriggerLoad: (popover: HTMLPdsPopoverElement) => void) => {
+        const didLoad = PdsPopover.prototype.componentDidLoad;
+        const connectedAtLoad: boolean[] = [];
+        jest.spyOn(PdsPopover.prototype, 'componentDidLoad').mockImplementation(function (this: PdsPopover) {
+          connectedAtLoad.push(this.el.isConnected);
+          return didLoad.call(this);
+        });
+        let popover: HTMLPdsPopoverElement | null = null;
+        beforeTriggerLoads = () => {
+          popover = document.querySelector('pds-popover');
+          duringTriggerLoad(popover!);
+        };
+        const page = await newSpecPage({
+          components: [PdsPopover, TestTrigger],
+          html: '<div id="container"><pds-popover component-id="early"><test-trigger slot="trigger"></test-trigger><p>Content</p></pds-popover></div>',
+        });
+        return { page, popover: popover!, connectedAtLoad };
+      };
+
+      it('builds no portal when it loads after being removed', async () => {
+        const { page, connectedAtLoad } = await loadWhileTriggerLoads(popover => popover.remove());
+
+        expect(connectedAtLoad).toEqual([false]);
+        expect(page.doc.getElementById('early-portal')).toBeNull();
+        expect(page.doc.querySelector('style[data-pds-popover-focus]')).toBeNull();
+      });
+
+      it('stays closed when show() is called after it was removed', async () => {
+        const { page, popover } = await loadWhileTriggerLoads(popover => popover.remove());
+
+        await popover.show();
+        await page.waitForChanges();
+
+        expect(page.doc.querySelectorAll('.pds-popover').length).toBe(0);
+        expect(popover.querySelector('test-trigger')!.getAttribute('aria-expanded')).not.toBe('true');
+      });
+
+      it('builds its portal when put back, and its trigger opens it', async () => {
+        const { page, popover } = await loadWhileTriggerLoads(popover => popover.remove());
+        page.body.querySelector('#container')!.appendChild(popover);
+        await page.waitForChanges();
+
+        expect(page.doc.querySelectorAll('#early-portal').length).toBe(1);
+        expect(page.doc.querySelectorAll('style[data-pds-popover-focus="early-portal"]').length).toBe(1);
+        const portal = page.doc.getElementById('early-portal')!;
+        const trigger = popover.querySelector('test-trigger')!;
+        expect(trigger.getAttribute('aria-controls')).toBe('early-portal');
+
+        (trigger as HTMLElement).click();
+        await page.waitForChanges();
+
+        expect(portal.style.display).toBe('block');
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(portal.querySelector('p')?.textContent).toBe('Content');
+      });
+
+      it('binds hover listeners for an openOn set after it was put back before loading', async () => {
+        const { page, popover, connectedAtLoad } = await loadWhileTriggerLoads(popover => {
+          const parent = popover.parentNode!;
+          popover.remove();
+          parent.appendChild(popover);
+        });
+        expect(connectedAtLoad).toEqual([true]);
+        const spy = jest.spyOn(popover.querySelector('test-trigger')!, 'addEventListener');
+
+        popover.openOn = 'hover';
+        await page.waitForChanges();
+
+        expect(spy.mock.calls.map(([type]) => type)).toEqual(['pointerenter', 'pointerleave', 'focusout']);
+      });
     });
   });
 
