@@ -1,4 +1,4 @@
-import { Component, Element, Event, EventEmitter, h, Host, Prop, State, Watch, Method } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, forceUpdate, h, Host, Prop, State, Watch, Method } from '@stencil/core';
 import type { BasePdsProps } from '@utils/interfaces';
 import { assignDescription, emitNativeChange, isSpecTest, messageId } from '../../utils/form';
 import type { ChipSentimentType } from '@utils/types';
@@ -567,8 +567,9 @@ export class PdsCombobox implements BasePdsProps {
       this.internals = this.el.attachInternals();
     }
     // Moving the element reconnects it without rendering it again, after disconnectedCallback
-    // removed its tooltips.
+    // removed its tooltips and body portal.
     this.syncTruncationTooltips();
+    if (this.isOpen) forceUpdate(this);
   }
 
   /**
@@ -628,8 +629,7 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   disconnectedCallback() {
-    // Removed, it closes as when focus leaves it, before the teardown below cancels the refetch that closing queues.
-    // Moved in one operation (a DOM morph, or a framework reparenting it), it's already back in the page and stays open.
+    // Moved in one operation, it's already back in the page and stays open.
     if (!this.el.isConnected) void this.close();
     if (this.deferredPortalTeardownId !== undefined) {
       clearTimeout(this.deferredPortalTeardownId);
