@@ -1205,6 +1205,27 @@ describe('pds-tooltip', () => {
       expect(portal).toHaveClass('pds-tooltip--bottom');
       expect(warn).not.toHaveBeenCalled();
     });
+
+    it('keeps a newer position when an earlier one from the same opening arrives after it', async () => {
+      const autoUpdate = jest.spyOn(floatingUI, 'autoUpdate');
+      try {
+        const { page, held } = await openWithPositionHeld();
+        const earlier = held.splice(0);
+        const update = autoUpdate.mock.calls[0][2];
+
+        update();
+        await release(held);
+        await release(earlier, { x: 900, y: 900, placement: 'top' });
+
+        const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+        expect(portal.style.left).toBe('100px');
+        expect(portal.style.top).toBe('200px');
+        expect(portal).toHaveClass('pds-tooltip--bottom');
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        autoUpdate.mockRestore();
+      }
+    });
   });
 
   it('should handle tooltip creation and removal properly', async () => {
