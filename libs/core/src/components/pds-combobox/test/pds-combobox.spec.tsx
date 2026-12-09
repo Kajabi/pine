@@ -6589,6 +6589,30 @@ describe('pds-combobox keyboard paging', () => {
     expect(options[component.highlightedIndex].value).toBe('mary');
   });
 
+  // Whatever clears the highlight while the page loads, the option the keyboard reached is the one kept.
+  it('keeps the option the keyboard reached even if the highlight was cleared while the page loaded', async () => {
+    let answer: () => void = () => undefined;
+    global.fetch = jest.fn(
+      () =>
+        new Promise(resolve => {
+          answer = () =>
+            resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: 'mary', text: 'Mary Jackson' }], totalCount: 4 }) });
+        })
+    ) as unknown as typeof fetch;
+    const { page, component, press } = await setUp();
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    component.highlightedIndex = -1;
+    answer();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+
+    const options = component.filteredItems.filter((item: Element) => item.tagName === 'OPTION');
+    expect(options).toHaveLength(4);
+    expect(options[component.highlightedIndex].value).toBe('katherine');
+  });
+
   // A touch or scrollbar user scrolls past the highlight; pulling the list back to it would undo their scroll.
   it('leaves the highlight alone when scrolling loaded the page', async () => {
     global.fetch = jest.fn(() =>
