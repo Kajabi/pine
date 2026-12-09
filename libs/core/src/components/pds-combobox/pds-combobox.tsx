@@ -139,18 +139,9 @@ export class PdsCombobox implements BasePdsProps {
   @Prop() dropdownWidth?: string;
 
   /**
-   * Where to mount the dropdown listbox (`host` or `body`, sometimes called “append to body”).
-   * Use `body` inside scrollable containers (for example modals) so the list is not clipped by
-   * `overflow: hidden` ancestors. The portal is appended to the nearest `<dialog>` when present
-   * (including `pds-modal` / `showModal()`), using a composed ascent so shadow DOM and slot
-   * boundaries do not hide the dialog from discovery; otherwise it is appended to `document.body`.
-   * Keyboard focus stays on the trigger, or moves to the panel's own search field, so modal focus
-   * traps keep working. The mounted dropdown renders in its own shadow root with the combobox's
-   * styles, so it needs no global CSS and page CSS can't reach it: customize it with custom
-   * properties on `pds-combobox`. Its reading direction, language, theme and custom properties are
-   * taken from the combobox when it opens. Custom `empty` and `loading` slots are not supported when
-   * `body` is used; the default empty and loading content is shown instead. With `body`, the
-   * dropdown closes once its trigger scrolls fully out of view.
+   * Where to mount the dropdown: `host` keeps it in the combobox, and `body` (“append to body”) mounts it in
+   * the nearest `<dialog>` or on `document.body`. Use `body` inside a `pds-modal` or another `overflow: hidden`
+   * container so the list isn't clipped. `body` doesn't show the `empty` and `loading` slots.
    * @default 'host'
    */
   @Prop() dropdownMount: 'host' | 'body' = 'host';
@@ -184,14 +175,10 @@ export class PdsCombobox implements BasePdsProps {
   @Prop() flyoutMinWidth: string = '288px';
 
   /**
-   * How option groups (`<optgroup>`, or the `group` field of `options`) are shown in the dropdown.
-   * `inline` lists each group's label above its options. `flyout` lists the groups, and opens a
-   * group's options in a panel beside it on hover or click; while searching, the matching options
-   * are listed under their group labels, and search also matches group labels. `flyout` groups
-   * by `<optgroup>` (or `group`) only: options under a `<pds-text>` heading are listed ungrouped.
-   * `drill-in` lists the groups too, but a click replaces the list with that group's options and a
-   * row back to the groups; use it where nothing can open beside the dropdown, such as a side
-   * panel. `flyout` falls back to `drill-in` when there is no room for a flyout on either side.
+   * How option groups are shown: `inline` lists each group's label above its options, for a few groups;
+   * `flyout` lists the groups and opens one beside the dropdown, for many groups. `drill-in` replaces the
+   * list with a group's options, for narrow spaces such as a side panel, and `flyout` drills in when there's
+   * no room beside the dropdown.
    * @default 'inline'
    */
   @Prop() groupDisplay: 'inline' | 'flyout' | 'drill-in' = 'inline';
