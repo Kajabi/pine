@@ -1021,6 +1021,21 @@ describe('pds-tooltip', () => {
     });
   });
 
+  it('opens no portal when it is removed from the page before an open renders', async () => {
+    const page = await newSpecPage({
+      components: [PdsTooltip],
+      html: `<pds-tooltip content="Copied"><button>Trigger</button></pds-tooltip>`,
+    });
+
+    (page.root as HTMLPdsTooltipElement).opened = true;
+    page.root!.remove();
+    await page.waitForChanges();
+
+    expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+    expect(floatingUI.computePosition).not.toHaveBeenCalled();
+    expect(page.root?.querySelector('.pds-tooltip__trigger')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('should handle tooltip creation and removal properly', async () => {
     const page = await newSpecPage({
       components: [PdsTooltip],
