@@ -955,6 +955,7 @@ describe('pds-popover', () => {
         await page.waitForChanges();
 
         expect(page.doc.querySelectorAll('#early-portal').length).toBe(1);
+        expect(page.doc.querySelectorAll('style[data-pds-popover-focus="early-portal"]').length).toBe(1);
         const portal = page.doc.getElementById('early-portal')!;
         const trigger = popover.querySelector('test-trigger')!;
         expect(trigger.getAttribute('aria-controls')).toBe('early-portal');

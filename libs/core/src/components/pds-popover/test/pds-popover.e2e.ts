@@ -693,6 +693,7 @@ describe('pds-popover', () => {
       expect(await portalContent(page, 'early-portal')).toEqual({ shown: true, text: 'Early content' });
       expect(await page.find('#early-trigger')).toEqualAttribute('aria-expanded', 'true');
       expect(await page.evaluate(() => document.querySelectorAll('.pds-popover').length)).toBe(2);
+      expect(await page.evaluate(() => document.querySelectorAll('style[data-pds-popover-focus="early-portal"]').length)).toBe(1);
     });
   });
 
