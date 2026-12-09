@@ -67,6 +67,9 @@ export class PdsMultiselect {
   private loadingPage?: number;
   // The search the loaded options came from. Closing clears the search field but keeps those options.
   private lastFetchedQuery = '';
+  // A search typed in the field whose results are on their way, until its fetch settles. Its last results stay listed
+  // meanwhile, rather than being narrowed by text.
+  private searchOnItsWay?: string;
   // A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets.
   private failedPage?: { query: string; page: number };
   private fetchDebounceTimer?: number;
@@ -862,6 +865,7 @@ export class PdsMultiselect {
       window.clearTimeout(this.fetchDebounceTimer);
     }
 
+    if (page === 1) this.searchOnItsWay = query;
     const delay = Math.max(0, this.debounce ?? 0);
     this.fetchDebounceTimer = window.setTimeout(() => {
       this.fetchDebounceTimer = undefined;
@@ -923,10 +927,14 @@ export class PdsMultiselect {
 
   private getFilteredOptions(): MultiselectOption[] {
     const allOptions = this.getAllOptions();
-    // async-url's results are listed as the server sent them, since it may match a search on more than the text
-    // shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside the search,
-    // until the new ones arrive: narrowing them by text would empty the list of anything matched otherwise.
-    const fromServer = !!this.asyncUrl && !this.options;
+    // async-url's results for the search are listed as the server sent them, since it may match a search on more
+    // than the text shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside
+    // the search, until the new ones arrive: narrowing them by text would empty the list of anything matched
+    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text.
+    const fromServer =
+      !!this.asyncUrl &&
+      !this.options &&
+      (this.lastFetchedQuery === this.searchQuery || this.searchOnItsWay === this.searchQuery);
     const query = fromServer ? '' : this.searchQuery.toLowerCase();
 
     const filtered = allOptions.filter(opt => {
@@ -999,6 +1007,12 @@ export class PdsMultiselect {
 
   private async fetchOptions(query: string, page: number = 1) {
     if (!this.asyncUrl) return;
+
+    // Another first page, such as one resolving a value, replaces a search's fetch: its results won't come, unless
+    // its debounce hasn't run out yet.
+    if (page === 1 && query !== this.searchOnItsWay && this.fetchDebounceTimer === undefined) {
+      this.searchOnItsWay = undefined;
+    }
 
     // Abort any pending request and clear existing timeout
     this.abortController?.abort();
@@ -1112,6 +1126,7 @@ export class PdsMultiselect {
       if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
+        if (page === 1 && this.searchOnItsWay === query) this.searchOnItsWay = undefined;
         this.loadingPage = undefined;
         this.loading = false;
 
