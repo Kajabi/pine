@@ -327,7 +327,7 @@ export class PdsMultiselect {
   @Prop() formatResult?: (item: unknown) => MultiselectOption;
 
   /**
-   * URL endpoint for creating new options. When set, shows "Add" option when no matches found.
+   * URL endpoint for creating new options. When set, shows an "Add" option when no listed option's text contains the search.
    */
   @Prop() createUrl?: string;
 
@@ -839,6 +839,8 @@ export class PdsMultiselect {
 
   private clearAsyncFetchState() {
     this.failedPage = undefined;
+    // Its fetch is cancelled here, so its results won't come.
+    this.searchOnItsWay = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
       this.fetchDebounceTimer = undefined;
@@ -930,7 +932,8 @@ export class PdsMultiselect {
     // async-url's results for the search are listed as the server sent them, since it may match a search on more
     // than the text shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside
     // the search, until the new ones arrive: narrowing them by text would empty the list of anything matched
-    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text.
+    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text,
+    // unless they arrived while a typed search waited on its debounce: they stand in for the earlier results then.
     const fromServer =
       !!this.asyncUrl &&
       !this.options &&
@@ -952,11 +955,22 @@ export class PdsMultiselect {
     }
 
     const createRow: MultiselectOption = { id: '__create__', text: search, isCreateOption: true };
-    // Server results that matched the search otherwise, such as "Zebra" for "Zebras", keep it below them, but only
-    // once the server has answered this search: the results still listed are an earlier search's. A lone row stays
-    // put while the next search loads.
+    // A lone row stays put while the next search loads.
     if (filtered.length === 0) return [createRow];
-    return fromServer && this.lastFetchedQuery === this.searchQuery ? [...filtered, createRow] : filtered;
+    // Server results that matched the search otherwise, such as "Zebra" for "Zebras", keep it below them once the
+    // server has answered this search.
+    if (fromServer && this.lastFetchedQuery === this.searchQuery) return [...filtered, createRow];
+    // Typed ahead of its results, it leads the earlier search's still listed, so the arrow keys reach it first and
+    // Enter creates it right away, as when nothing is listed.
+    return this.awaitingSearch ? [createRow, ...filtered] : filtered;
+  }
+
+  /**
+   * A search typed in the field whose results haven't arrived: waiting on its debounce, or on the server. The
+   * results listed meanwhile are an earlier search's.
+   */
+  private get awaitingSearch(): boolean {
+    return this.searchOnItsWay !== undefined && this.searchOnItsWay === this.searchQuery && this.lastFetchedQuery !== this.searchQuery;
   }
 
   private updateFormValue() {
@@ -1101,9 +1115,13 @@ export class PdsMultiselect {
       });
 
       if (page === 1) {
+        // The "Create" row leads an unanswered search and moves below its results once they arrive: a highlight
+        // on it moves with it, so Enter still creates.
+        const createHighlighted = this.getFilteredOptions()[this.highlightedIndex]?.isCreateOption === true;
         this.internalOptions = formattedResults;
         this.lastFetchedQuery = query;
         this.failedPage = undefined;
+        if (createHighlighted) this.highlightedIndex = this.getFilteredOptions().findIndex(option => option.isCreateOption);
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1892,7 +1910,7 @@ export class PdsMultiselect {
           />
           {/* A visual cue while listed options reload, beside the search rather than in the list, which stays put.
               Hidden from assistive tech: the loader is a live region and would announce every search. */}
-          {this.loading && listsOptions && !loadingNextPage && (
+          {(this.loading || this.awaitingSearch) && listsOptions && !loadingNextPage && (
             <span class="pds-multiselect__search-loader" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
             </span>
