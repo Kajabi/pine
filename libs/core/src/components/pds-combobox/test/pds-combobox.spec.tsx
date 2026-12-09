@@ -5914,6 +5914,84 @@ describe('pds-combobox', () => {
   });
 });
 
+describe('pds-combobox removed while open', () => {
+  afterEach(() => {
+    document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
+  });
+
+  const openFruit = async (mount: string) => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="fruit" label="Fruit" dropdown-mount="${mount}"><option value="apple">Apple</option><option value="pear">Pear</option></pds-combobox>`,
+    });
+    const host = page.root as HTMLPdsComboboxElement;
+    const input = host.shadowRoot!.querySelector('input')!;
+    input.click();
+    await page.waitForChanges();
+    const state = () => ({
+      expanded: input.getAttribute('aria-expanded'),
+      list: !!(host.shadowRoot!.querySelector('[role="listbox"]') ?? document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('[role="listbox"]')),
+    });
+    return { page, host, input, component: page.rootInstance, state };
+  };
+
+  it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
+    const { page, host, input, state } = await openFruit(mount);
+    expect(state()).toEqual({ expanded: 'true', list: true });
+
+    host.remove();
+    await page.waitForChanges();
+    page.body.appendChild(host);
+    await page.waitForChanges();
+    const readded = state();
+    input.click();
+    await page.waitForChanges();
+
+    expect({ readded, reopened: state() }).toEqual({ readded: { expanded: 'false', list: false }, reopened: { expanded: 'true', list: true } });
+  });
+
+  // Browsers run disconnectedCallback after a one-operation move, with the element already back in the page; the
+  // spec DOM runs it mid-move, before the element is back, so the callbacks are called here in the browser's order.
+  it.each(['host', 'body'])('stays open when moved in one operation (%s mount)', async mount => {
+    const { page, component, state } = await openFruit(mount);
+
+    component.disconnectedCallback();
+    component.connectedCallback();
+    await page.waitForChanges();
+
+    expect(state().expanded).toBe('true');
+  });
+
+  it('starts no refetch and sends no cleared search when a panel search that loaded results is removed while open', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="remote" label="Action" trigger="button" mode="select-only" panel-search async-url="/api/actions"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [{ id: 'a', text: 'Add a tag' }];
+    component.isOpen = true;
+    await page.waitForChanges();
+    component.lastFetchedQuery = 'tag';
+    component.panelQuery = 'tag';
+    const search = jest.fn();
+    page.root!.addEventListener('pdsComboboxSearch', search);
+    const originalFetch = global.fetch;
+    const fetchMock = jest.fn(() => new Promise(() => undefined));
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    jest.useFakeTimers();
+    try {
+      page.root!.remove();
+      jest.advanceTimersByTime(1000);
+    } finally {
+      jest.useRealTimers();
+      global.fetch = originalFetch;
+    }
+
+    expect({ open: component.isOpen, fetches: fetchMock.mock.calls.length, searches: search.mock.calls.length }).toEqual({ open: false, fetches: 0, searches: 0 });
+  });
+});
+
 describe('pds-combobox validation messages', () => {
   const render = async (attrs: string) => {
     const { root } = await newSpecPage({
