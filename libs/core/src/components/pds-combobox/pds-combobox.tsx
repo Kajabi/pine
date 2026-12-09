@@ -325,7 +325,9 @@ export class PdsCombobox implements BasePdsProps {
   @Prop({ mutable: true }) value: string = '';
 
   /**
-   * URL endpoint for async data fetching.
+   * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without
+   * being filtered by their text again, so the endpoint can match a search on more than an option's text, such as
+   * its id.
    */
   @Prop() asyncUrl?: string;
 
@@ -1677,7 +1679,16 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     const searchesPanel = this.usesPanelSearch;
-    if ((this.mode === 'select-only' && !searchesPanel) || this.expandFilterListWhileOpen || (searchesPanel && this.panelQuery === '')) {
+    // async-url's results are listed as the server sent them, since it may match a search on more than the label
+    // shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside the search,
+    // until the new ones arrive: narrowing them by label would empty the list of anything matched otherwise.
+    const fromServer = !!this.asyncUrl && !this.options;
+    if (
+      (this.mode === 'select-only' && !searchesPanel) ||
+      this.expandFilterListWhileOpen ||
+      (searchesPanel && this.panelQuery === '') ||
+      fromServer
+    ) {
       this.filteredItems = [...this.allItems];
     } else {
       const val = (searchesPanel ? this.panelQuery : this.displayText).toLowerCase();

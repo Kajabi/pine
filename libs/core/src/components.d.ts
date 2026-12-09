@@ -983,7 +983,7 @@ export namespace Components {
          */
         "asyncMethod": 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -2008,7 +2008,7 @@ export namespace Components {
          */
         "asyncMethod": 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -5037,7 +5037,7 @@ declare namespace LocalJSX {
          */
         "asyncMethod"?: 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -6106,7 +6106,7 @@ declare namespace LocalJSX {
          */
         "asyncMethod"?: 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
