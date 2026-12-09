@@ -2440,6 +2440,33 @@ describe('pds-combobox', () => {
       expect(option?.getAttribute('role')).toBe('option');
       expect(option?.getAttribute('aria-selected')).toBe('false');
     });
+
+    it('moves no focus onto an option opened from the keyboard in the same task it was removed in, once it is added back', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="fruit" label="Fruit" trigger="button" mode="select-only"></pds-combobox>`,
+      });
+      const host = page.root as HTMLPdsComboboxElement;
+      host.options = [
+        { id: 'apple', text: 'Apple' },
+        { id: 'pear', text: 'Pear' },
+      ];
+      await page.waitForChanges();
+
+      host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      host.remove();
+      // Lets the arrow-key open's deferred move to an option run while the combobox is still removed.
+      await new Promise(resolve => setTimeout(resolve));
+      await page.waitForChanges();
+      page.body.appendChild(host);
+      const options = Array.from(host.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]'));
+      expect(options).toHaveLength(2);
+      const focused = options.map(option => jest.spyOn(option, 'focus'));
+      host.label = 'Next fruit';
+      await page.waitForChanges();
+
+      expect(focused.map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+    });
   });
 
   describe('async options preselection', () => {
