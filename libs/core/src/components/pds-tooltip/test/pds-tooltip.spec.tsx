@@ -1036,6 +1036,46 @@ describe('pds-tooltip', () => {
     expect(page.root?.querySelector('.pds-tooltip__trigger')?.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('opens its portal when it is put back on the page still open', async () => {
+    const page = await newSpecPage({
+      components: [PdsTooltip],
+      html: `<pds-tooltip content="Copied"><button>Trigger</button></pds-tooltip>`,
+    });
+    const tooltip = page.root as HTMLPdsTooltipElement;
+
+    tooltip.opened = true;
+    tooltip.remove();
+    await page.waitForChanges();
+    page.body.appendChild(tooltip);
+    await page.waitForChanges();
+
+    expect(page.body.querySelector('.pds-tooltip')).toHaveClass('pds-tooltip--is-open');
+  });
+
+  it('closes a hover-opened tooltip when it is put back on the page', async () => {
+    const page = await newSpecPage({
+      components: [PdsTooltip],
+      html: `<pds-tooltip content="Tooltip content"><button>Trigger</button></pds-tooltip>`,
+    });
+    const tooltip = page.root as HTMLPdsTooltipElement;
+    const hover = () => tooltip.querySelector('.pds-tooltip__trigger')?.dispatchEvent(new MouseEvent('mouseenter'));
+
+    hover();
+    await page.waitForChanges();
+    tooltip.remove();
+    await page.waitForChanges();
+    page.body.appendChild(tooltip);
+    await page.waitForChanges();
+
+    expect(tooltip.opened).toBe(false);
+    expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+
+    hover();
+    await page.waitForChanges();
+
+    expect(page.body.querySelector('.pds-tooltip')).toHaveClass('pds-tooltip--is-open');
+  });
+
   it('should handle tooltip creation and removal properly', async () => {
     const page = await newSpecPage({
       components: [PdsTooltip],
