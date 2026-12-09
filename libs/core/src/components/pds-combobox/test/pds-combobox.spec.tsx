@@ -2441,7 +2441,7 @@ describe('pds-combobox', () => {
       expect(option?.getAttribute('aria-selected')).toBe('false');
     });
 
-    it('moves no focus onto an option opened from the keyboard in the same task it was removed in, once it is added back', async () => {
+    it('comes back closed once opened from the keyboard in the same task it was removed in, and highlights the first option on the next arrow key', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
         html: `<pds-combobox component-id="fruit" label="Fruit" trigger="button" mode="select-only"></pds-combobox>`,
@@ -2452,20 +2452,23 @@ describe('pds-combobox', () => {
         { id: 'pear', text: 'Pear' },
       ];
       await page.waitForChanges();
+      const trigger = host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!;
+      const arrowDown = () => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 
-      host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      arrowDown();
       host.remove();
       // Lets the arrow-key open's deferred move to an option run while the combobox is still removed.
       await new Promise(resolve => setTimeout(resolve));
       await page.waitForChanges();
       page.body.appendChild(host);
-      const options = Array.from(host.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]'));
-      expect(options).toHaveLength(2);
-      const focused = options.map(option => jest.spyOn(option, 'focus'));
       host.label = 'Next fruit';
       await page.waitForChanges();
+      const readded = { expanded: trigger.getAttribute('aria-expanded'), options: host.shadowRoot!.querySelectorAll('[role="option"]').length };
+      arrowDown();
+      await new Promise(resolve => setTimeout(resolve));
+      await page.waitForChanges();
 
-      expect(focused.map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+      expect({ readded, reopened: trigger.getAttribute('aria-activedescendant') }).toEqual({ readded: { expanded: 'false', options: 0 }, reopened: 'fruit-option-0' });
     });
   });
 
@@ -4441,7 +4444,7 @@ describe('pds-combobox', () => {
       expect(root.querySelector('.pds-combobox__group-back')).not.toBeNull();
     });
 
-    it('holds no drill height once a combobox removed in the same task it drilled in is added back', async () => {
+    it('reopens at the top level with no drill height once a combobox removed in the same task it drilled in is added back', async () => {
       const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button"');
       const host = page.root as HTMLPdsComboboxElement;
 
@@ -4449,9 +4452,15 @@ describe('pds-combobox', () => {
       host.remove();
       await page.waitForChanges();
       page.body.appendChild(host);
+      (root.querySelector('.pds-combobox__button-trigger') as HTMLElement).click();
+      await page.waitForChanges();
 
       const listbox = root.querySelector('.pds-combobox__listbox') as HTMLElement;
-      expect({ held: listbox.classList.contains('pds-combobox__listbox--height-hold'), height: listbox.style.height }).toEqual({ held: false, height: '' });
+      expect({
+        drilledIn: root.querySelector('.pds-combobox__group-back') !== null,
+        held: listbox.classList.contains('pds-combobox__listbox--height-hold'),
+        height: listbox.style.height,
+      }).toEqual({ drilledIn: false, held: false, height: '' });
     });
   });
 
@@ -5628,7 +5637,7 @@ describe('pds-combobox', () => {
       expect(component.panelQuery).toBe('');
     });
 
-    it('moves no focus into a panel opened in the same task it was removed in, once it is added back', async () => {
+    it('comes back closed once opened in the same task it was removed in, and focuses the search field when opened again', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
         html: `<pds-combobox component-id="searchy" label="Action" trigger="button" mode="select-only" panel-search></pds-combobox>`,
@@ -5636,17 +5645,21 @@ describe('pds-combobox', () => {
       const host = page.root as HTMLPdsComboboxElement;
       host.options = actions;
       await page.waitForChanges();
+      const component = page.rootInstance;
+      const trigger = host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
 
-      host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!.click();
+      trigger.click();
       host.remove();
       await page.waitForChanges();
       page.body.appendChild(host);
-      expect(search(host.shadowRoot!)).not.toBeNull();
-      const focus = jest.spyOn(search(host.shadowRoot!), 'focus');
       host.label = 'Next action';
       await page.waitForChanges();
+      const readdedPanel = search(host.shadowRoot!) !== null;
+      const focusPanel = jest.spyOn(component, 'focusPanel');
+      trigger.click();
+      await page.waitForChanges();
 
-      expect(focus).not.toHaveBeenCalled();
+      expect({ readdedPanel, focused: focusPanel.mock.calls.map(([el]) => el) }).toEqual({ readdedPanel: false, focused: [search(host.shadowRoot!)] });
     });
   });
 
