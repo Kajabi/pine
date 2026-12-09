@@ -5587,6 +5587,27 @@ describe('pds-combobox', () => {
 
       expect(component.panelQuery).toBe('');
     });
+
+    it('moves no focus into a panel opened in the same task it was removed in, once it is added back', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="searchy" label="Action" trigger="button" mode="select-only" panel-search></pds-combobox>`,
+      });
+      const host = page.root as HTMLPdsComboboxElement;
+      host.options = actions;
+      await page.waitForChanges();
+
+      host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!.click();
+      host.remove();
+      await page.waitForChanges();
+      page.body.appendChild(host);
+      expect(search(host.shadowRoot!)).not.toBeNull();
+      const focus = jest.spyOn(search(host.shadowRoot!), 'focus');
+      host.label = 'Next action';
+      await page.waitForChanges();
+
+      expect(focus).not.toHaveBeenCalled();
+    });
   });
 
   describe('dropdownMount body', () => {
