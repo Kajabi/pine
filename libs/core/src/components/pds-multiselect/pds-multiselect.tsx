@@ -1828,8 +1828,9 @@ export class PdsMultiselect {
     if (!this.isOpen) return null;
 
     const filteredOptions = this.getFilteredOptions();
-    // The "Create" row isn't a result, so a list showing only it still waits on its options.
-    const listsOptions = filteredOptions.some(option => !option.isCreateOption);
+    // Any row counts, the "Create" row too: while a search loads, a listed row stays put and the loader shows beside
+    // the search, rather than a loading row pushing it down on every keystroke.
+    const listsOptions = filteredOptions.length > 0;
     const loadingRow = this.loading && !listsOptions;
     // A next page loads at the bottom, in the load-more row; anything else is a new search, or the consumer's load.
     const loadingNextPage = this.loading && (this.loadingPage ?? 1) > 1;
