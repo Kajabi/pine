@@ -5952,14 +5952,48 @@ describe('pds-combobox removed while open', () => {
 
   // Browsers run disconnectedCallback after a one-operation move, with the element already back in the page; the
   // spec DOM runs it mid-move, before the element is back, so the callbacks are called here in the browser's order.
-  it.each(['host', 'body'])('stays open when moved in one operation (%s mount)', async mount => {
-    const { page, component, state } = await openFruit(mount);
-
+  const move = (component: { disconnectedCallback(): void; connectedCallback(): void }) => {
     component.disconnectedCallback();
     component.connectedCallback();
+  };
+
+  it.each(['host', 'body'])('stays open, showing its list, when moved in one operation (%s mount)', async mount => {
+    const { page, component, state } = await openFruit(mount);
+
+    move(component);
     await page.waitForChanges();
 
-    expect(state().expanded).toBe('true');
+    expect(state()).toEqual({ expanded: 'true', list: true });
+  });
+
+  it('keeps one list and one positioning loop when a body-mounted combobox moves twice in one task', async () => {
+    trackPositioning();
+    const { page, component } = await openFruit('body');
+
+    move(component);
+    move(component);
+    await page.waitForChanges();
+
+    const portals = Array.from(document.querySelectorAll('.pds-combobox-dropdown-portal'));
+    expect({
+      portals: portals.length,
+      lists: portals.filter(portal => portal.shadowRoot?.querySelector('[role="listbox"]')).length,
+      positioning: positioning.size,
+    }).toEqual({ portals: 1, lists: 1, positioning: 1 });
+  });
+
+  it('renders nothing again when a closed combobox moves', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="fruit" label="Fruit" dropdown-mount="body"><option value="apple">Apple</option></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    const rendered = jest.spyOn(component, 'componentDidRender');
+
+    move(component);
+    await page.waitForChanges();
+
+    expect(rendered).not.toHaveBeenCalled();
   });
 
   it('starts no refetch and sends no cleared search when a panel search that loaded results is removed while open', async () => {
