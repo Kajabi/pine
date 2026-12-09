@@ -5921,3 +5921,79 @@ describe('combobox highlight under a still pointer', () => {
     expect(await highlighted(page)).toBe(underPointer);
   });
 });
+
+describe('pds-combobox removed or moved while open', () => {
+  type Fruit = Window & { fruit: HTMLElement };
+
+  const state = (page: E2EPage) =>
+    page.evaluate(() => {
+      const combobox = (window as unknown as Fruit).fruit;
+      const trigger = combobox.shadowRoot!.querySelector('input')!;
+      const list =
+        combobox.shadowRoot!.querySelector('.pds-combobox__listbox') ??
+        document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox');
+      const shown = !!list && list.getBoundingClientRect().height > 0;
+      return {
+        expanded: trigger.getAttribute('aria-expanded'),
+        // 8px below the field, give or take the sub-pixel offset a move can leave.
+        besideField: shown ? Math.abs(list!.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom - 8) <= 1 : null,
+        portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
+      };
+    });
+
+  const openFruit = async (mount: string) => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="from">
+        <pds-combobox component-id="fruit" label="Fruit" dropdown-mount="${mount}">
+          <option value="apple">Apple</option>
+          <option value="pear">Pear</option>
+        </pds-combobox>
+      </div>
+      <div id="to" style="margin-top: 100px"></div>
+    `);
+    await page.waitForChanges();
+    await page.evaluate(() => {
+      (window as unknown as Fruit).fruit = document.querySelector('pds-combobox')!;
+    });
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    expect(await state(page)).toEqual({ expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 });
+    return page;
+  };
+
+  it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
+    const page = await openFruit(mount);
+
+    // Chromium closes it on the focusout that removing its focused field fires; WebKit and Firefox fire none.
+    await page.evaluate(() => {
+      const stop = (event: Event) => event.stopImmediatePropagation();
+      window.addEventListener('focusout', stop, true);
+      (window as unknown as Fruit).fruit.remove();
+      window.removeEventListener('focusout', stop, true);
+    });
+    await page.waitForChanges();
+    await page.evaluate(() => document.getElementById('to')!.appendChild((window as unknown as Fruit).fruit));
+    await page.waitForChanges();
+    const readded = await state(page);
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+
+    expect({ readded, reopened: await state(page) }).toEqual({
+      readded: { expanded: 'false', besideField: null, portals: 0 },
+      reopened: { expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 },
+    });
+  });
+
+  it.each(['host', 'body'])('stays open, with its list beside the field, when moved in one operation (%s mount)', async mount => {
+    const page = await openFruit(mount);
+
+    await page.evaluate(() => {
+      const to = document.getElementById('to') as HTMLElement & { moveBefore(node: Node, child: Node | null): void };
+      to.moveBefore((window as unknown as Fruit).fruit, null);
+    });
+    await page.waitForChanges();
+
+    expect(await state(page)).toEqual({ expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 });
+  });
+});
