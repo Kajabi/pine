@@ -3,6 +3,10 @@ import { PdsChip } from '../../pds-chip/pds-chip';
 import { PdsModal } from '../../pds-modal/pds-modal';
 import { PdsCombobox } from '../pds-combobox';
 
+// Spied on through the required module, the object the component reads `autoUpdate` from at call time.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const floatingUI = require('@floating-ui/dom');
+
 // Helper function to create mock options
 const createMockOption = (value: string, label: string, selected: boolean = false) => ({
   value,
@@ -5554,6 +5558,7 @@ describe('pds-combobox', () => {
   describe('dropdownMount body', () => {
     afterEach(() => {
       document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
+      jest.restoreAllMocks();
     });
 
     it('renders the listbox in document.body when open', async () => {
@@ -5776,6 +5781,42 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
 
       expect(document.querySelector('.pds-combobox-dropdown-portal')).toBeNull();
+    });
+
+    it('leaves no list or positioning behind when removed while a render is queued', async () => {
+      const running = new Set<() => void>();
+      const realAutoUpdate = floatingUI.autoUpdate;
+      jest.spyOn(floatingUI, 'autoUpdate').mockImplementation((...args: Parameters<typeof realAutoUpdate>) => {
+        const cleanup = realAutoUpdate(...args);
+        const stop = () => {
+          running.delete(stop);
+          cleanup();
+        };
+        running.add(stop);
+        return stop;
+      });
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="portal-removed" dropdown-mount="body" label="Pick">
+          <option value="a">A</option>
+          <option value="b">B</option>
+        </pds-combobox>`,
+      });
+
+      const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
+      input.click();
+      await page.waitForChanges();
+      expect(running.size).toBe(1);
+
+      input.value = 'a';
+      input.dispatchEvent(new Event('input'));
+      page.root!.remove();
+      await page.waitForChanges();
+
+      expect({
+        portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
+        positioning: running.size,
+      }).toEqual({ portals: 0, positioning: 0 });
     });
   });
 });
