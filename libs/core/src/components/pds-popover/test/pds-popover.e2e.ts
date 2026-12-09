@@ -667,7 +667,7 @@ describe('pds-popover', () => {
 
     // Once the component has loaded on the page, a popover added and removed in one task runs
     // disconnectedCallback before componentDidLoad.
-    it('builds no portal when added and removed in one task, and one its trigger opens when put back', async () => {
+    it('builds no portal when added and removed in one task, and its trigger opens it when put back', async () => {
       const page = await setUp();
       await page.evaluate(async () => {
         const popover = document.createElement('pds-popover');
