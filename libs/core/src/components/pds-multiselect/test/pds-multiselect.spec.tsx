@@ -1057,9 +1057,9 @@ describe('pds-multiselect', () => {
       expect(listbox.hasAttribute('aria-busy')).toBe(false);
     });
 
-    // With create-url, a search with no loaded match lists only the "Create" row. That isn't a result, so the
-    // list still shows it's loading rather than looking final.
-    it('shows the loading row above a lone "Create" row', async () => {
+    // With create-url, a search with no loaded match lists only the "Create" row. It stays put while the search
+    // loads, as listed options do, so typing doesn't push it down on every keystroke.
+    it('keeps a lone "Create" row in place while a search loads, with the loader beside the search', async () => {
       const page = await newSpecPage({
         components: [PdsMultiselect],
         html: `<pds-multiselect component-id="test" create-url="/api/tags"></pds-multiselect>`,
@@ -1073,8 +1073,8 @@ describe('pds-multiselect', () => {
 
       const listbox = page.root.shadowRoot.querySelector('.pds-multiselect__listbox');
       expect(listbox.querySelector('.pds-multiselect__option--create')).toBeTruthy();
-      expect(listbox.querySelector('.pds-multiselect__loading')).toBeTruthy();
-      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeNull();
+      expect(listbox.querySelector('.pds-multiselect__loading')).toBeNull();
+      expect(page.root.shadowRoot.querySelector('.pds-multiselect__search-loader')).toBeTruthy();
       // The "Create" row can still be reached and chosen, so the listbox isn't marked busy.
       expect(listbox.hasAttribute('aria-busy')).toBe(false);
     });

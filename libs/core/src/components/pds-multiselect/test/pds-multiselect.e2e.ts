@@ -2414,6 +2414,61 @@ describe('pds-multiselect async search with options listed', () => {
 
     held.forEach(answer => answer());
   });
+
+  // With create-url, text matching nothing loaded lists only the "Create" row while the search loads. It stays where
+  // the options were, as they would, instead of a loading row pushing it down on every keystroke.
+  it('keeps a lone "Create" row in place while a search loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="width: 320px">
+        <pds-multiselect component-id="tags" label="Tags" async-url="/api/tags" create-url="/api/tags/create" debounce="0"></pds-multiselect>
+      </div>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+
+    const held: (() => void)[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/tags') {
+        void request.continue();
+        return;
+      }
+      const search = (url.searchParams.get('search') ?? '').toLowerCase();
+      const body = JSON.stringify({ results: tagOptions.filter(option => option.text.toLowerCase().includes(search)) });
+      const answer = () => void request.respond({ status: 200, contentType: 'application/json', body }).catch(() => undefined);
+      if (search === '') answer();
+      else held.push(answer);
+    });
+
+    const firstRow = () =>
+      page.$eval('pds-multiselect', el => {
+        const listbox = el.shadowRoot!.querySelector('.pds-multiselect__listbox')!;
+        const row = listbox.querySelector('[role="option"]')!;
+        return {
+          top: row.getBoundingClientRect().top,
+          create: row.classList.contains('pds-multiselect__option--create'),
+          loadingRow: !!listbox.querySelector('.pds-multiselect__loading'),
+          searchLoader: !!el.shadowRoot!.querySelector('.pds-multiselect__search-loader'),
+        };
+      });
+
+    await openBuiltInTrigger(page);
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('[role="option"]').length === 2
+    );
+    const before = await firstRow();
+
+    await page.keyboard.type('zq');
+    for (let tries = 0; tries < 50 && held.length < 2; tries++) await settle(20);
+    await page.waitForChanges();
+
+    expect(held.length).toBeGreaterThan(0);
+    expect(await firstRow()).toEqual({ top: before.top, create: true, loadingRow: false, searchLoader: true });
+    expect(await axeViolations(page)).toBe('');
+
+    held.forEach(answer => answer());
+  });
 });
 
 describe('multiselect keyboard paging', () => {
