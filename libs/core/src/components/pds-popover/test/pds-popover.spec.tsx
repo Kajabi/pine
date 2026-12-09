@@ -949,6 +949,16 @@ describe('pds-popover', () => {
         expect(page.doc.querySelector('style[data-pds-popover-focus]')).toBeNull();
       });
 
+      it('stays closed when show() is called after it was removed', async () => {
+        const { page, popover } = await loadWhileTriggerLoads(popover => popover.remove());
+
+        await popover.show();
+        await page.waitForChanges();
+
+        expect(page.doc.querySelectorAll('.pds-popover').length).toBe(0);
+        expect(popover.querySelector('test-trigger')!.getAttribute('aria-expanded')).not.toBe('true');
+      });
+
       it('builds its portal when put back, and its trigger opens it', async () => {
         const { page, popover } = await loadWhileTriggerLoads(popover => popover.remove());
         page.body.querySelector('#container')!.appendChild(popover);
