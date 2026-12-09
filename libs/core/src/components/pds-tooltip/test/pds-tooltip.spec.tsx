@@ -1076,6 +1076,98 @@ describe('pds-tooltip', () => {
     expect(page.body.querySelector('.pds-tooltip')).toHaveClass('pds-tooltip--is-open');
   });
 
+  it('positions itself once each time it opens', async () => {
+    const page = await newSpecPage({
+      components: [PdsTooltip],
+      html: `<pds-tooltip content="Help"><button>Trigger</button></pds-tooltip>`,
+    });
+    const tooltip = page.root as HTMLPdsTooltipElement;
+
+    tooltip.opened = true;
+    await page.waitForChanges();
+    expect(floatingUI.computePosition).toHaveBeenCalledTimes(1);
+
+    tooltip.opened = false;
+    await page.waitForChanges();
+    tooltip.opened = true;
+    await page.waitForChanges();
+    expect(floatingUI.computePosition).toHaveBeenCalledTimes(2);
+  });
+
+  describe('while its position is still being computed', () => {
+    type Position = { x: number; y: number; placement: string };
+    type HeldPosition = { resolve: (position: Position & { middlewareData: object }) => void };
+
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    const openWithPositionHeld = async () => {
+      const held: HeldPosition[] = [];
+      (floatingUI.computePosition as jest.Mock).mockImplementation(
+        () => new Promise((resolve) => held.push({ resolve })),
+      );
+      const page = await newSpecPage({
+        components: [PdsTooltip],
+        html: `<pds-tooltip content="Help" opened="true"><button>Trigger</button></pds-tooltip>`,
+      });
+      await page.waitForChanges();
+      return { page, held, tooltip: page.root as HTMLPdsTooltipElement };
+    };
+
+    const release = async (held: HeldPosition[], position: Position) => {
+      held.forEach(({ resolve }) => resolve({ ...position, middlewareData: {} }));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    it('logs nothing when it closes before the position arrives', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      await release(held, { x: 100, y: 200, placement: 'bottom' });
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('logs nothing when it is removed from the page before the position arrives', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+
+      tooltip.remove();
+      await page.waitForChanges();
+      await release(held, { x: 100, y: 200, placement: 'bottom' });
+
+      expect(page.body.querySelector('.pds-tooltip')).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('keeps a late position from an earlier opening off the reopened tooltip', async () => {
+      const { page, held, tooltip } = await openWithPositionHeld();
+      const earlier = held.splice(0);
+
+      tooltip.opened = false;
+      await page.waitForChanges();
+      tooltip.opened = true;
+      await page.waitForChanges();
+      await release(held, { x: 100, y: 200, placement: 'bottom' });
+      await release(earlier, { x: 900, y: 900, placement: 'top' });
+
+      const portal = page.body.querySelector('.pds-tooltip') as HTMLElement;
+      expect(portal.style.left).toBe('100px');
+      expect(portal.style.top).toBe('200px');
+      expect(portal).toHaveClass('pds-tooltip--bottom');
+      expect(portal).not.toHaveClass('pds-tooltip--top');
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it('should handle tooltip creation and removal properly', async () => {
     const page = await newSpecPage({
       components: [PdsTooltip],
