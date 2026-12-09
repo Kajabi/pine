@@ -22,9 +22,18 @@ const trackPositioning = () => {
   });
 };
 
+const originalFetch = global.fetch;
+const hangingFetch = () => {
+  const fetchMock = jest.fn(() => new Promise(() => undefined));
+  global.fetch = fetchMock as unknown as typeof fetch;
+  return fetchMock;
+};
+
 afterEach(() => {
   positioning.forEach(stop => stop());
   floatingUI.autoUpdate.mockRestore?.();
+  document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
+  global.fetch = originalFetch;
 });
 
 // Helper function to create mock options
@@ -5664,10 +5673,6 @@ describe('pds-combobox', () => {
   });
 
   describe('dropdownMount body', () => {
-    afterEach(() => {
-      document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
-    });
-
     it('renders the listbox in document.body when open', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
@@ -5915,10 +5920,6 @@ describe('pds-combobox', () => {
 });
 
 describe('pds-combobox removed while open', () => {
-  afterEach(() => {
-    document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
-  });
-
   const openFruit = async (mount: string) => {
     const page = await newSpecPage({
       components: [PdsCombobox],
@@ -5934,10 +5935,11 @@ describe('pds-combobox removed while open', () => {
     });
     return { page, host, input, component: page.rootInstance, state };
   };
+  const open = { expanded: 'true', list: true };
 
   it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
     const { page, host, input, state } = await openFruit(mount);
-    expect(state()).toEqual({ expanded: 'true', list: true });
+    expect(state()).toEqual(open);
 
     host.remove();
     await page.waitForChanges();
@@ -5947,12 +5949,17 @@ describe('pds-combobox removed while open', () => {
     input.click();
     await page.waitForChanges();
 
-    expect({ readded, reopened: state() }).toEqual({ readded: { expanded: 'false', list: false }, reopened: { expanded: 'true', list: true } });
+    expect({ readded, reopened: state() }).toEqual({ readded: { expanded: 'false', list: false }, reopened: open });
   });
 
   // Browsers run disconnectedCallback after a one-operation move, with the element already back in the page; the
-  // spec DOM runs it mid-move, before the element is back, so the callbacks are called here in the browser's order.
-  const move = (component: { disconnectedCallback(): void; connectedCallback(): void }) => {
+  // spec DOM runs it mid-move, before the element is back, so the move holds them and calls them in the browser's order.
+  const move = (component: { el: HTMLElement; disconnectedCallback(): void; connectedCallback(): void }, to?: Element) => {
+    if (to) {
+      const held = [jest.spyOn(component, 'disconnectedCallback').mockImplementation(() => undefined), jest.spyOn(component, 'connectedCallback').mockImplementation(() => undefined)];
+      to.appendChild(component.el);
+      held.forEach(spy => spy.mockRestore());
+    }
     component.disconnectedCallback();
     component.connectedCallback();
   };
@@ -5963,12 +5970,25 @@ describe('pds-combobox removed while open', () => {
     move(component);
     await page.waitForChanges();
 
-    expect(state()).toEqual({ expanded: 'true', list: true });
+    expect(state()).toEqual(open);
   });
 
-  it('keeps one list and one positioning loop when a body-mounted combobox moves twice in one task', async () => {
+  it('takes its body-mounted list along into the dialog it moves into', async () => {
+    const { page, component, state } = await openFruit('body');
+    const dialog = page.doc.createElement('dialog');
+    dialog.setAttribute('open', '');
+    page.body.appendChild(dialog);
+
+    move(component, dialog);
+    await page.waitForChanges();
+
+    expect({ ...state(), listInDialog: !!dialog.querySelector('.pds-combobox-dropdown-portal') }).toEqual({ ...open, listInDialog: true });
+  });
+
+  it('keeps one list and one positioning loop, restarted, when a body-mounted combobox moves twice in one task', async () => {
     trackPositioning();
     const { page, component } = await openFruit('body');
+    const started = floatingUI.autoUpdate.mock.calls.length;
 
     move(component);
     move(component);
@@ -5979,7 +5999,8 @@ describe('pds-combobox removed while open', () => {
       portals: portals.length,
       lists: portals.filter(portal => portal.shadowRoot?.querySelector('[role="listbox"]')).length,
       positioning: positioning.size,
-    }).toEqual({ portals: 1, lists: 1, positioning: 1 });
+      restarts: floatingUI.autoUpdate.mock.calls.length - started,
+    }).toEqual({ portals: 1, lists: 1, positioning: 1, restarts: 2 });
   });
 
   it('renders nothing again when a closed combobox moves', async () => {
@@ -5996,6 +6017,23 @@ describe('pds-combobox removed while open', () => {
     expect(rendered).not.toHaveBeenCalled();
   });
 
+  it('keeps a search in flight when moved, and stops it when removed', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="remote" label="Person" async-url="/api/people"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    const fetchMock = hangingFetch();
+    void component.fetchOptions('ada', 1);
+    const signal = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].signal!;
+
+    move(component);
+    const aborted = { moved: signal.aborted };
+    page.root!.remove();
+
+    expect({ ...aborted, removed: signal.aborted }).toEqual({ moved: false, removed: true });
+  });
+
   it('starts no refetch and sends no cleared search when a panel search that loaded results is removed while open', async () => {
     const page = await newSpecPage({
       components: [PdsCombobox],
@@ -6009,17 +6047,14 @@ describe('pds-combobox removed while open', () => {
     component.panelQuery = 'tag';
     const search = jest.fn();
     page.root!.addEventListener('pdsComboboxSearch', search);
-    const originalFetch = global.fetch;
-    const fetchMock = jest.fn(() => new Promise(() => undefined));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    const fetchMock = hangingFetch();
 
     jest.useFakeTimers();
     try {
       page.root!.remove();
-      jest.advanceTimersByTime(1000);
+      jest.runOnlyPendingTimers();
     } finally {
       jest.useRealTimers();
-      global.fetch = originalFetch;
     }
 
     expect({ open: component.isOpen, fetches: fetchMock.mock.calls.length, searches: search.mock.calls.length }).toEqual({ open: false, fetches: 0, searches: 0 });
@@ -6748,17 +6783,6 @@ describe('native change event', () => {
 });
 
 describe('pds-combobox keyboard paging', () => {
-  const originalFetch = global.fetch;
-  afterEach(() => {
-    global.fetch = originalFetch;
-  });
-
-  const hangingFetch = () => {
-    const fetchMock = jest.fn(() => new Promise(() => undefined));
-    global.fetch = fetchMock as unknown as typeof fetch;
-    return fetchMock;
-  };
-
   const setUp = async (attributes = 'async-url="/api/people" debounce="0"') => {
     const page = await newSpecPage({
       components: [PdsCombobox],
