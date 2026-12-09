@@ -653,6 +653,7 @@ export class PdsCombobox implements BasePdsProps {
       // Settled as if focused, so the first render after it's added back doesn't pull focus into the list.
       this.panelFocusEl = this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl;
       this.pendingOptionFocus = false;
+      this.endHeightGlide();
       return;
     }
 
