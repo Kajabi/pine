@@ -5809,24 +5809,6 @@ describe('combobox keyboard paging', () => {
     await page.waitForChanges();
 
     const pages: string[] = [];
-    // A step-by-step record, printed only if the highlight is lost: the failure shows up in CI alone.
-    const steps: string[] = [];
-    const snapshot = async (label: string) => {
-      try {
-        steps.push(
-          `${label}: ` +
-            (await page.$eval('pds-combobox', el => {
-              const root = el.shadowRoot!;
-              const highlighted = root.querySelector('.pds-combobox__option--highlighted')?.textContent?.trim() ?? '-';
-              const active = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant') ?? '-';
-              const options = root.querySelectorAll('[role="option"]').length;
-              return `highlighted=${highlighted} active=${active} options=${options} scrollY=${window.scrollY}`;
-            }))
-        );
-      } catch (error) {
-        steps.push(`${label}: ${(error as Error).message}`);
-      }
-    };
     page.removeAllListeners('request');
     page.on('request', request => {
       const url = new URL(request.url());
@@ -5836,7 +5818,6 @@ describe('combobox keyboard paging', () => {
       }
       const pageNumber = Number(url.searchParams.get('page') ?? '1');
       pages.push(String(pageNumber));
-      void snapshot(`request page ${pageNumber}`);
       const results = Array.from({ length: 20 }, (_, i) => {
         const id = (pageNumber - 1) * 20 + i + 1;
         return { id: String(id), text: `Item ${id}` };
@@ -5861,21 +5842,17 @@ describe('combobox keyboard paging', () => {
     expect(listScrolls).toBe(false);
 
     for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
-    await snapshot('after 20 presses');
     await optionCount(40);
-    await snapshot('after append');
 
     // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
     await page.keyboard.press('ArrowDown');
     await page.waitForChanges();
-    await snapshot('after next press');
     const highlighted = await page.$eval('pds-combobox', el => {
       const root = el.shadowRoot!;
       const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
       return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
     });
-    // The steps and pages print only when the highlight is lost, as the failure's message.
-    if (highlighted !== 'Item 21') throw new Error(`highlighted ${highlighted}\n${steps.join('\n')}\npages ${pages.join(',')}`);
+    expect(highlighted).toBe('Item 21');
 
     expect(pages).toEqual(['1', '2']);
     expect(formatViolations(await runAxe(page))).toBe('');
