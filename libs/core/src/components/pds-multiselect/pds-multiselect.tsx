@@ -1259,6 +1259,7 @@ export class PdsMultiselect {
         }
         if (nextIndex < filteredOptions.length) {
           this.highlightedIndex = nextIndex;
+          this.keyboardNavigating = true;
           this.scrollOptionIntoView();
         }
         if (this.isOnLastLoadedOption(filteredOptions)) this.loadNextPage();
@@ -1275,6 +1276,7 @@ export class PdsMultiselect {
         }
         if (!filteredOptions[prevIndex]?.disabled) {
           this.highlightedIndex = prevIndex;
+          this.keyboardNavigating = true;
           this.scrollOptionIntoView();
         }
         break;
@@ -1615,10 +1617,44 @@ export class PdsMultiselect {
     e.preventDefault();
   };
 
-  private handleOptionMouseEnter = (index: number, option: MultiselectOption) => () => {
+  /** Whether the keys moved the highlight last, rather than the pointer. */
+  private keyboardNavigating = false;
+
+  private handleOptionMouseEnter = (index: number, option: MultiselectOption) => (event: MouseEvent) => {
+    const moved = this.pointerMoved(event);
+    // While the keys move the highlight, the list or page can scroll an option under a pointer that hasn't moved,
+    // and the browser reports that as an enter. Only moving the pointer takes the highlight back.
+    if (this.keyboardNavigating && !moved) return;
+    this.highlightOptionByPointer(index, option);
+  };
+
+  private handleOptionMouseMove = (index: number, option: MultiselectOption) => (event: MouseEvent) => {
+    if (this.pointerMoved(event) && this.keyboardNavigating) this.highlightOptionByPointer(index, option);
+  };
+
+  /**
+   * Where the pointer last was over the component, in the viewport. A scroll moves what's under the pointer but not
+   * this, so an option the scroll brings under it reports the same place.
+   */
+  private pointerX?: number;
+  private pointerY?: number;
+
+  private trackPointer = (event: MouseEvent) => {
+    this.pointerMoved(event);
+  };
+
+  private pointerMoved(event: MouseEvent): boolean {
+    const moved = this.pointerX !== undefined && (this.pointerX !== event.clientX || this.pointerY !== event.clientY);
+    this.pointerX = event.clientX;
+    this.pointerY = event.clientY;
+    return moved;
+  }
+
+  private highlightOptionByPointer(index: number, option: MultiselectOption) {
     if (option.disabled) return;
     this.highlightedIndex = index;
-  };
+    this.keyboardNavigating = false;
+  }
 
   private handleOptionActionMouseDown = (e: MouseEvent) => {
     // Stops the row's mousedown from toggling the option, and keeps focus in the search input.
@@ -1725,6 +1761,7 @@ export class PdsMultiselect {
         onMouseDown={this.handleOptionMouseDown(option)}
         onClick={this.handleOptionClick}
         onMouseEnter={this.handleOptionMouseEnter(index, option)}
+        onMouseMove={this.handleOptionMouseMove(index, option)}
       >
         {isCreateOption ? (
           <pds-box class="pds-multiselect__create-option" align-items="center" gap="xs">
@@ -2055,6 +2092,7 @@ export class PdsMultiselect {
     return (
       <Host
         aria-disabled={this.disabled ? 'true' : null}
+        onMouseMove={this.trackPointer}
       >
         <div class="pds-multiselect" onFocusout={this.handleContainerFocusOut}>
           {this.label && (
