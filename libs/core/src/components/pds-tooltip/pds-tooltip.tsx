@@ -368,11 +368,7 @@ export class PdsTooltip {
     // Closing that host moves no pointer, so a tooltip opened by touch would outlive it unseen.
     if (portalHost !== document.body) this.stopWatchingPortalHost = onTopLayerClose(portalHost, this.handleHide);
 
-    this.repositionPortal().catch(error => {
-      console.warn('Failed to position tooltip on creation:', error);
-    });
-
-    // Use Floating UI's autoUpdate to handle scroll/resize automatically
+    // Floating UI's autoUpdate places the tooltip as it starts, then again on scroll and resize.
     if (this.triggerEl && this.portalEl) {
       this.stopAutoUpdate = autoUpdate(
         this.triggerEl,
