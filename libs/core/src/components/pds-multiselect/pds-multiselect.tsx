@@ -385,12 +385,11 @@ export class PdsMultiselect {
 
   /**
    * Emitted when the user selects or deselects an option or removes a pill, when `create-url` adds and selects one,
-   * and when `clear()` empties it. `detail` has the selected values and options as `values` and `items`, and what this
+   * and when `clear()` empties it; `detail` has the selected values and options as `values` and `items`, and what this
    * change selected and deselected as `added` and `removed`.
    *
-   * A native `change` event also fires from the component right after this one, so a `change` listener on the
-   * component, its form or the document hears it as it would a native `<select multiple>`. It doesn't fire for
-   * `clear()`.
+   * A native `change` event also fires from the component right after this one, except for `clear()`, so a `change`
+   * listener on the component, its form or the document hears it as it would a native `<select multiple>`.
    *
    * This event will not emit when programmatically setting the `value` property.
    */
