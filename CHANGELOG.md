@@ -1,3 +1,15 @@
+## 5.6.1 (2026-12-09)
+
+### Bug Fixes 🐛
+
+- **pds-combobox:** load the next page when the keyboard reaches the last option ([#1076](https://github.com/Kajabi/pine/pull/1076))
+- **pds-tooltip:** skip the portal when removed before an open renders ([#1077](https://github.com/Kajabi/pine/pull/1077))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.6.0 (2026-12-09)
 
 ### Features 🚀
