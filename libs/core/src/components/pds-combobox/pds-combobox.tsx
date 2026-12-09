@@ -641,6 +641,7 @@ export class PdsCombobox implements BasePdsProps {
     this.syncOptionTooltips([]);
     // Moved in one operation, it's already back in the page and stays open.
     if (this.el.isConnected) return;
+    // Before the teardown below, which cancels the cleared search and refetch that closing queues.
     void this.close();
     if (this.deferredPortalTeardownId !== undefined) {
       clearTimeout(this.deferredPortalTeardownId);
