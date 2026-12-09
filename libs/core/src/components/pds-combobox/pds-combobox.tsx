@@ -569,6 +569,7 @@ export class PdsCombobox implements BasePdsProps {
     // Moving the element reconnects it without rendering it again, after disconnectedCallback
     // removed its tooltips.
     this.syncTruncationTooltips();
+    if (this.triggerEl !== this.validityAnchorEl) this.updateValidity();
   }
 
   /**
