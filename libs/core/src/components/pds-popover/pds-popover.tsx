@@ -573,7 +573,8 @@ export class PdsPopover {
   }
 
   private createPortal() {
-    if (this.portalEl !== null) return;
+    // componentDidLoad can run after a popover removed before it loaded, when nothing would remove this portal.
+    if (this.portalEl !== null || !this.el.isConnected) return;
 
     this.portalEl = document.createElement('div');
     this.portalEl.className = 'pds-popover';
