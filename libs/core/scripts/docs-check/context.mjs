@@ -13,6 +13,13 @@ export const reactName = (tag) =>
 /** The attribute name the React wrappers set for a prop name (`camelToDashCase`). */
 export const dashCase = (name) => name.replace(/([A-Z])/g, (letter) => `-${letter[0].toLowerCase()}`);
 
+/** The member kinds docs.json describes with JSDoc, the key that names each member, and the noun for messages. */
+export const MEMBER_KINDS = [
+  { kind: 'props', key: 'name', noun: 'prop' },
+  { kind: 'events', key: 'event', noun: 'event' },
+  { kind: 'methods', key: 'name', noun: 'method' },
+];
+
 /** The string literals of a type written as a union of string literals only, such as `"sm" | "md"`; otherwise null. */
 function stringLiteralUnion(type) {
   const source = ts.createSourceFile('type.ts', `type T = ${type};`, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);

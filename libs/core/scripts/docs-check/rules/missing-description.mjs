@@ -1,8 +1,4 @@
-const MEMBERS = [
-  { kind: 'props', key: 'name', noun: 'prop' },
-  { kind: 'events', key: 'event', noun: 'event' },
-  { kind: 'methods', key: 'name', noun: 'method' },
-];
+import { MEMBER_KINDS } from '../context.mjs';
 
 const isExempt = (member) => member.deprecation !== undefined || member.docsTags.some((tag) => tag.name === 'internal' || tag.name === 'deprecated');
 
@@ -10,7 +6,7 @@ export default {
   id: 'missing-description',
   scope: 'component',
   check({ tag, docs, source }) {
-    return MEMBERS.flatMap(({ kind, key, noun }) =>
+    return MEMBER_KINDS.flatMap(({ kind, key, noun }) =>
       docs[kind]
         .filter((member) => member.docs.trim() === '' && !isExempt(member))
         .map((member) => ({

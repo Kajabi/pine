@@ -2,6 +2,7 @@ import brokenAnchor from './broken-anchor.mjs';
 import brokenDocsLink from './broken-docs-link.mjs';
 import headingContract from './heading-contract.mjs';
 import invalidValue from './invalid-value.mjs';
+import longDescription from './long-description.mjs';
 import missingDescription from './missing-description.mjs';
 import oversizeSection from './oversize-section.mjs';
 import proseLink from './prose-link.mjs';
@@ -26,6 +27,7 @@ export const RULES = [
   unknownAttribute,
   invalidValue,
   missingDescription,
+  longDescription,
   undocumentedSlot,
   undocumentedPart,
   wrongDefault,

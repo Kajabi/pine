@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { checkDocs, formatReport } from '../check.mjs';
 import { readComponentSource } from '../component-source.mjs';
 import { componentTargets } from '../load.mjs';
+import { DESCRIPTION_BUDGET } from '../rules/long-description.mjs';
 import { context } from './fixtures.mjs';
 
 const FILE = 'libs/core/src/components/pds-widget/pds-widget.tsx';
@@ -182,6 +183,28 @@ describe('missing-description', () => {
     const entry = docsEntry({ filePath: 'src/components/pds-widget/test/pds-widget.tsx' });
     entry.props[0].docs = '';
     assert.deepEqual(messages(run(entry)), []);
+  });
+});
+
+describe('long-description', () => {
+  it('passes a description at the budget', () => {
+    const entry = docsEntry();
+    entry.props[0].docs = 'x'.repeat(DESCRIPTION_BUDGET);
+    assert.deepEqual(messages(run(entry)), []);
+  });
+
+  it('fails a description over the budget at the member, deprecated or not, using the event name @Event gives', () => {
+    const entry = docsEntry();
+    const long = 'x'.repeat(DESCRIPTION_BUDGET + 1);
+    entry.props[0] = { ...entry.props[0], docs: long, deprecation: 'Use another prop.' };
+    entry.events[0].docs = long;
+    entry.methods[0].docs = long;
+    const over = `description is ${DESCRIPTION_BUDGET + 1} characters, over the ${DESCRIPTION_BUDGET}-character budget.`;
+    assert.deepEqual(messages(run(entry)), [
+      `long-description:12: pds-widget's size prop ${over}`,
+      `long-description:18: pds-widget's pdsWidgetChange event ${over}`,
+      `long-description:25: pds-widget's show method ${over}`,
+    ]);
   });
 });
 
