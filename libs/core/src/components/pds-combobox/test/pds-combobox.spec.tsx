@@ -5558,7 +5558,6 @@ describe('pds-combobox', () => {
   describe('dropdownMount body', () => {
     afterEach(() => {
       document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
-      jest.restoreAllMocks();
     });
 
     it('renders the listbox in document.body when open', async () => {
@@ -5781,42 +5780,6 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
 
       expect(document.querySelector('.pds-combobox-dropdown-portal')).toBeNull();
-    });
-
-    it('leaves no list or positioning behind when removed while a render is queued', async () => {
-      const running = new Set<() => void>();
-      const realAutoUpdate = floatingUI.autoUpdate;
-      jest.spyOn(floatingUI, 'autoUpdate').mockImplementation((...args: Parameters<typeof realAutoUpdate>) => {
-        const cleanup = realAutoUpdate(...args);
-        const stop = () => {
-          running.delete(stop);
-          cleanup();
-        };
-        running.add(stop);
-        return stop;
-      });
-      const page = await newSpecPage({
-        components: [PdsCombobox],
-        html: `<pds-combobox component-id="portal-removed" dropdown-mount="body" label="Pick">
-          <option value="a">A</option>
-          <option value="b">B</option>
-        </pds-combobox>`,
-      });
-
-      const input = page.root?.shadowRoot?.querySelector('input') as HTMLInputElement;
-      input.click();
-      await page.waitForChanges();
-      expect(running.size).toBe(1);
-
-      input.value = 'a';
-      input.dispatchEvent(new Event('input'));
-      page.root!.remove();
-      await page.waitForChanges();
-
-      expect({
-        portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
-        positioning: running.size,
-      }).toEqual({ portals: 0, positioning: 0 });
     });
   });
 });
@@ -6855,5 +6818,125 @@ describe('pds-combobox load-more row', () => {
 
     const row = page.root!.shadowRoot!.querySelector('.pds-combobox__load-more')!;
     expect(row.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+// A render queued before the combobox is removed runs after disconnectedCallback has torn everything down.
+describe('pds-combobox removed while a render is queued', () => {
+  const LONG = 'Assessment for the quarterly onboarding cohort';
+  let positioning: Set<() => void>;
+
+  beforeEach(() => {
+    positioning = new Set();
+    const realAutoUpdate = floatingUI.autoUpdate;
+    jest.spyOn(floatingUI, 'autoUpdate').mockImplementation((...args: Parameters<typeof realAutoUpdate>) => {
+      const cleanup = realAutoUpdate(...args);
+      const stop = () => {
+        positioning.delete(stop);
+        cleanup();
+      };
+      positioning.add(stop);
+      return stop;
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    document.querySelectorAll('.pds-combobox-dropdown-portal, .pds-truncation-tooltip').forEach(el => el.remove());
+  });
+
+  const portals = () => document.querySelectorAll('.pds-combobox-dropdown-portal').length;
+
+  it('leaves no list or positioning behind with dropdown-mount="body"', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="portal-removed" dropdown-mount="body" label="Pick">
+        <option value="a">A</option>
+        <option value="b">B</option>
+      </pds-combobox>`,
+    });
+    const input = page.root!.shadowRoot!.querySelector('input')!;
+    input.click();
+    await page.waitForChanges();
+    expect(positioning.size).toBe(1);
+
+    input.value = 'a';
+    input.dispatchEvent(new Event('input'));
+    page.root!.remove();
+    await page.waitForChanges();
+
+    expect({ portals: portals(), positioning: positioning.size }).toEqual({ portals: 0, positioning: 0 });
+  });
+
+  it.each(['host', 'body'])('leaves no flyout positioning behind with dropdown-mount="%s"', async mount => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="actions" group-display="flyout" mode="select-only" dropdown-mount="${mount}"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    (page.root as HTMLPdsComboboxElement).options = [
+      { id: 'tag-add', text: 'Add a tag', group: 'Tag' },
+      { id: 'email-send', text: 'Send an email', group: 'Email' },
+    ];
+    await page.waitForChanges();
+    component.isOpen = true;
+    component.filterOptions();
+    await page.waitForChanges();
+    component.openGroup = component.optionEls[0].parentElement;
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.pds-combobox__flyout') ?? document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__flyout')).not.toBeNull();
+
+    component.highlightedIndex = 0;
+    page.root!.remove();
+    await page.waitForChanges();
+
+    expect({ portals: portals(), positioning: positioning.size }).toEqual({ portals: 0, positioning: 0 });
+  });
+
+  it.each(['host', 'body'])("opens no option tooltip and stops watching page scrolls with dropdown-mount=\"%s\"", async mount => {
+    const page = await newSpecPage({ components: [PdsCombobox], html: '' });
+    const scrollListeners = new Set<unknown>();
+    const addListener = window.addEventListener.bind(window);
+    const removeListener = window.removeEventListener.bind(window);
+    jest.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'scroll') scrollListeners.add(listener);
+      addListener(type, listener, options);
+    });
+    jest.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'scroll') scrollListeners.delete(listener);
+      removeListener(type, listener, options);
+    });
+    await page.setContent(
+      `<pds-combobox component-id="cb" label="Category" mode="select-only" trigger="button" truncate dropdown-mount="${mount}"></pds-combobox>`,
+    );
+    const root = page.root as HTMLPdsComboboxElement;
+    root.options = [
+      { id: 'long', text: LONG },
+      { id: 'icon', text: `${LONG} with an icon` },
+    ];
+    await page.waitForChanges();
+    const trigger = root.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
+    const settle = () => new Promise(resolve => setTimeout(resolve, 200));
+    const press = (key: string) => trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const tooltips = () => document.querySelectorAll('.pds-truncation-tooltip').length;
+
+    press('ArrowDown');
+    await page.waitForChanges();
+    const optionsRoot = document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot ?? root.shadowRoot!;
+    optionsRoot.querySelectorAll<HTMLElement>('.pds-combobox__option-text').forEach(text => {
+      Object.defineProperty(text, 'scrollWidth', { configurable: true, value: 400 });
+      Object.defineProperty(text, 'clientWidth', { configurable: true, value: 150 });
+    });
+    press('ArrowDown');
+    await page.waitForChanges();
+    await settle();
+    expect(tooltips()).toBe(1);
+
+    press('ArrowUp');
+    root.remove();
+    await page.waitForChanges();
+    await settle();
+
+    expect({ portals: portals(), tooltips: tooltips(), scrollListeners: scrollListeners.size }).toEqual({ portals: 0, tooltips: 0, scrollListeners: 0 });
   });
 });
