@@ -2624,7 +2624,9 @@ describe('multiselect async-url results for the current search', () => {
         return;
       }
       const search = url.searchParams.get('search') ?? '';
-      const results = search === '' || search === 'tok-7' ? [{ id: '7', text: 'Course' }] : [];
+      // Only the search's answer lists Course, so it can't show from the unsearched results still listed.
+      const results =
+        search === '' ? [{ id: '1', text: 'Bestsellers' }] : search === 'tok-7' ? [{ id: '7', text: 'Course' }] : [];
       void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
     });
 

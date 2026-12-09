@@ -4357,8 +4357,22 @@ describe('pds-multiselect async-url results for the current search', () => {
     ];
     component.lastFetchedQuery = 'tok-7';
     component.searchQuery = 'tok-70';
+    component.searchOnItsWay = 'tok-70';
 
     expect(listedIds(component)).toEqual(['7', '8']);
+  });
+
+  // A first page fetched to resolve a value answers no search, so the search still filters it.
+  it('filters results by text when they answered another query, such as resolving a value', async () => {
+    const { component } = await setUp();
+    component.internalOptions = [
+      { id: '1', text: 'Webinar' },
+      { id: '2', text: 'Course' },
+    ];
+    component.searchQuery = 'Web';
+    component.lastFetchedQuery = '';
+
+    expect(listedIds(component)).toEqual(['1']);
   });
 
   it('offers to create the search when the server found nothing for it', async () => {
@@ -4394,6 +4408,7 @@ describe('pds-multiselect async-url results for the current search', () => {
     component.internalOptions = [{ id: '1', text: 'Zebra' }];
     component.lastFetchedQuery = 'Zeb';
     component.searchQuery = 'Zebras';
+    component.searchOnItsWay = 'Zebras';
 
     expect(listedIds(component)).toEqual(['1']);
   });
