@@ -2177,7 +2177,7 @@ describe('pds-multiselect', () => {
       await page.waitForChanges();
 
       // Hovering a disabled option should not change highlightedIndex
-      page.rootInstance.handleOptionMouseEnter(1, { id: '2', text: 'Disabled', disabled: true })();
+      page.rootInstance.handleOptionMouseEnter(1, { id: '2', text: 'Disabled', disabled: true })(new MouseEvent('mouseenter'));
       await page.waitForChanges();
 
       expect(page.rootInstance.highlightedIndex).toBe(0);
