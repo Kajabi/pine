@@ -399,9 +399,10 @@ export class PdsCombobox implements BasePdsProps {
   @Event() pdsComboboxSearch!: EventEmitter<ComboboxSearchEventDetail>;
 
   /**
-   * Emitted with `async-url` when the list is scrolled near its end and the response's `totalCount` says more
-   * options remain, as the combobox fetches the next page itself. `detail` has `query` and `page`, the page being
-   * fetched. It can be emitted more than once for the same page while that page waits to load, and never without
+   * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option,
+   * and the response's `totalCount` says more options remain, as the combobox fetches the next page itself. `detail`
+   * has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted once per
+   * page while that page loads, not again for a page that just failed until a new search loads, and never without
    * `async-url`.
    */
   @Event() pdsComboboxLoadOptions!: EventEmitter<ComboboxLoadOptionsEventDetail>;
@@ -1021,6 +1022,8 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     if (!isOpen) {
+      // A next page that failed can be asked for again once the list reopens.
+      this.failedPage = undefined;
       this.endHeightGlide();
       this.revealedGroupLabel = null;
       this.drillDirection = null;
@@ -1209,6 +1212,9 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   private clearAsyncFetchState() {
+    this.keyboardPage = undefined;
+    this.keyboardPageValue = undefined;
+    this.failedPage = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
       this.fetchDebounceTimer = undefined;
@@ -1229,6 +1235,12 @@ export class PdsCombobox implements BasePdsProps {
 
   /** The query behind the options loaded from `async-url`. */
   private lastFetchedQuery = '';
+  /** The next page the keyboard asked for: once it appends, the option the keyboard reached stays highlighted. */
+  private keyboardPage?: number;
+  /** The option the keyboard had reached when it asked for `keyboardPage`. */
+  private keyboardPageValue?: string;
+  /** A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets. */
+  private failedPage?: { query: string; page: number };
 
   /** The query last sent on `pdsComboboxSearch`. */
   private lastSearchQuery = '';
@@ -1333,10 +1345,18 @@ export class PdsCombobox implements BasePdsProps {
         } as ComboboxOption;
       });
 
+      // The option the keyboard reached, kept highlighted once the page it asked for appends below it. A page that
+      // scrolling asked for leaves the highlight and the scroll position alone, as the rebuild always has.
+      // The highlight it has now, if any, or the option it had reached when it asked, so an option the keyboard reached
+      // is kept even if the highlight was cleared while the page loaded.
+      const highlightedValue =
+        page > 1 && this.keyboardPage === page ? this.highlightedOptionValue() ?? this.keyboardPageValue : undefined;
+
       if (page === 1) {
         this.internalOptions = formattedResults;
         // Only once its results have loaded: a failed or aborted fetch leaves the last query's.
         this.lastFetchedQuery = query;
+        this.failedPage = undefined;
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1346,6 +1366,7 @@ export class PdsCombobox implements BasePdsProps {
 
       // Update DOM options from async data
       this.updateOptionsFromAsync();
+      if (highlightedValue !== undefined) this.restoreHighlight(highlightedValue);
 
     } catch (error) {
       // Clear timeout on error
@@ -1357,14 +1378,36 @@ export class PdsCombobox implements BasePdsProps {
       if ((error as Error).name !== 'AbortError') {
         console.error('PdsCombobox: Failed to fetch options', error);
       }
+      // Still the current request, so it failed or timed out rather than being replaced: asking again for the same
+      // page on every key press or scroll would repeat the failing request.
+      if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
+        if (this.keyboardPage === page) {
+          this.keyboardPage = undefined;
+          this.keyboardPageValue = undefined;
+        }
         // Settled, so it no longer counts as in flight: a later reset leaves a consumer's own loading alone.
         this.abortController = undefined;
         this.fetchingPage = undefined;
         this.loading = false;
       }
     }
+  }
+
+  private highlightedOptionValue(): string | undefined {
+    if (this.highlightedIndex < 0) return undefined;
+    const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
+    return selectable[this.highlightedIndex]?.value;
+  }
+
+  /** Highlights the option with `value` again after the list was rebuilt, once its row has rendered. */
+  private restoreHighlight(value: string) {
+    const selectable = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
+    const index = selectable.findIndex(option => option.value === value);
+    if (index < 0) return;
+    this.highlightedIndex = index;
+    this.pendingOptionFocus = true;
   }
 
   private updateOptionsFromAsync() {
@@ -2248,6 +2291,7 @@ export class PdsCombobox implements BasePdsProps {
     this.keyboardNavigating = true;
     this.highlightedIndex = Math.max(0, Math.min(options.length - 1, index));
     this.updateOptionFocus();
+    if (this.highlightedIndex === options.length - 1) this.loadNextPage({ fromKeyboard: true });
   }
 
   /** Highlights a group row or an option, opening or closing flyouts to match. */
@@ -2259,6 +2303,21 @@ export class PdsCombobox implements BasePdsProps {
       this.highlightedGroup = item;
     }
     this.updateOptionFocus();
+    if (this.isLastPanelRow(item)) this.loadNextPage({ fromKeyboard: true });
+  }
+
+  /**
+   * Whether `item` is the grouped panel's last row, in the order the panel shows: its last ungrouped option, or
+   * its last group's row or that group's last option. The panel orders rows its own way, so the last option in
+   * `filteredItems` may not be the last row, and a group row isn't an option.
+   */
+  private isLastPanelRow(item: PanelItem): boolean {
+    const entries = this.panelEntries();
+    const last = entries[entries.length - 1];
+    if (last === undefined) return false;
+    if (last.kind === 'option') return item === last.index;
+    const options = last.group.options;
+    return item === last.group.optgroup || (options.length > 0 && item === options[options.length - 1].index);
   }
 
   private expandGroup(entries: ReturnType<typeof buildPanelEntries>, optgroup: HTMLOptGroupElement) {
@@ -2639,11 +2698,40 @@ export class PdsCombobox implements BasePdsProps {
   };
 
   // Event handler for mouse enter on option
-  private onOptionMouseEnter = (event: Event) => {
-    const row = event.currentTarget as HTMLElement;
+  private onOptionMouseEnter = (event: MouseEvent) => {
+    const moved = this.pointerMoved(event);
+    // While the keys move the highlight, the list or page can scroll an option under a pointer that hasn't moved,
+    // and the browser reports that as an enter. Only moving the pointer takes the highlight back.
+    if (this.keyboardNavigating && !moved) return;
+    this.highlightOptionByPointer(event.currentTarget as HTMLElement);
+  };
+
+  private onOptionMouseMove = (event: MouseEvent) => {
+    if (this.pointerMoved(event) && this.keyboardNavigating) this.highlightOptionByPointer(event.currentTarget as HTMLElement);
+  };
+
+  /**
+   * Where the pointer last was over the component, in the viewport. A scroll moves what's under the pointer but not
+   * this, so an option the scroll brings under it reports the same place.
+   */
+  private pointerX?: number;
+  private pointerY?: number;
+
+  private trackPointer = (event: MouseEvent) => {
+    this.pointerMoved(event);
+  };
+
+  private pointerMoved(event: MouseEvent): boolean {
+    const moved = this.pointerX !== undefined && (this.pointerX !== event.clientX || this.pointerY !== event.clientY);
+    this.pointerX = event.clientX;
+    this.pointerY = event.clientY;
+    return moved;
+  }
+
+  private highlightOptionByPointer(row: HTMLElement) {
     this.highlightedIndex = Number(row.getAttribute('data-option-index'));
     this.keyboardNavigating = false;
-  };
+  }
 
   // Group rows in the flyout panel carry their group's index, as options carry theirs.
   private groupFromEvent(event: Event): HTMLOptGroupElement | null {
@@ -2981,8 +3069,10 @@ export class PdsCombobox implements BasePdsProps {
     if (!this.hasMore) return null;
     // A search refreshing the first page isn't loading the next one, so the row waits for its answer.
     if (this.loading && (!listsOptions || this.reloadsFirstPage)) return null;
+    // Hidden from assistive tech: a listbox holds only options and groups, and the loader is a live region that
+    // would sit in it. The row is there for the scroll that loads more; the status beside the listbox announces it.
     return (
-      <li class="pds-combobox__load-more" role="presentation">
+      <li class="pds-combobox__load-more" role="presentation" aria-hidden="true">
         <pds-loader size="var(--pine-dimension-sm)" />
       </li>
     );
@@ -3000,20 +3090,32 @@ export class PdsCombobox implements BasePdsProps {
     // The keyboard's tooltip is anchored where its option was: hide it while the list scrolls, and
     // bring it back beside the option once the scrolling stops.
     if (this.keyboardTooltip !== undefined) this.showKeyboardTooltip(this.keyboardTooltip, { reopen: true });
-    if (!this.asyncUrl || !this.hasMore || this.loading) return;
-
     const target = e.target as HTMLElement;
     const scrollBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
 
     // Load more when near bottom (within 50px)
-    if (scrollBottom < 50) {
-      this.pdsComboboxLoadOptions.emit({
-        query: this.activeQuery,
-        page: this.currentPage + 1,
-      });
-      this.debouncedFetchAsyncOptions(this.activeQuery, this.currentPage + 1);
-    }
+    if (scrollBottom < 50) this.loadNextPage();
   };
+
+  /**
+   * Asks for the page after the loaded ones, once. Scrolling near the bottom asks, and so does the keyboard
+   * reaching the last loaded option: arrowing scrolls only that option into view, so how close that leaves the
+   * list to its bottom depends on the rows below it, and without `max-height` the list doesn't scroll at all.
+   */
+  private loadNextPage({ fromKeyboard = false } = {}) {
+    if (!this.asyncUrl || !this.hasMore || this.loading) return;
+    // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
+    // search, which the next page of the old results mustn't replace.
+    if (this.fetchDebounceTimer !== undefined) return;
+    // The query the loaded options came from: the field can show other text, such as the chosen option's label.
+    const query = this.lastFetchedQuery;
+    const page = this.currentPage + 1;
+    if (this.failedPage?.query === query && this.failedPage.page === page) return;
+    this.keyboardPage = fromKeyboard ? page : undefined;
+    this.keyboardPageValue = fromKeyboard ? this.highlightedOptionValue() : undefined;
+    this.pdsComboboxLoadOptions.emit({ query, page });
+    this.debouncedFetchAsyncOptions(query, page);
+  }
 
   private renderDropdown() {
     if (!this.isOpen) {
@@ -3250,11 +3352,6 @@ export class PdsCombobox implements BasePdsProps {
     setTimeout(() => this.openDropdownPositioning(), 0);
   }
 
-  /** What's being searched: the panel's field, or the input trigger's text. */
-  private get activeQuery(): string {
-    return this.usesPanelSearch ? this.panelQuery : this.displayText;
-  }
-
   // Space, Home and End edit the search text rather than moving through the options.
   private onPanelSearchKeyDown = (event: KeyboardEvent) => {
     if (event.key === ' ' || event.key === 'Home' || event.key === 'End') return;
@@ -3429,6 +3526,7 @@ export class PdsCombobox implements BasePdsProps {
         onMouseDown={this.onOptionMouseDown}
         onClick={this.onOptionClick}
         onMouseEnter={this.onOptionMouseEnter}
+        onMouseMove={this.onOptionMouseMove}
         onKeyDown={this.onOptionKeyDown}
       >
         {isLayout ? (
@@ -3898,7 +3996,7 @@ export class PdsCombobox implements BasePdsProps {
       .join(' ');
     const ariaRequired = this.required && !this.usesPanelSearch ? 'true' : undefined;
     return (
-      <Host aria-disabled={this.disabled ? 'true' : null}>
+      <Host aria-disabled={this.disabled ? 'true' : null} onMouseMove={this.trackPointer}>
         <div class="pds-combobox" tabIndex={-1} onFocusout={this.onComboboxFocusOut} part="combobox">
           {this.hasVisibleLabel && (
             <label
@@ -4008,6 +4106,13 @@ export class PdsCombobox implements BasePdsProps {
             <slot onSlotchange={() => this.updateOptions()}></slot>
           </div>
           {this.renderDropdown()}
+          {/* Says a next page is loading, which the hidden load-more row can't. Outside the listbox, which holds only
+              options and groups, and always present, so adding the loader is announced. */}
+          {this.asyncUrl && (
+            <span key="paging-status" class="visually-hidden" role="status">
+              {this.isOpen && this.loading && !this.reloadsFirstPage && <pds-loader />}
+            </span>
+          )}
           {/* Announces the group drilled into, which focus alone doesn't. Rendered for any grouped
               display, so it's in place before a flyout falls back to drilling in. */}
           {this.groupDisplay !== 'inline' && [

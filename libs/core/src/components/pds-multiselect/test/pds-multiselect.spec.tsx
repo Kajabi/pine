@@ -2177,7 +2177,7 @@ describe('pds-multiselect', () => {
       await page.waitForChanges();
 
       // Hovering a disabled option should not change highlightedIndex
-      page.rootInstance.handleOptionMouseEnter(1, { id: '2', text: 'Disabled', disabled: true })();
+      page.rootInstance.handleOptionMouseEnter(1, { id: '2', text: 'Disabled', disabled: true })(new MouseEvent('mouseenter'));
       await page.waitForChanges();
 
       expect(page.rootInstance.highlightedIndex).toBe(0);
@@ -4116,5 +4116,208 @@ describe('native change event', () => {
 
     expect(pdsChange).toHaveBeenCalled();
     expect(change).not.toHaveBeenCalled();
+  });
+});
+
+describe('pds-multiselect keyboard paging', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const hangingFetch = () => {
+    const fetchMock = jest.fn(() => new Promise(() => undefined));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  };
+
+  const setUp = async (attributes = 'async-url="/api/tags" debounce="0"') => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="test" ${attributes}></pds-multiselect>`,
+    });
+    page.rootInstance.internalOptions = [
+      { id: '1', text: 'One' },
+      { id: '2', text: 'Two' },
+      { id: '3', text: 'Three' },
+    ];
+    page.rootInstance.hasMore = true;
+    page.rootInstance.currentPage = 1;
+    page.rootInstance.isOpen = true;
+    page.rootInstance.highlightedIndex = -1;
+    await page.waitForChanges();
+    const loadSpy = jest.fn();
+    page.root.addEventListener('pdsMultiselectLoadOptions', loadSpy);
+    const press = async (times: number) => {
+      for (let i = 0; i < times; i++) {
+        const event = new KeyboardEvent('keydown', { key: 'ArrowDown' });
+        Object.defineProperty(event, 'preventDefault', { value: jest.fn() });
+        page.rootInstance.handleSearchInputKeyDown(event);
+      }
+      await page.waitForChanges();
+    };
+    return { page, loadSpy, press };
+  };
+
+  // Arrowing scrolls only the option into view, so the scroll near the bottom may never come.
+  it('asks for the next page when the keyboard reaches the last loaded option', async () => {
+    const fetchMock = hangingFetch();
+    const { page, loadSpy, press } = await setUp();
+
+    await press(2);
+    expect(loadSpy).not.toHaveBeenCalled();
+
+    await press(1);
+    expect(page.rootInstance.highlightedIndex).toBe(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: '', page: 2 });
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const url = new URL((fetchMock.mock.calls[0] as unknown as [string])[0]);
+    expect(url.searchParams.get('page')).toBe('2');
+  });
+
+  it('asks once, however often the keyboard and scrolling ask before it loads', async () => {
+    hangingFetch();
+    const { page, loadSpy, press } = await setUp('async-url="/api/tags" debounce="300"');
+
+    const scrollToBottom = () =>
+      page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    scrollToBottom();
+    scrollToBottom();
+    await press(3);
+    await press(2);
+
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't ask while a new search waits to run, so the old results' next page can't replace it", async () => {
+    hangingFetch();
+    const { page, loadSpy, press } = await setUp('async-url="/api/tags" debounce="300"');
+    page.rootInstance['debouncedFetchAsyncOptions']('we', 1);
+
+    page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    await press(3);
+
+    expect(loadSpy).not.toHaveBeenCalled();
+    expect(page.rootInstance['fetchDebounceTimer']).toBeDefined();
+  });
+
+  it.each([
+    ['nothing more to load', { hasMore: false }],
+    ['a page already loading', { loading: true }],
+  ])("doesn't ask with %s", async (_case, state) => {
+    hangingFetch();
+    const { page, loadSpy, press } = await setUp();
+    Object.assign(page.rootInstance, state);
+    await page.waitForChanges();
+
+    await press(3);
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it("doesn't ask again for a page that failed, until the panel reopens", async () => {
+    const fetchMock = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { page, loadSpy, press } = await setUp();
+
+    await press(3);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(page.rootInstance.loading).toBe(false);
+
+    await press(2);
+    page.rootInstance['handleScroll']({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    page.rootInstance['cleanupAutoUpdate'] = jest.fn();
+    page.rootInstance['closeDropdown']();
+    page.rootInstance.isOpen = true;
+    page.rootInstance.highlightedIndex = -1;
+    await page.waitForChanges();
+    await press(3);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    (console.error as jest.Mock).mockRestore();
+  });
+
+  // The load-more row is hidden from assistive tech, so a status beside the listbox says a next page is loading.
+  it('says a next page is loading in a status outside the listbox, and not for a new search', async () => {
+    hangingFetch();
+    const { page, press } = await setUp();
+    const statusLoader = () =>
+      Array.from(page.root.shadowRoot.querySelectorAll('.visually-hidden[role="status"]')).find(el => el.querySelector('pds-loader'));
+    expect(page.root.shadowRoot.querySelector('.visually-hidden[role="status"]')).not.toBeNull();
+    expect(statusLoader()).toBeUndefined();
+
+    await press(3);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(statusLoader()).toBeDefined();
+    expect(statusLoader().closest('[role="listbox"]')).toBeNull();
+
+    page.rootInstance['clearAsyncFetchState']();
+    void page.rootInstance['fetchOptions']('we', 1);
+    await page.waitForChanges();
+    expect(statusLoader()).toBeUndefined();
+  });
+
+  // Closing clears the search field but keeps the options its search loaded.
+  it('asks for the next page of the search the loaded options came from', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ results: [{ id: '1', text: 'Webinar' }, { id: '2', text: 'Website' }], totalCount: 10 }),
+      })
+    ) as unknown as typeof fetch;
+    const { page, loadSpy, press } = await setUp();
+    await page.rootInstance['fetchOptions']('we', 1);
+    page.rootInstance.searchQuery = '';
+    page.rootInstance.highlightedIndex = -1;
+    global.fetch = jest.fn(() => new Promise(() => undefined)) as unknown as typeof fetch;
+
+    await press(2);
+
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: 'we', page: 2 });
+  });
+
+  // The next page could replace the "Create" row with a match, and Enter would choose that instead.
+  it("doesn't ask while the highlight is on the Create row", async () => {
+    hangingFetch();
+    const { page, loadSpy, press } = await setUp('async-url="/api/tags" create-url="/api/tags" debounce="0"');
+    page.rootInstance.searchQuery = 'zed';
+    await page.waitForChanges();
+
+    await press(1);
+
+    expect(page.rootInstance['getFilteredOptions']()[page.rootInstance.highlightedIndex].isCreateOption).toBe(true);
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it("doesn't ask without async-url", async () => {
+    const { loadSpy, press } = await setUp('');
+
+    await press(3);
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('pds-multiselect load-more row', () => {
+  // A listbox holds only options and groups; the row's loader is a live region.
+  it('is hidden from assistive tech', async () => {
+    const page = await newSpecPage({
+      components: [PdsMultiselect],
+      html: `<pds-multiselect component-id="test" async-url="/api/tags"></pds-multiselect>`,
+    });
+    page.rootInstance.internalOptions = [{ id: '1', text: 'One' }];
+    page.rootInstance.hasMore = true;
+    page.rootInstance.isOpen = true;
+    await page.waitForChanges();
+
+    const row = page.root.shadowRoot.querySelector('.pds-multiselect__load-more');
+    expect(row.getAttribute('aria-hidden')).toBe('true');
   });
 });

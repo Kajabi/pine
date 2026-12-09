@@ -5798,3 +5798,126 @@ describe('pds-combobox panel-search loader', () => {
     expect((await field()).inputWidth).toBe(before.inputWidth);
   });
 });
+
+describe('combobox keyboard paging', () => {
+  // Without max-height the list doesn't scroll, so only the keyboard can ask for the next page.
+  it('loads the next page when the keyboard reaches the last loaded option', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-combobox component-id="paged" label="Items" async-url="/api/paged" debounce="0"></pds-combobox>'
+    );
+    await page.waitForChanges();
+
+    const pages: string[] = [];
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/paged') {
+        void request.continue();
+        return;
+      }
+      const pageNumber = Number(url.searchParams.get('page') ?? '1');
+      pages.push(String(pageNumber));
+      const results = Array.from({ length: 20 }, (_, i) => {
+        const id = (pageNumber - 1) * 20 + i + 1;
+        return { id: String(id), text: `Item ${id}` };
+      });
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+    });
+
+    const optionCount = (count: number) =>
+      page.waitForFunction(
+        expected => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === expected,
+        {},
+        count,
+      );
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await optionCount(20);
+    const listScrolls = await page.$eval('pds-combobox', el => {
+      const list = el.shadowRoot!.querySelector('[role="listbox"]')!;
+      return list.scrollHeight > list.clientHeight;
+    });
+    expect(listScrolls).toBe(false);
+
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowDown');
+    await optionCount(40);
+
+    // The highlight stays on the option the keyboard reached, so the next arrow moves into the new page.
+    await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+    const highlighted = await page.$eval('pds-combobox', el => {
+      const root = el.shadowRoot!;
+      const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
+      return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
+    });
+    expect(highlighted).toBe('Item 21');
+
+    expect(pages).toEqual(['1', '2']);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
+
+describe('combobox highlight under a still pointer', () => {
+  const optionCenter = (page: E2EPage, index: number) =>
+    page.$eval(
+      'pds-combobox',
+      (el, i) => {
+        const rect = el.shadowRoot!.querySelector(`[data-option-index="${i}"]`)!.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      },
+      index,
+    );
+
+  const setUp = async () => {
+    const page = await newE2EPage();
+    const options = Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">Item ${i + 1}</option>`).join('');
+    await page.setContent(`<pds-combobox component-id="items" label="Items" max-height="200px">${options}</pds-combobox>`);
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    // The pointer rests on the second option, then the keys move on past the rows in view, scrolling the list under it.
+    const { x, y } = await optionCenter(page, 1);
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.waitForChanges();
+    for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+    // The list scrolls smoothly; wait until it stops.
+    await page.waitForFunction(() => {
+      const list = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('[role="listbox"]')!;
+      const w = window as unknown as { lastScrollTop?: number };
+      const settled = w.lastScrollTop === list.scrollTop;
+      w.lastScrollTop = list.scrollTop;
+      return settled;
+    }, { polling: 100 });
+    return { page, x, y };
+  };
+
+  const highlighted = (page: E2EPage) =>
+    page.$eval('pds-combobox', el => el.shadowRoot!.querySelector('.pds-combobox__option--highlighted')?.textContent?.trim());
+
+  it('keeps the option the keyboard reached when the list scrolls another under the pointer', async () => {
+    const { page } = await setUp();
+
+    const listScrolled = await page.$eval('pds-combobox', el => el.shadowRoot!.querySelector('[role="listbox"]')!.scrollTop > 0);
+    expect(listScrolled).toBe(true);
+    expect(await highlighted(page)).toBe('Item 17');
+  });
+
+  it('gives the highlight to the pointer once it moves', async () => {
+    const { page, x, y } = await setUp();
+
+    await page.mouse.move(x, y + 4, { steps: 2 });
+    await page.waitForChanges();
+    const underPointer = await page.$eval(
+      'pds-combobox',
+      (el, px, py) => el.shadowRoot!.elementFromPoint(px as number, py as number)?.closest('[data-option-index]')?.textContent?.trim(),
+      x,
+      y + 4,
+    );
+
+    expect(underPointer).not.toBe('Item 17');
+    expect(await highlighted(page)).toBe(underPointer);
+  });
+});

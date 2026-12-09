@@ -5511,6 +5511,8 @@ describe('pds-combobox', () => {
       input.dispatchEvent(new Event('input'));
       expect(fetchSpy).toHaveBeenCalledWith('tag', 1);
 
+      // As the stubbed first page would have: more pages are for the query its options came from.
+      component.lastFetchedQuery = 'tag';
       component.hasMore = true;
       component.currentPage = 1;
       component.handleScroll({ target: { scrollHeight: 100, scrollTop: 90, clientHeight: 10 } } as unknown as Event);
@@ -6218,7 +6220,9 @@ describe('pds-combobox truncate', () => {
     // The pointer lands on a row that fits: the keyboard's tooltip goes, and none opens for it.
     const other = shadow.querySelector<HTMLElement>(`[role="option"]:not([data-option-index="${page.rootInstance.highlightedIndex}"])`)!;
     measure(other.querySelector<HTMLElement>('.pds-combobox__option-text')!, 150, 150);
-    other.dispatchEvent(new Event('mouseenter'));
+    // Moved there from elsewhere on the combobox: a pointer that hasn't moved doesn't take the keyboard's place.
+    page.root!.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 0 }));
+    other.dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));
     await page.waitForChanges();
     await settle();
     expect(tooltip(page)).toBeNull();
@@ -6472,5 +6476,343 @@ describe('native change event', () => {
 
     expect(pdsChange).toHaveBeenCalled();
     expect(change).not.toHaveBeenCalled();
+  });
+});
+
+describe('pds-combobox keyboard paging', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const hangingFetch = () => {
+    const fetchMock = jest.fn(() => new Promise(() => undefined));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  };
+
+  const setUp = async (attributes = 'async-url="/api/people" debounce="0"') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test" label="People" ${attributes}></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [
+      { id: 'ada', text: 'Ada Lovelace' },
+      { id: 'grace', text: 'Grace Hopper' },
+      { id: 'katherine', text: 'Katherine Johnson' },
+    ];
+    component.updateOptionsFromAsync();
+    component.hasMore = true;
+    component.currentPage = 1;
+    component.isOpen = true;
+    await page.waitForChanges();
+    const input = page.root!.shadowRoot!.querySelector('input')!;
+    const loadSpy = jest.fn();
+    page.root!.addEventListener('pdsComboboxLoadOptions', loadSpy);
+    const press = async (key: string, times = 1) => {
+      for (let i = 0; i < times; i++) input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+      await page.waitForChanges();
+    };
+    return { page, component, loadSpy, press };
+  };
+
+  // Without max-height the list doesn't scroll at all, so only the keyboard can ask for the next page.
+  it('asks for the next page when the keyboard reaches the last loaded option', async () => {
+    const fetchMock = hangingFetch();
+    const { component, loadSpy, press } = await setUp();
+
+    await press('ArrowDown', 2);
+    expect(loadSpy).not.toHaveBeenCalled();
+
+    await press('ArrowDown');
+    expect(component.highlightedIndex).toBe(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: '', page: 2 });
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const url = new URL((fetchMock.mock.calls[0] as unknown as [string])[0], 'http://localhost');
+    expect(url.searchParams.get('page')).toBe('2');
+  });
+
+  it.each(['End', 'PageDown'])('asks for the next page when %s reaches the last loaded option', async key => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp();
+
+    await press(key);
+
+    expect(component.highlightedIndex).toBe(2);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once, however often the keyboard and scrolling ask before it loads', async () => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp('async-url="/api/people" debounce="300"');
+
+    const scrollToBottom = () =>
+      component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    scrollToBottom();
+    scrollToBottom();
+    await press('End');
+    await press('ArrowDown', 2);
+
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't ask while a new search waits to run, so the old results' next page can't replace it", async () => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp('async-url="/api/people" debounce="300"');
+    component.debouncedFetchAsyncOptions('gr', 1);
+
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    await press('End');
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the last option highlighted once the next page arrives below it', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ results: [{ id: 'mary', text: 'Mary Jackson' }], totalCount: 4 }),
+      })
+    ) as unknown as typeof fetch;
+    const { page, component, press } = await setUp();
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+
+    const options = component.filteredItems.filter((item: Element) => item.tagName === 'OPTION');
+    expect(options).toHaveLength(4);
+    expect(options[component.highlightedIndex].value).toBe('katherine');
+
+    await press('ArrowDown');
+    expect(options[component.highlightedIndex].value).toBe('mary');
+  });
+
+  // Whatever clears the highlight while the page loads, the option the keyboard reached is the one kept.
+  it('keeps the option the keyboard reached even if the highlight was cleared while the page loaded', async () => {
+    let answer: () => void = () => undefined;
+    global.fetch = jest.fn(
+      () =>
+        new Promise(resolve => {
+          answer = () =>
+            resolve({ ok: true, json: () => Promise.resolve({ results: [{ id: 'mary', text: 'Mary Jackson' }], totalCount: 4 }) });
+        })
+    ) as unknown as typeof fetch;
+    const { page, component, press } = await setUp();
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    component.highlightedIndex = -1;
+    answer();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+
+    const options = component.filteredItems.filter((item: Element) => item.tagName === 'OPTION');
+    expect(options).toHaveLength(4);
+    expect(options[component.highlightedIndex].value).toBe('katherine');
+  });
+
+  // A touch or scrollbar user scrolls past the highlight; pulling the list back to it would undo their scroll.
+  it('leaves the highlight alone when scrolling loaded the page', async () => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ results: [{ id: 'mary', text: 'Mary Jackson' }], totalCount: 4 }),
+      })
+    ) as unknown as typeof fetch;
+    const { page, component } = await setUp();
+    component.highlightedIndex = 0;
+
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+
+    expect(component.filteredItems.filter((item: Element) => item.tagName === 'OPTION')).toHaveLength(4);
+    expect(component.highlightedIndex).toBe(-1);
+    expect(component.pendingOptionFocus).toBe(false);
+  });
+
+  it("doesn't ask again for a page that failed, until the list reopens", async () => {
+    const fetchMock = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { page, component, loadSpy, press } = await setUp();
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(component.loading).toBe(false);
+
+    await press('ArrowDown', 3);
+    await press('End');
+    component.handleScroll({ target: { scrollHeight: 100, scrollTop: 100, clientHeight: 0 } } as unknown as Event);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    component.isOpen = false;
+    await page.waitForChanges();
+    component.isOpen = true;
+    await page.waitForChanges();
+    await press('End');
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+    (console.error as jest.Mock).mockRestore();
+  });
+
+  // The load-more row is hidden from assistive tech, so a status beside the listbox says a next page is loading.
+  it('says a next page is loading in a status outside the listbox, and not for a new search', async () => {
+    hangingFetch();
+    const { page, component, press } = await setUp();
+    const loaderInStatus = () =>
+      Array.from(page.root!.shadowRoot!.querySelectorAll('.visually-hidden[role="status"]')).some(el => el.querySelector('pds-loader'));
+    expect(page.root!.shadowRoot!.querySelector('.visually-hidden[role="status"]')).not.toBeNull();
+    expect(loaderInStatus()).toBe(false);
+
+    await press('End');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+    expect(component.fetchingPage).toBe(2);
+    expect(loaderInStatus()).toBe(true);
+    const statusEl = Array.from(page.root!.shadowRoot!.querySelectorAll('.visually-hidden[role="status"]')).find(el => el.querySelector('pds-loader'))!;
+    expect(statusEl.closest('[role="listbox"]')).toBeNull();
+
+    component.clearAsyncFetchState();
+    void component.fetchOptions('gr', 1);
+    await page.waitForChanges();
+    expect(loaderInStatus()).toBe(false);
+  });
+
+  // The field can show other text than the loaded options' query, such as the chosen option's label.
+  it('asks for the next page of the query the loaded options came from', async () => {
+    hangingFetch();
+    const { component, loadSpy, press } = await setUp();
+    component.lastFetchedQuery = 'a';
+    component.displayText = 'Grace Hopper';
+
+    await press('End');
+
+    expect(loadSpy.mock.calls[0][0].detail).toEqual({ query: 'a', page: 2 });
+  });
+
+  // The panel shows rows in data order, while ungrouped options come first among the selectable ones, so the
+  // last selectable option can sit mid-panel.
+  it("asks for the next page from the grouped panel's last row, not the last selectable option", async () => {
+    hangingFetch();
+    const { page, component, loadSpy } = await setUp();
+    component.internalOptions = [
+      { id: 'ada', text: 'Ada Lovelace', group: 'Pioneers' },
+      { id: 'grace', text: 'Grace Hopper', group: 'Pioneers' },
+      { id: 'katherine', text: 'Katherine Johnson' },
+    ];
+    component.updateOptionsFromAsync();
+    await page.waitForChanges();
+
+    const entries = component.panelEntries();
+    const lastRow = entries[entries.length - 1];
+    expect(lastRow.kind).toBe('option');
+    const group = entries.find((entry: { kind: string }) => entry.kind === 'group').group;
+    const lastInGroup = group.options[group.options.length - 1].index;
+    expect(lastInGroup).not.toBe(lastRow.index);
+
+    component.highlightPanelItem(group.optgroup);
+    component.highlightPanelItem(lastInGroup);
+    expect(loadSpy).not.toHaveBeenCalled();
+
+    component.highlightPanelItem(lastRow.index);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the next page from a last group row and from its last option', async () => {
+    hangingFetch();
+    const { page, component, loadSpy } = await setUp('async-url="/api/people" debounce="300"');
+    component.internalOptions = [
+      { id: 'katherine', text: 'Katherine Johnson' },
+      { id: 'ada', text: 'Ada Lovelace', group: 'Pioneers' },
+      { id: 'grace', text: 'Grace Hopper', group: 'Pioneers' },
+    ];
+    component.updateOptionsFromAsync();
+    await page.waitForChanges();
+
+    const entries = component.panelEntries();
+    const last = entries[entries.length - 1];
+    expect(last.kind).toBe('group');
+
+    component.highlightPanelItem(last.group.optgroup);
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+
+    clearTimeout(component.fetchDebounceTimer);
+    component.fetchDebounceTimer = undefined;
+    component.highlightPanelItem(last.group.options[last.group.options.length - 1].index);
+    expect(loadSpy).toHaveBeenCalledTimes(2);
+  });
+
+  // A newer search aborts the older one; the older one's cleanup must not end the newer one's loading.
+  it('stays loading until the newest request settles', async () => {
+    const answers: (() => void)[] = [];
+    global.fetch = jest.fn((_url: string, init: RequestInit) =>
+      new Promise((resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        answers.push(() => resolve({ ok: true, json: () => Promise.resolve({ results: [], totalCount: 0 }) }));
+      })
+    ) as unknown as typeof fetch;
+    const { component } = await setUp();
+
+    const older = component.fetchOptions('a', 1);
+    const newer = component.fetchOptions('ab', 1);
+    await older;
+    expect(component.loading).toBe(true);
+
+    answers[1]();
+    await newer;
+    expect(component.loading).toBe(false);
+  });
+
+  it('ends loading when it cancels its own request, but not a loading value the consumer set', async () => {
+    hangingFetch();
+    const { component } = await setUp();
+
+    void component.fetchOptions('', 2);
+    expect(component.loading).toBe(true);
+    component.clearAsyncFetchState();
+    expect(component.loading).toBe(false);
+
+    component.loading = true;
+    component.clearAsyncFetchState();
+    expect(component.loading).toBe(true);
+  });
+
+  it.each([
+    ['nothing more to load', { hasMore: false }],
+    ['a page already loading', { loading: true }],
+  ])("doesn't ask with %s", async (_case, state) => {
+    hangingFetch();
+    const { page, component, loadSpy, press } = await setUp();
+    Object.assign(component, state);
+    await page.waitForChanges();
+
+    await press('End');
+
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('pds-combobox load-more row', () => {
+  // A listbox holds only options and groups; the row's loader is a live region.
+  it('is hidden from assistive tech', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test" label="People" async-url="/api/people"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [{ id: 'ada', text: 'Ada Lovelace' }];
+    component.updateOptionsFromAsync();
+    component.hasMore = true;
+    component.isOpen = true;
+    await page.waitForChanges();
+
+    const row = page.root!.shadowRoot!.querySelector('.pds-combobox__load-more')!;
+    expect(row.getAttribute('aria-hidden')).toBe('true');
   });
 });

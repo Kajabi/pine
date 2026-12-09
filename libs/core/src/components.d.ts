@@ -5179,7 +5179,7 @@ declare namespace LocalJSX {
          */
         "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<{ value: string }>) => void;
         /**
-          * Emitted with `async-url` when the list is scrolled near its end and the response's `totalCount` says more options remain, as the combobox fetches the next page itself. `detail` has `query` and `page`, the page being fetched. It can be emitted more than once for the same page while that page waits to load, and never without `async-url`.
+          * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option, and the response's `totalCount` says more options remain, as the combobox fetches the next page itself. `detail` has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted once per page while that page loads, not again for a page that just failed until a new search loads, and never without `async-url`.
          */
         "onPdsComboboxLoadOptions"?: (event: PdsComboboxCustomEvent<ComboboxLoadOptionsEventDetail>) => void;
         /**
@@ -6245,7 +6245,7 @@ declare namespace LocalJSX {
          */
         "onPdsMultiselectDismiss"?: (event: PdsMultiselectCustomEvent<void>) => void;
         /**
-          * Emitted with `async-url` when the list is scrolled near its end and the response's `totalCount` says more options remain, as the multiselect fetches the next page itself. `detail` has `query` and `page`, the page being fetched. It can be emitted more than once for the same page while that page waits to load, and never without `async-url`.
+          * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option, and the response's `totalCount` says more options remain, as the multiselect fetches the next page itself. `detail` has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted once per page while that page loads, not again for a page that just failed until a new search loads, and never without `async-url`.
          */
         "onPdsMultiselectLoadOptions"?: (event: PdsMultiselectCustomEvent<MultiselectLoadOptionsEventDetail>) => void;
         /**

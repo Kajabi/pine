@@ -38,13 +38,13 @@
   {
     "name": "pds-combobox entry (gzipped)",
     "path": "libs/core/dist/esm/pds-combobox.entry.js",
-    "limit": "66.5 KB",
+    "limit": "67.5 KB",
     "gzip": true
   },
   {
     "name": "pds-multiselect entry (gzipped)",
     "path": "libs/core/dist/esm/pds-multiselect.entry.js",
-    "limit": "20 KB",
+    "limit": "21 KB",
     "gzip": true
   },
   {

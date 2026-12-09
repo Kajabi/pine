@@ -65,6 +65,10 @@ export class PdsMultiselect {
   // The page this component's own request is fetching, so a next page shows at the bottom and a new search
   // beside the search input. Unset while loading belongs to the consumer.
   private loadingPage?: number;
+  // The search the loaded options came from. Closing clears the search field but keeps those options.
+  private lastFetchedQuery = '';
+  // A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets.
+  private failedPage?: { query: string; page: number };
   private fetchDebounceTimer?: number;
   private fetchTimeoutTimer?: number;
   private observer?: MutationObserver;
@@ -401,10 +405,11 @@ export class PdsMultiselect {
   @Event() pdsMultiselectSearch!: EventEmitter<MultiselectSearchEventDetail>;
 
   /**
-   * Emitted with `async-url` when the list is scrolled near its end and the response's `totalCount` says more
-   * options remain, as the multiselect fetches the next page itself. `detail` has `query` and `page`, the page being
-   * fetched. It can be emitted more than once for the same page while that page waits to load, and never without
-   * `async-url`.
+   * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option,
+   * and the response's `totalCount` says more options remain, as the multiselect fetches the next page itself.
+   * `detail` has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted
+   * once per page while that page loads, not again for a page that just failed until a new search loads, and never
+   * without `async-url`.
    */
   @Event() pdsMultiselectLoadOptions!: EventEmitter<MultiselectLoadOptionsEventDetail>;
 
@@ -830,6 +835,7 @@ export class PdsMultiselect {
   }
 
   private clearAsyncFetchState() {
+    this.failedPage = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
       this.fetchDebounceTimer = undefined;
@@ -1076,6 +1082,8 @@ export class PdsMultiselect {
 
       if (page === 1) {
         this.internalOptions = formattedResults;
+        this.lastFetchedQuery = query;
+        this.failedPage = undefined;
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1093,6 +1101,9 @@ export class PdsMultiselect {
       if ((error as Error).name !== 'AbortError') {
         console.error('PdsMultiselect: Failed to fetch options', error);
       }
+      // Still the current request, so it failed or timed out rather than being replaced: asking again for the same
+      // page on every key press or scroll would repeat the failing request.
+      if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
         this.loadingPage = undefined;
@@ -1248,8 +1259,10 @@ export class PdsMultiselect {
         }
         if (nextIndex < filteredOptions.length) {
           this.highlightedIndex = nextIndex;
+          this.keyboardNavigating = true;
           this.scrollOptionIntoView();
         }
+        if (this.isOnLastLoadedOption(filteredOptions)) this.loadNextPage();
         break;
       }
 
@@ -1263,6 +1276,7 @@ export class PdsMultiselect {
         }
         if (!filteredOptions[prevIndex]?.disabled) {
           this.highlightedIndex = prevIndex;
+          this.keyboardNavigating = true;
           this.scrollOptionIntoView();
         }
         break;
@@ -1603,10 +1617,44 @@ export class PdsMultiselect {
     e.preventDefault();
   };
 
-  private handleOptionMouseEnter = (index: number, option: MultiselectOption) => () => {
+  /** Whether the keys moved the highlight last, rather than the pointer. */
+  private keyboardNavigating = false;
+
+  private handleOptionMouseEnter = (index: number, option: MultiselectOption) => (event: MouseEvent) => {
+    const moved = this.pointerMoved(event);
+    // While the keys move the highlight, the list or page can scroll an option under a pointer that hasn't moved,
+    // and the browser reports that as an enter. Only moving the pointer takes the highlight back.
+    if (this.keyboardNavigating && !moved) return;
+    this.highlightOptionByPointer(index, option);
+  };
+
+  private handleOptionMouseMove = (index: number, option: MultiselectOption) => (event: MouseEvent) => {
+    if (this.pointerMoved(event) && this.keyboardNavigating) this.highlightOptionByPointer(index, option);
+  };
+
+  /**
+   * Where the pointer last was over the component, in the viewport. A scroll moves what's under the pointer but not
+   * this, so an option the scroll brings under it reports the same place.
+   */
+  private pointerX?: number;
+  private pointerY?: number;
+
+  private trackPointer = (event: MouseEvent) => {
+    this.pointerMoved(event);
+  };
+
+  private pointerMoved(event: MouseEvent): boolean {
+    const moved = this.pointerX !== undefined && (this.pointerX !== event.clientX || this.pointerY !== event.clientY);
+    this.pointerX = event.clientX;
+    this.pointerY = event.clientY;
+    return moved;
+  }
+
+  private highlightOptionByPointer(index: number, option: MultiselectOption) {
     if (option.disabled) return;
     this.highlightedIndex = index;
-  };
+    this.keyboardNavigating = false;
+  }
 
   private handleOptionActionMouseDown = (e: MouseEvent) => {
     // Stops the row's mousedown from toggling the option, and keeps focus in the search input.
@@ -1625,20 +1673,37 @@ export class PdsMultiselect {
 
 
   private handleScroll = (e: Event) => {
-    if (!this.asyncUrl || !this.hasMore || this.loading) return;
-
     const target = e.target as HTMLElement;
     const scrollBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
 
     // Load more when near bottom (within 50px)
-    if (scrollBottom < 50) {
-      this.pdsMultiselectLoadOptions.emit({
-        query: this.searchQuery,
-        page: this.currentPage + 1,
-      });
-      this.debouncedFetchAsyncOptions(this.searchQuery, this.currentPage + 1);
-    }
+    if (scrollBottom < 50) this.loadNextPage();
   };
+
+  /**
+   * Asks for the page after the loaded ones, once. Scrolling near the bottom asks, and so does the keyboard
+   * reaching the last loaded option: arrowing scrolls only that option into view, so how close that leaves the
+   * list to its bottom depends on the rows below it.
+   */
+  private loadNextPage() {
+    if (!this.asyncUrl || !this.hasMore || this.loading) return;
+    // A fetch is already on its way: this same next page, asked for again before its debounce ran out, or a new
+    // search, which the next page of the old results mustn't replace.
+    if (this.fetchDebounceTimer !== undefined) return;
+    const query = this.lastFetchedQuery;
+    const page = this.currentPage + 1;
+    if (this.failedPage?.query === query && this.failedPage.page === page) return;
+    this.pdsMultiselectLoadOptions.emit({ query, page });
+    this.debouncedFetchAsyncOptions(query, page);
+  }
+
+  /** Whether the highlight is on the last loaded option the keyboard can reach. A "Create" row isn't a result. */
+  private isOnLastLoadedOption(filteredOptions: MultiselectOption[]) {
+    if (this.highlightedIndex < 0 || filteredOptions[this.highlightedIndex]?.isCreateOption) return false;
+    return !filteredOptions
+      .slice(this.highlightedIndex + 1)
+      .some(option => !option.isCreateOption && !option.disabled);
+  }
 
 
   private getGroupedRenderItems(filteredOptions: MultiselectOption[]): Array<
@@ -1696,6 +1761,7 @@ export class PdsMultiselect {
         onMouseDown={this.handleOptionMouseDown(option)}
         onClick={this.handleOptionClick}
         onMouseEnter={this.handleOptionMouseEnter(index, option)}
+        onMouseMove={this.handleOptionMouseMove(index, option)}
       >
         {isCreateOption ? (
           <pds-box class="pds-multiselect__create-option" align-items="center" gap="xs">
@@ -1870,9 +1936,11 @@ export class PdsMultiselect {
           })}
 
           {/* Stays while the next page loads, so the list doesn't lose its last row and gain one at the top. A new
-              search hides it: no next page is loading, and the results may not have one. */}
+              search hides it: no next page is loading, and the results may not have one. Hidden from assistive
+              tech: a listbox holds only options and groups, and the loader is a live region that would sit in it.
+              The status beside the listbox announces the load instead. */}
           {this.hasMore && (!this.loading || loadingNextPage) && (
-            <li class="pds-multiselect__load-more" role="presentation">
+            <li class="pds-multiselect__load-more" role="presentation" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
             </li>
           )}
@@ -2024,6 +2092,7 @@ export class PdsMultiselect {
     return (
       <Host
         aria-disabled={this.disabled ? 'true' : null}
+        onMouseMove={this.trackPointer}
       >
         <div class="pds-multiselect" onFocusout={this.handleContainerFocusOut}>
           {this.label && (
@@ -2134,6 +2203,14 @@ export class PdsMultiselect {
           >
             {this.removalAnnouncement}
           </span>
+
+          {/* Says a next page is loading, which the hidden load-more row can't. Outside the listbox, which holds only
+              options and groups, and always present, so adding the loader is announced. */}
+          {this.asyncUrl && (
+            <span class="visually-hidden" role="status">
+              {this.isOpen && this.loading && (this.loadingPage ?? 1) > 1 && <pds-loader />}
+            </span>
+          )}
 
           {this.helperMessage && !(this.errorMessage && this.errorMessage.length > 0) && (
             <p class="pds-multiselect__helper" id={messageId(this.componentId, 'helper')}>
