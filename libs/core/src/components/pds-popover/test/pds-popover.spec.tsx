@@ -914,9 +914,8 @@ describe('pds-popover', () => {
       createPortalSpy.mockRestore();
     });
 
-    // A popover loads only once the component in its trigger slot has, so removing the popover as that
-    // trigger loads runs its disconnectedCallback before its componentDidLoad. Removed before its first
-    // render, a popover always takes that order in the custom-elements build.
+    // A popover loads only after the component in its trigger slot, so removing it as that trigger loads runs
+    // disconnectedCallback before componentDidLoad, as the custom-elements build does for any early removal.
     describe('when removed before it loads', () => {
       afterEach(() => {
         beforeTriggerLoads = () => undefined;
