@@ -407,7 +407,7 @@ export class PdsDatepicker {
   @Prop() yearLabel = 'Year';
 
   /**
-   * Emitted when the user picks, types or clears a date. `detail` has `value`, as the form submits it or an empty
+   * Emitted when the user picks, types or clears a date; `detail` has `value`, as the form submits it or an empty
    * string when cleared, and for a picked or typed range also `start`, `end` and `preset`, the key of the preset the
    * range matches, if any.
    *

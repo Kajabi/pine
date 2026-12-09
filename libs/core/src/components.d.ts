@@ -5448,7 +5448,7 @@ declare namespace LocalJSX {
          */
         "onPdsBlur"?: (event: PdsDatepickerCustomEvent<FocusEvent>) => void;
         /**
-          * Emitted when the user picks, types or clears a date. `detail` has `value`, as the form submits it or an empty string when cleared, and for a picked or typed range also `start`, `end` and `preset`, the key of the preset the range matches, if any.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  This event will not emit when programmatically setting the `value` or `preset` property.
+          * Emitted when the user picks, types or clears a date; `detail` has `value`, as the form submits it or an empty string when cleared, and for a picked or typed range also `start`, `end` and `preset`, the key of the preset the range matches, if any.  A native `change` event also fires from the component right after this one, so a `change` listener on the component, its form or the document hears it as it would a native `<input type="date">`.  This event will not emit when programmatically setting the `value` or `preset` property.
          */
         "onPdsDatepickerChange"?: (event: PdsDatepickerCustomEvent<DatepickerChangeEventDetail>) => void;
         /**
