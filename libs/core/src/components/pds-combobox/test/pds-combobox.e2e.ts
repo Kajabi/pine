@@ -5853,8 +5853,20 @@ describe('combobox keyboard paging', () => {
       const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
       return id ? Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim() : null;
     });
-    const trace = await page.evaluate(() => JSON.stringify((window as any).__pdsTrace.filter((t: unknown[]) => t[0] !== 'down' || (t[1] as number) >= 17)));
-    expect({ highlighted, pages, trace }).toEqual({ highlighted: 'Item 21', pages: ['1', '2'], trace });
+    const trace = await page.evaluate(() =>
+      JSON.stringify((window as any).__pdsTrace.filter((t: unknown[]) => !['down', 'aad'].includes(t[0] as string) || (t[3] ?? t[1]) as number >= 17)));
+    const dom = await page.$eval('pds-combobox', el => {
+      const root = el.shadowRoot!;
+      const holders = Array.from(root.querySelectorAll('[aria-activedescendant]')).map(
+        h => `${h.tagName}.${h.className}=${h.getAttribute('aria-activedescendant')}`,
+      );
+      const options = Array.from(root.querySelectorAll('[role="option"]'));
+      const sample = [0, 19, 20, 21].map(i => `${i}:${options[i]?.id}:${options[i]?.textContent?.trim()}`);
+      const dupes = options.filter((o, i) => options.findIndex(other => other.id === o.id) !== i).map(o => o.id);
+      const active = `${document.activeElement?.tagName}/${root.activeElement?.tagName}.${root.activeElement?.className}`;
+      return JSON.stringify({ holders, sample, dupes, count: options.length, active });
+    });
+    expect({ highlighted, pages, trace, dom }).toEqual({ highlighted: 'Item 21', pages: ['1', '2'], trace, dom });
 
     expect(pages).toEqual(['1', '2']);
     expect(formatViolations(await runAxe(page))).toBe('');
