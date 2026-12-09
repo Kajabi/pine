@@ -650,8 +650,9 @@ export class PdsCombobox implements BasePdsProps {
 
     // A render queued before removal would restart what disconnectedCallback tore down.
     if (!this.el.isConnected) {
-      // Counted as focused, so the first render after it's added back doesn't pull focus into the panel.
+      // Settled as if focused, so the first render after it's added back doesn't pull focus into the list.
       this.panelFocusEl = this.hidesPanelSearch ? this.panelTreeEl : this.panelSearchEl;
+      this.pendingOptionFocus = false;
       return;
     }
 
