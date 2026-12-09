@@ -321,7 +321,8 @@ export class PdsTooltip {
   }
 
   private createPortal() {
-    if (this.portalEl !== null) return;
+    // A render queued before the host was removed still runs, after disconnectedCallback, so nothing would remove this portal.
+    if (this.portalEl !== null || !this.el.isConnected) return;
 
     this.portalEl = document.createElement('div');
     this.portalEl.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
