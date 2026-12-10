@@ -2627,8 +2627,9 @@ export class PdsCombobox implements BasePdsProps {
         currentOption.focus();
       }
 
-      // Always scroll the option into view; in a flyout, by scrolling the flyout alone. Opening on a
-      // selection centers it, in a flyout as in the list.
+      // Always scroll the option into view; in a flyout, by scrolling the flyout rather than the page.
+      // Opening on a selection centers it, in a flyout as in the list, and brings the group's own row
+      // into the list too.
       const flyout = currentOption.closest('.pds-combobox__flyout') as HTMLElement | null;
       if (flyout) {
         // A flyout whose row the panel has scrolled away stays hidden, with nothing to sit beside:

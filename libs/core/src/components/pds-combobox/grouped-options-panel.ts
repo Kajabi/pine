@@ -351,14 +351,15 @@ export class FlyoutController<T> {
   }
 
   /**
-   * Scrolls `option` into view inside its flyout, or, with `center`, centers it there when it's out of
-   * view. Before the
-   * flyout's first placement its height isn't capped yet, so the option looks visible; it's revealed
-   * again once the placement lands.
+   * Scrolls `option` into view inside its flyout, or centers it there with `center`, leaving an option
+   * already in view where it is. Queued to run again once the next placement lands, because the
+   * geometry measured here can still move: before the flyout's first placement its height isn't capped
+   * yet, so the option only looks visible; and centering follows a list scroll that brings the group's
+   * row into view, which re-places the flyout against where the row ended up.
    */
   reveal(flyout: HTMLElement, option: HTMLElement, center = false) {
     scrollIntoViewWithin(flyout, option, center);
-    if (flyout.style.maxHeight === '') this.pendingReveal = { option, center };
+    if (flyout.style.maxHeight === '' || center) this.pendingReveal = { option, center };
   }
 
   stopPositioning() {
