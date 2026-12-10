@@ -301,6 +301,8 @@ pds-input {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pine-dimension-lg);
+  // When the footer is wider than one month, or months wrap, the space falls evenly on both sides.
+  justify-content: center;
 }
 
 // The column takes the calendars' height and the list scrolls within it, so a long list of presets
@@ -549,6 +551,8 @@ pds-input {
   .pds-datepicker__presets-column {
     border-block-end: var(--pine-border-width-thin) solid var(--pine-color-border-subtle);
     border-inline-end: 0;
+    // The row scrolls, so it takes the calendar's width rather than widening it to fit every preset.
+    contain: inline-size;
     width: auto;
   }
 
