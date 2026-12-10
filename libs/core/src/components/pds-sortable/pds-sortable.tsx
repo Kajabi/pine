@@ -3,6 +3,7 @@ import type { SortableEvent } from 'sortablejs';
 import { SortableType } from './sortable-interface';
 import { sortableItemLabel } from './sortable-label';
 import { HostStylingKeeper } from '../../utils/attributes';
+import { prefersReducedMotion } from '../../utils/utils';
 import { formatMessage } from '../../i18n';
 import Sortable from 'sortablejs';
 
@@ -159,8 +160,7 @@ export class PdsSortable {
   }
 
   componentDidLoad() {
-    const reduceMotion =
-      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = prefersReducedMotion();
 
     let sortableOptions: SortableType = {
       animation: reduceMotion ? 0 : 150,
