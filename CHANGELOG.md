@@ -1,3 +1,24 @@
+## 5.6.3 (2026-12-10)
+
+### Bug Fixes 🐛
+
+- **pds-combobox:** skip the render pass once the combobox is removed ([#1082](https://github.com/Kajabi/pine/pull/1082))
+- **pds-combobox:** close when removed and stay open when moved ([#1085](https://github.com/Kajabi/pine/pull/1085))
+- **pds-combobox:** open a list with a selection scrolled to it, however it opens ([#1086](https://github.com/Kajabi/pine/pull/1086))
+- **pds-combobox:** center a flyout's selection on open, and respect reduced motion ([#1087](https://github.com/Kajabi/pine/pull/1087))
+- **pds-multiselect, pds-combobox:** list async-url results as the server returns them ([#1084](https://github.com/Kajabi/pine/pull/1084))
+- **pds-popover:** skip the portal when removed before it loads ([#1081](https://github.com/Kajabi/pine/pull/1081))
+- **pds-tooltip:** drop late and duplicate portal positions ([#1083](https://github.com/Kajabi/pine/pull/1083))
+
+### Documentation 📄
+
+- **pds-combobox:** shorten the dropdownMount and groupDisplay descriptions ([#1079](https://github.com/Kajabi/pine/pull/1079))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.6.2 (2026-12-09)
 
 ### Bug Fixes 🐛
