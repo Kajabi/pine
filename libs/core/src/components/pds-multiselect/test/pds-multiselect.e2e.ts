@@ -2471,6 +2471,43 @@ describe('pds-multiselect async search with options listed', () => {
   });
 });
 
+describe('pds-multiselect highlight scrolling', () => {
+  const options = Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, text: `Tag ${i}` }));
+
+  // The behavior each scroll asked for as the keys moved the highlight down past the list's edge.
+  const scrollBehaviorsWhileArrowing = async (page: Page) => {
+    await page.evaluate(() => {
+      const calls: string[] = [];
+      (window as unknown as { scrollCalls: string[] }).scrollCalls = calls;
+      const scrollIntoView = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+        calls.push(typeof arg === 'object' ? (arg.behavior ?? 'auto') : 'auto');
+        return scrollIntoView.call(this, arg);
+      };
+    });
+    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForChanges();
+    // The scroll waits a frame.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return page.evaluate(() => (window as unknown as { scrollCalls: string[] }).scrollCalls);
+  };
+
+  it('scrolls smoothly to a highlight the keys move out of view', async () => {
+    const page = await openWith('max-height="160px"', options);
+
+    expect(await scrollBehaviorsWhileArrowing(page)).toContain('smooth');
+  });
+
+  it('jumps to a highlight the keys move out of view under prefers-reduced-motion', async () => {
+    const page = await openWith('max-height="160px"', options);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+
+    const behaviors = await scrollBehaviorsWhileArrowing(page);
+    expect(behaviors.length).toBeGreaterThan(0);
+    expect(behaviors).not.toContain('smooth');
+  });
+});
+
 describe('multiselect keyboard paging', () => {
   // With a list too tall to scroll, only the keyboard can ask for the next page.
   it('loads the next page when the keyboard reaches the last loaded option', async () => {
