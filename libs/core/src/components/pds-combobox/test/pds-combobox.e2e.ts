@@ -6048,3 +6048,129 @@ describe('combobox highlight under a still pointer', () => {
     expect(await highlighted(page)).toBe(underPointer);
   });
 });
+
+describe('pds-combobox removed or moved while open', () => {
+  const moveInOneOperation = (page: E2EPage, combobox: Awaited<ReturnType<E2EPage['$']>>, to: string) =>
+    page.evaluate(
+      (element: Element, id: string) => (document.getElementById(id) as HTMLElement & { moveBefore(node: Node, child: Node | null): void }).moveBefore(element, null),
+      combobox!,
+      to,
+    );
+
+  const openFruit = async (mount: string, after = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="from">
+        <pds-combobox component-id="fruit" label="Fruit" dropdown-mount="${mount}">
+          <option value="apple">Apple</option>
+          <option value="pear">Pear</option>
+        </pds-combobox>
+      </div>
+      <div id="to" style="margin-top: 100px"></div>
+      ${after}
+    `);
+    await page.waitForChanges();
+    const fruit = (await page.$('pds-combobox'))!;
+    const state = () =>
+      page.evaluate((combobox: Element) => {
+        const trigger = combobox.shadowRoot!.querySelector('input')!;
+        const list =
+          combobox.shadowRoot!.querySelector('.pds-combobox__listbox') ??
+          document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('.pds-combobox__listbox');
+        const shown = !!list && list.getBoundingClientRect().height > 0;
+        return {
+          expanded: trigger.getAttribute('aria-expanded'),
+          // 8px below the field, give or take the sub-pixel offset a move can leave.
+          besideField: shown ? Math.abs(list!.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom - 8) <= 1 : null,
+          portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length,
+        };
+      }, fruit);
+    const open = { expanded: 'true', besideField: true, portals: mount === 'body' ? 1 : 0 };
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    expect(await state()).toEqual(open);
+    return { page, fruit, state, open };
+  };
+
+  it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
+    const { page, fruit, state, open } = await openFruit(mount);
+
+    // Chromium closes it on the focusout that removing its focused field fires; WebKit and Firefox fire none.
+    await page.evaluate((combobox: Element) => {
+      const stop = (event: Event) => event.stopImmediatePropagation();
+      window.addEventListener('focusout', stop, true);
+      combobox.remove();
+      window.removeEventListener('focusout', stop, true);
+    }, fruit);
+    await page.waitForChanges();
+    await page.evaluate((combobox: Element) => {
+      document.getElementById('to')!.appendChild(combobox);
+    }, fruit);
+    await page.waitForChanges();
+    const readded = await state();
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+
+    expect({ readded, reopened: await state() }).toEqual({ readded: { expanded: 'false', besideField: null, portals: 0 }, reopened: open });
+  });
+
+  it.each(['host', 'body'])('stays open, with its list beside the field, when moved in one operation (%s mount)', async mount => {
+    const { page, fruit, state, open } = await openFruit(mount);
+
+    await moveInOneOperation(page, fruit, 'to');
+    await page.waitForChanges();
+
+    expect(await state()).toEqual(open);
+  });
+
+  it('still closes a body-mounted list moved while open once its trigger scrolls out of view', async () => {
+    const { page, fruit, state } = await openFruit(
+      'body',
+      '<div id="scroller" style="height: 200px; overflow: auto"><div style="height: 50px"></div><div id="slot"></div><div style="height: 800px"></div></div>',
+    );
+
+    await moveInOneOperation(page, fruit, 'slot');
+    await page.waitForChanges();
+    const moved = (await state()).expanded;
+    await page.evaluate(() => {
+      document.getElementById('scroller')!.scrollTop = 600;
+    });
+    await page.waitForChanges();
+
+    expect({ moved, scrolledOut: (await state()).expanded }).toEqual({ moved: 'true', scrolledOut: 'false' });
+  });
+
+  it('keeps focus in a body-mounted panel search, and sends no search, when moved in one operation', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div id="from">
+        <pds-combobox component-id="action" label="Action" trigger="button" mode="select-only" panel-search dropdown-mount="body" debounce="0">
+          <option value="tag">Add a tag</option>
+          <option value="email">Send an email</option>
+        </pds-combobox>
+      </div>
+      <div id="to"></div>
+    `);
+    await page.waitForChanges();
+    const action = (await page.$('pds-combobox'))!;
+    const search = await page.spyOnEvent('pdsComboboxSearch');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForChanges();
+    await page.keyboard.type('tag');
+    await page.waitForChanges();
+    const searchesBefore = search.events.length;
+
+    await page.evaluate((combobox: Element) => {
+      document.getElementById('to')!.appendChild(combobox);
+    }, action);
+    await page.waitForChanges();
+
+    expect(
+      await page.evaluate((combobox: Element) => ({
+        expanded: combobox.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.getAttribute('aria-expanded'),
+        focusInSearch: !!document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.activeElement?.matches('.pds-combobox__panel-search-input'),
+      }), action),
+    ).toEqual({ expanded: 'true', focusInSearch: true });
+    expect({ typed: searchesBefore > 0, afterMove: search.events.length - searchesBefore }).toEqual({ typed: true, afterMove: 0 });
+  });
+});

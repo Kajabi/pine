@@ -92,12 +92,7 @@ export class PdsPopover {
   @State() active = false;
 
   /**
-   * Tracks if the component is still mounted to prevent memory leaks
-   */
-  private isComponentMounted = true;
-
-  /**
-   * Set once `componentDidLoad` has built the portal, so a later reconnect knows to rebuild it
+   * Set once `componentDidLoad` has run, so a later reconnect knows to build the portal and bind the trigger
    */
   private hasLoaded = false;
 
@@ -223,7 +218,7 @@ export class PdsPopover {
     this.stopListeningForHover(this.triggerEl);
     this.stopListeningForHover(this.portalEl);
     // Out of the page, connectedCallback binds them when it comes back.
-    if (!this.isComponentMounted) return;
+    if (!this.el.isConnected) return;
     this.listenForHover(this.triggerEl);
     this.listenForHover(this.portalEl);
   }
@@ -505,12 +500,11 @@ export class PdsPopover {
     document.removeEventListener('pointermove', this.handleMoveTowardPanel);
   }
 
-  // componentDidLoad doesn't run again when a popover comes back, so rebuild whatever
-  // disconnectedCallback tore down. Each step is a no-op when nothing was.
+  // componentDidLoad doesn't run again when a popover comes back, so rebuild whatever disconnectedCallback
+  // tore down, or componentDidLoad skipped while out of the page. Each step is a no-op when nothing was.
   connectedCallback() {
     if (!this.hasLoaded) return;
 
-    this.isComponentMounted = true;
     this.createPortal();
     this.triggerEl?.addEventListener('click', this.handleTriggerClick);
     this.listenForHover(this.triggerEl);
@@ -532,7 +526,6 @@ export class PdsPopover {
     // where it was; connectedCallback moves it to follow the popover.
     if (this.el.isConnected) return;
 
-    this.isComponentMounted = false;
     this.unwatchDialogClose();
     this.forgetOpen();
 
@@ -573,7 +566,9 @@ export class PdsPopover {
   }
 
   private createPortal() {
-    if (this.portalEl !== null) return;
+    // componentDidLoad runs after disconnectedCallback for a popover removed before it loaded, and then
+    // nothing would remove this portal, so a loaded popover may have no portal until it reconnects.
+    if (this.portalEl !== null || !this.el.isConnected) return;
 
     this.portalEl = document.createElement('div');
     this.portalEl.className = 'pds-popover';

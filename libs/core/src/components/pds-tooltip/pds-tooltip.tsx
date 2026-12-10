@@ -43,6 +43,7 @@ export class PdsTooltip {
   private pathnameCheckInterval: ReturnType<typeof setInterval> | null = null;
   private stopAutoUpdate: (() => void) | null = null;
   private stopWatchingPortalHost: (() => void) | null = null;
+  private positionRun = 0;
 
   /**
    * Reference to the Host element
@@ -290,18 +291,22 @@ export class PdsTooltip {
    */
   private async repositionPortal() {
     const anchor = this.determinePositioningAnchor();
+    const portal = this.portalEl;
 
-    if (anchor !== null && this.portalEl !== null) {
+    if (anchor !== null && portal !== null) {
+      const run = ++this.positionRun;
       try {
-        const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, this.portalEl, {
+        const { x, y, placement: computedPlacement, middlewareData } = await computePosition(anchor, portal, {
           placement: this.placement,
           strategy: 'fixed',
           middleware: [offset(8), flip(), shift({ padding: 5 }), hide()],
         });
+        // A newer position started, or the tooltip closed, while this one was computed.
+        if (run !== this.positionRun) return;
 
         this.resolvedPlacement = computedPlacement as PlacementType;
 
-        Object.assign(this.portalEl.style, {
+        Object.assign(portal.style, {
           left: `${x}px`,
           top: `${y}px`,
           position: 'fixed',
@@ -310,16 +315,17 @@ export class PdsTooltip {
         });
 
         // Update CSS classes to match the resolved placement
-        this.portalEl.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
+        portal.className = `pds-tooltip pds-tooltip--${this.resolvedPlacement} ${this.htmlContent ? 'pds-tooltip--has-html-content' : ''} ${this.opened ? 'pds-tooltip--is-open' : ''} ${this.hasArrow ? '' : 'pds-tooltip--no-arrow'}`;
       } catch (error) {
+        if (run !== this.positionRun) return;
         console.warn('Failed to position tooltip:', error);
         this.resolvedPlacement = this.placement; // Fallback to requested placement
         // Fallback to basic positioning if floating UI fails
         const anchorRect = anchor.getBoundingClientRect();
-        this.portalEl.style.left = `${anchorRect.right + 8}px`;
-        this.portalEl.style.top = `${anchorRect.top}px`;
-        this.portalEl.style.position = 'fixed';
-        this.portalEl.style.visibility = '';
+        portal.style.left = `${anchorRect.right + 8}px`;
+        portal.style.top = `${anchorRect.top}px`;
+        portal.style.position = 'fixed';
+        portal.style.visibility = '';
       }
     }
   }
@@ -364,11 +370,7 @@ export class PdsTooltip {
     // Closing that host moves no pointer, so a tooltip opened by touch would outlive it unseen.
     if (portalHost !== document.body) this.stopWatchingPortalHost = onTopLayerClose(portalHost, this.handleHide);
 
-    this.repositionPortal().catch(error => {
-      console.warn('Failed to position tooltip on creation:', error);
-    });
-
-    // Use Floating UI's autoUpdate to handle scroll/resize automatically
+    // Floating UI's autoUpdate places the tooltip as it starts, then again on scroll and resize.
     if (this.triggerEl && this.portalEl) {
       this.stopAutoUpdate = autoUpdate(
         this.triggerEl,
@@ -543,6 +545,7 @@ export class PdsTooltip {
       }
 
       this.portalEl = null;
+      this.positionRun += 1;
     }
 
     // Remove ARIA attribute from trigger

@@ -664,6 +664,37 @@ describe('pds-popover', () => {
       expect(await page.evaluate(() => document.querySelectorAll('.pds-popover').length)).toBe(1);
       expect(await page.evaluate(() => document.querySelectorAll('style[data-pds-popover-focus]').length)).toBe(1);
     });
+
+    // Once the component has loaded on the page, a popover added and removed in one task runs
+    // disconnectedCallback before componentDidLoad.
+    it('builds no portal when added and removed in one task, and its trigger opens it when put back', async () => {
+      const page = await setUp();
+      await page.evaluate(async () => {
+        const popover = document.createElement('pds-popover');
+        popover.setAttribute('component-id', 'early');
+        popover.innerHTML = '<button slot="trigger" id="early-trigger">Trigger</button><p>Early content</p>';
+        document.querySelector('#second-parent').append(popover);
+        popover.remove();
+        (window as unknown as { detached: Element }).detached = popover;
+        await popover.componentOnReady();
+      });
+
+      expect(
+        await page.evaluate(() => document.querySelectorAll('#early-portal, style[data-pds-popover-focus="early-portal"]').length),
+      ).toBe(0);
+
+      await page.evaluate(() =>
+        document.querySelector('#second-parent').appendChild((window as unknown as { detached: Element }).detached),
+      );
+      await page.waitForChanges();
+      await page.click('#early-trigger');
+      await page.waitForChanges();
+
+      expect(await portalContent(page, 'early-portal')).toEqual({ shown: true, text: 'Early content' });
+      expect(await page.find('#early-trigger')).toEqualAttribute('aria-expanded', 'true');
+      expect(await page.evaluate(() => document.querySelectorAll('.pds-popover').length)).toBe(2);
+      expect(await page.evaluate(() => document.querySelectorAll('style[data-pds-popover-focus="early-portal"]').length)).toBe(1);
+    });
   });
 
   describe('Focus style escaping', () => {
