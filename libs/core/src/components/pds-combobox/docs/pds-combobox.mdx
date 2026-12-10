@@ -1903,8 +1903,8 @@ How it talks to the endpoint:
 - With `async-method="GET"`, the default, the search text and the page, counted from 1, are added to the URL's query string as `search` and `page`, as in `/api/users?search=ada&page=1`. With `POST`, they go in a JSON body, `{ "search": "ada", "page": 1 }`.
 - Every request sends `Content-Type: application/json` and `Accept: application/json`. Unlike `pds-multiselect`, it sends no CSRF token.
 - The response is JSON, `{ "results": [{ "id": "ada", "text": "Ada Lovelace" }], "totalCount": 42 }`. Each result takes the same fields as an `options` entry, such as `group` and `icon` (see [Option reference](#option-reference)), and `formatResult` can turn items of another shape into options. While fewer options than `totalCount` have loaded, scrolling near the end of the list, or the keyboard reaching the last loaded option, fetches the next page.
-- The combobox also filters the results by the search text, as it does slotted options, so a result the endpoint matched on something else, such as an email address, isn't listed. It filters in `filter` mode, and with `panel-search` in either mode; only `mode="select-only"` without `panel-search` lists every result.
-- A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failure is logged to the console; a timeout isn't.
+- The combobox lists `results` as the endpoint returns them, in every mode, without filtering them by the search text, so the endpoint does the matching: a result it matched on something else, such as an email address, is listed. List only what answers the search; anything to pin above the results, such as selected options, belongs only in the response to an empty search. While a search loads, the last results stay listed and the loader shows beside the search field.
+- A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failed search's options are an earlier search's, so they're filtered by the search text until a search succeeds. A failure is logged to the console; a timeout isn't.
 
 **Basic Example:**
 
@@ -1985,7 +1985,7 @@ For more control over async operations, you can manage the data fetching yoursel
 - `loading`: Boolean to control loading state. Without `async-url`, the combobox never changes it, so set it back to `false` yourself, as the example does.
 - `pdsComboboxSearch`: Event emitted when user types (debounced)
 
-There's no pagination hook without `async-url`: `pdsComboboxLoadOptions` isn't emitted, so load the full result set for each search, or use `async-url`. As with `async-url`, the combobox also filters the options you pass by the search text, in `filter` mode and with `panel-search`; only `mode="select-only"` without `panel-search` lists them all.
+There's no pagination hook without `async-url`: `pdsComboboxLoadOptions` isn't emitted, so load the full result set for each search, or use `async-url`. The combobox also filters the options you pass by the search text, in `filter` mode and with `panel-search`; only `mode="select-only"` without `panel-search` lists them all.
 
 **Example:**
 

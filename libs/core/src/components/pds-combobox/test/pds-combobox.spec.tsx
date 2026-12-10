@@ -2829,6 +2829,127 @@ describe('pds-combobox', () => {
     });
   });
 
+  // The server may match a search on more than an option's label, such as its id, so its results for the current
+  // search aren't filtered by the label again.
+  describe('async-url results for the current search', () => {
+    const listedValues = (component: { filteredItems: Element[] }) =>
+      component.filteredItems.filter(item => item.tagName === 'OPTION').map(item => (item as HTMLOptionElement).value);
+
+    const setUp = async (attributes = '') => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="remote" label="Offer" async-url="/api/offers" ${attributes}></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      jest.spyOn(component, 'debouncedFetchAsyncOptions').mockImplementation(() => undefined);
+      return { page, component };
+    };
+
+    it('lists the results the server returned for the typed search, matched on something other than their label', async () => {
+      const { component } = await setUp();
+      component.displayText = 'tok-7';
+      component.lastFetchedQuery = 'tok-7';
+      component.internalOptions = [{ id: '7', text: 'Course' }];
+      component.updateOptionsFromAsync();
+
+      expect(listedValues(component)).toEqual(['7']);
+    });
+
+    // Narrowing them by label would empty the list of anything the server matched otherwise, flashing "No options
+    // found" for a search it's about to answer.
+    it('keeps the last results listed while typed ahead of them, until the new results arrive', async () => {
+      const { component } = await setUp();
+      component.lastFetchedQuery = 'tok-7';
+      component.internalOptions = [
+        { id: '7', text: 'Course' },
+        { id: '8', text: 'Coaching' },
+      ];
+      component.displayText = 'tok-70';
+      component.updateOptionsFromAsync();
+
+      expect(listedValues(component)).toEqual(['7', '8']);
+    });
+
+    it('filters options it was given by label, even with async-url set', async () => {
+      const { component } = await setUp();
+      component.options = [{ id: '7', text: 'Course' }];
+      await Promise.resolve();
+      component.displayText = 'tok-7';
+      component.filterOptions();
+
+      expect(listedValues(component)).toEqual([]);
+    });
+
+    // A failed or timed-out search leaves the last search's results listed under it, so they're filtered by label
+    // again, as they would be without async-url.
+    it("filters the last results by label when the typed search fails", async () => {
+      const { page, component } = await setUp();
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn(() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+      try {
+        component.lastFetchedQuery = 'ap';
+        component.internalOptions = [
+          { id: 'apple', text: 'Apple' },
+          { id: 'apricot', text: 'Apricot' },
+        ];
+        component.isOpen = true;
+        component.displayText = 'zeb';
+        component.updateOptionsFromAsync();
+        expect(listedValues(component)).toEqual(['apple', 'apricot']);
+
+        await component.fetchOptions('zeb', 1);
+        await page.waitForChanges();
+
+        expect(listedValues(component)).toEqual([]);
+        expect(component.loading).toBe(false);
+      } finally {
+        global.fetch = originalFetch;
+      }
+    });
+
+    it('shows the loader beside the search while a typed search waits on its debounce', async () => {
+      const { page, component } = await setUp();
+      (component.debouncedFetchAsyncOptions as jest.Mock).mockRestore();
+      component.lastFetchedQuery = '';
+      component.internalOptions = [{ id: '7', text: 'Course' }];
+      component.updateOptionsFromAsync();
+      component.isOpen = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.pds-combobox__search-loader')).toBeNull();
+
+      component.displayText = 'tok-7';
+      component.debouncedFetchAsyncOptions('tok-7', 1);
+      await page.waitForChanges();
+
+      expect(component.loading).toBe(false);
+      expect(page.root!.shadowRoot!.querySelector('.pds-combobox__search-loader')).not.toBeNull();
+      window.clearTimeout(component.fetchDebounceTimer);
+    });
+
+    it("lists the server's results for the panel's search too", async () => {
+      const { component } = await setUp('trigger="button" panel-search');
+      component.panelQuery = 'tok-7';
+      component.lastFetchedQuery = 'tok-7';
+      component.internalOptions = [{ id: '7', text: 'Course' }];
+      component.updateOptionsFromAsync();
+
+      expect(listedValues(component)).toEqual(['7']);
+    });
+
+    it('still filters slotted options by label, with no server to search them', async () => {
+      const page = await newSpecPage({
+        components: [PdsCombobox],
+        html: `<pds-combobox component-id="local" label="Offer"><option value="7">Course</option></pds-combobox>`,
+      });
+      const component = page.rootInstance;
+      component.displayText = 'tok-7';
+      component.filterOptions();
+
+      expect(listedValues(component)).toEqual([]);
+    });
+  });
+
   describe('trigger accessible name', () => {
     const triggerFor = (page: { root?: HTMLElement }, part: string) =>
       page.root!.shadowRoot!.querySelector(`[part="${part}"]`) as HTMLElement;

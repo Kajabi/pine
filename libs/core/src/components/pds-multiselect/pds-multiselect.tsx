@@ -67,6 +67,9 @@ export class PdsMultiselect {
   private loadingPage?: number;
   // The search the loaded options came from. Closing clears the search field but keeps those options.
   private lastFetchedQuery = '';
+  // A search typed in the field whose results are on their way, until its fetch settles. Its last results stay listed
+  // meanwhile, rather than being narrowed by text.
+  private searchOnItsWay?: string;
   // A next page that failed or timed out, not asked for again until a new search loads or the fetch state resets.
   private failedPage?: { query: string; page: number };
   private fetchDebounceTimer?: number;
@@ -190,7 +193,9 @@ export class PdsMultiselect {
   @Prop() disabled: boolean = false;
 
   /**
-   * URL endpoint for async data fetching.
+   * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without
+   * being filtered by their text again, so the endpoint can match a search on more than an option's text, such as
+   * its id.
    */
   @Prop() asyncUrl?: string;
 
@@ -322,7 +327,7 @@ export class PdsMultiselect {
   @Prop() formatResult?: (item: unknown) => MultiselectOption;
 
   /**
-   * URL endpoint for creating new options. When set, shows "Add" option when no matches found.
+   * URL endpoint for creating new options. When set, shows an "Add" option when no listed option's text contains the search.
    */
   @Prop() createUrl?: string;
 
@@ -834,6 +839,8 @@ export class PdsMultiselect {
 
   private clearAsyncFetchState() {
     this.failedPage = undefined;
+    // Its fetch is cancelled here, so its results won't come.
+    this.searchOnItsWay = undefined;
     if (this.fetchDebounceTimer !== undefined) {
       window.clearTimeout(this.fetchDebounceTimer);
       this.fetchDebounceTimer = undefined;
@@ -860,6 +867,7 @@ export class PdsMultiselect {
       window.clearTimeout(this.fetchDebounceTimer);
     }
 
+    if (page === 1) this.searchOnItsWay = query;
     const delay = Math.max(0, this.debounce ?? 0);
     this.fetchDebounceTimer = window.setTimeout(() => {
       this.fetchDebounceTimer = undefined;
@@ -921,7 +929,16 @@ export class PdsMultiselect {
 
   private getFilteredOptions(): MultiselectOption[] {
     const allOptions = this.getAllOptions();
-    const query = this.searchQuery.toLowerCase();
+    // async-url's results for the search are listed as the server sent them, since it may match a search on more
+    // than the text shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside
+    // the search, until the new ones arrive: narrowing them by text would empty the list of anything matched
+    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text,
+    // unless they arrived while a typed search waited on its debounce: they stand in for the earlier results then.
+    const fromServer =
+      !!this.asyncUrl &&
+      !this.options &&
+      (this.lastFetchedQuery === this.searchQuery || this.searchOnItsWay === this.searchQuery);
+    const query = fromServer ? '' : this.searchQuery.toLowerCase();
 
     const filtered = allOptions.filter(opt => {
       // Filter by search query only - don't filter out selected items
@@ -931,16 +948,29 @@ export class PdsMultiselect {
       return true;
     });
 
-    // Add create option if enabled and no matches found
-    if (this.createUrl && this.searchQuery.trim() && filtered.length === 0) {
-      return [{
-        id: '__create__',
-        text: this.searchQuery.trim(),
-        isCreateOption: true,
-      }];
+    // Offer to create the search when no listed option's text contains it.
+    const search = this.searchQuery.trim();
+    if (!this.createUrl || !search || filtered.some(opt => opt.text.toLowerCase().includes(search.toLowerCase()))) {
+      return filtered;
     }
 
-    return filtered;
+    const createRow: MultiselectOption = { id: '__create__', text: search, isCreateOption: true };
+    // A lone row stays put while the next search loads.
+    if (filtered.length === 0) return [createRow];
+    // Server results that matched the search otherwise, such as "Zebra" for "Zebras", keep it below them once the
+    // server has answered this search.
+    if (fromServer && this.lastFetchedQuery === this.searchQuery) return [...filtered, createRow];
+    // Typed ahead of its results, it leads the earlier search's still listed, so the arrow keys reach it first and
+    // Enter creates it right away, as when nothing is listed.
+    return this.awaitingSearch ? [createRow, ...filtered] : filtered;
+  }
+
+  /**
+   * A search typed in the field whose results haven't arrived: waiting on its debounce, or on the server. The
+   * results listed meanwhile are an earlier search's.
+   */
+  private get awaitingSearch(): boolean {
+    return this.searchOnItsWay !== undefined && this.searchOnItsWay === this.searchQuery && this.lastFetchedQuery !== this.searchQuery;
   }
 
   private updateFormValue() {
@@ -991,6 +1021,12 @@ export class PdsMultiselect {
 
   private async fetchOptions(query: string, page: number = 1) {
     if (!this.asyncUrl) return;
+
+    // Another first page, such as one resolving a value, replaces a search's fetch: its results won't come, unless
+    // its debounce hasn't run out yet.
+    if (page === 1 && query !== this.searchOnItsWay && this.fetchDebounceTimer === undefined) {
+      this.searchOnItsWay = undefined;
+    }
 
     // Abort any pending request and clear existing timeout
     this.abortController?.abort();
@@ -1079,9 +1115,13 @@ export class PdsMultiselect {
       });
 
       if (page === 1) {
+        // The "Create" row leads an unanswered search and moves below its results once they arrive: a highlight
+        // on it moves with it, so Enter still creates.
+        const createHighlighted = this.getFilteredOptions()[this.highlightedIndex]?.isCreateOption === true;
         this.internalOptions = formattedResults;
         this.lastFetchedQuery = query;
         this.failedPage = undefined;
+        if (createHighlighted) this.highlightedIndex = this.getFilteredOptions().findIndex(option => option.isCreateOption);
       } else {
         this.internalOptions = [...this.internalOptions, ...formattedResults];
       }
@@ -1104,6 +1144,7 @@ export class PdsMultiselect {
       if (this.abortController === controller && page > 1) this.failedPage = { query, page };
     } finally {
       if (this.abortController === controller) {
+        if (page === 1 && this.searchOnItsWay === query) this.searchOnItsWay = undefined;
         this.loadingPage = undefined;
         this.loading = false;
 
@@ -1869,7 +1910,7 @@ export class PdsMultiselect {
           />
           {/* A visual cue while listed options reload, beside the search rather than in the list, which stays put.
               Hidden from assistive tech: the loader is a live region and would announce every search. */}
-          {this.loading && listsOptions && !loadingNextPage && (
+          {(this.loading || this.awaitingSearch) && listsOptions && !loadingNextPage && (
             <span class="pds-multiselect__search-loader" aria-hidden="true">
               <pds-loader size="var(--pine-dimension-sm)" />
             </span>
