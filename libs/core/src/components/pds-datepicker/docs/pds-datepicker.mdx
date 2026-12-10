@@ -242,7 +242,7 @@ For a date people can see but not change, set `readonly` instead. The date shows
 
 ## Inside modals, popovers and other overlays
 
-The datepicker works inside `pds-modal`, `pds-popover`, `pds-filter` and `pds-drawer`. `Escape` closes only the calendar, never the overlay around it, and picking a day doesn't dismiss the overlay. The calendar sizes itself to the window, scrolling with its footer pinned when there isn't room, and hides when its field scrolls out of view. On narrow screens a range shows one month at a time.
+The datepicker works inside `pds-modal`, `pds-popover`, `pds-filter` and `pds-drawer`. `Escape` closes only the calendar, never the overlay around it, and picking a day doesn't dismiss the overlay. The calendar slides along its field to stay in the window before it shrinks, scrolling with its footer pinned when there isn't room, and hides when its field scrolls out of view. On narrow screens a range shows one month at a time, and so does a range with presets when the window is too narrow for both months beside them.
 
 The open calendar is portaled: into the `<dialog>` or open popover around the datepicker, or else to the end of the page. To style its `calendar` and `presets` parts, target the portal: `.pds-datepicker-calendar-portal::part(calendar)`.
 
