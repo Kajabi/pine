@@ -962,6 +962,7 @@ describe('pds-combobox', () => {
       expect(state.scrollTop).toBeGreaterThan(0);
       expect(state.centered).toBe(true);
       expect(state.focus).toContain(focused);
+      expect(formatViolations(await runAxe(page))).toBe('');
     });
 
     it('opens on the selection through open(), keeping focus on the trigger', async () => {
@@ -972,6 +973,7 @@ describe('pds-combobox', () => {
       await waitForSelectionInView(page);
 
       expect((await selectionState(page)).focus).toContain('pds-combobox__button-trigger');
+      expect(formatViolations(await runAxe(page))).toBe('');
     });
 
     // The keys don't focus options under the panel search field, so they center the selection at
@@ -987,6 +989,51 @@ describe('pds-combobox', () => {
       const state = await selectionState(page);
       expect(state.centered).toBe(true);
       expect(state.focus).toContain('pds-combobox__panel-search-input');
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
+    // Centering a selection near the bottom of the loaded options asks for the next page, which rebuilds the list.
+    it('keeps the selection highlighted when opening on it loads the next page', async () => {
+      const page = await newE2EPage();
+      await page.setContent(
+        '<pds-combobox component-id="paged" label="Items" trigger="button" mode="select-only" async-url="/api/paged" debounce="0" max-height="160px"></pds-combobox>',
+      );
+      await page.waitForChanges();
+      const pages: string[] = [];
+      page.removeAllListeners('request');
+      page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.pathname !== '/api/paged') {
+          void request.continue();
+          return;
+        }
+        const pageNumber = Number(url.searchParams.get('page') ?? '1');
+        pages.push(String(pageNumber));
+        const results = Array.from({ length: 20 }, (_, i) => {
+          const id = (pageNumber - 1) * 20 + i + 1;
+          return { id: String(id), text: `Item ${id}` };
+        });
+        void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+      });
+
+      // Load the first page and choose an option near its end.
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 20);
+      await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).value = '19'));
+      await (await page.find('pds-combobox')).callMethod('close');
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 40);
+      await page.waitForChanges();
+
+      const highlighted = await page.$eval('pds-combobox', el => {
+        const root = el.shadowRoot!;
+        const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
+        return id === null || id === undefined ? null : Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim();
+      });
+      expect(highlighted).toBe('Item 19');
+      expect(pages).toEqual(['1', '2']);
     });
 
     // The fourth row is fully in view but below the middle, where centering would scroll the list.
