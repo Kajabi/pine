@@ -983,7 +983,7 @@ export namespace Components {
          */
         "asyncMethod": 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -1115,7 +1115,7 @@ export namespace Components {
          */
         "maxHeight"?: string;
         /**
-          * Determines the combobox mode: 'filter' (filter options as you type) or 'select-only' (show all options; the `panel-search` field still filters them). In filter mode, reopening the menu while the input still shows the label of the selected option temporarily lists all options until you type (so you can switch to a different choice without clearing the field first).
+          * Determines the combobox mode: 'filter' (filter options as you type) or 'select-only' (show all options; the `panel-search` field still filters them). With `async-url`, the endpoint filters the options in either mode. In filter mode, reopening the menu while the input still shows the label of the selected option temporarily lists all options until you type (so you can switch to a different choice without clearing the field first).
           * @default 'filter'
          */
         "mode": 'filter' | 'select-only';
@@ -1137,7 +1137,7 @@ export namespace Components {
          */
         "options"?: ComboboxOption[];
         /**
-          * Shows a search field at the top of the dropdown for the `button` and `chip` triggers, which can't be typed into. Search filters the options the same way typing in the `input` trigger does; in a grouped display it also matches group labels.
+          * Shows a search field at the top of the dropdown for the `button` and `chip` triggers, which can't be typed into. Search filters the options the same way typing in the `input` trigger does; in a grouped display it also matches group labels. With `async-url`, the endpoint does the matching.
           * @default false
          */
         "panelSearch": boolean;
@@ -2008,7 +2008,7 @@ export namespace Components {
          */
         "asyncMethod": 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -2035,7 +2035,7 @@ export namespace Components {
          */
         "createOptionLabel": string;
         /**
-          * URL endpoint for creating new options. When set, shows "Add" option when no matches found.
+          * URL endpoint for creating new options. When set, shows an "Add" option when no listed option's text contains the search.
          */
         "createUrl"?: string;
         /**
@@ -5037,7 +5037,7 @@ declare namespace LocalJSX {
          */
         "asyncMethod"?: 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -5161,7 +5161,7 @@ declare namespace LocalJSX {
          */
         "maxHeight"?: string;
         /**
-          * Determines the combobox mode: 'filter' (filter options as you type) or 'select-only' (show all options; the `panel-search` field still filters them). In filter mode, reopening the menu while the input still shows the label of the selected option temporarily lists all options until you type (so you can switch to a different choice without clearing the field first).
+          * Determines the combobox mode: 'filter' (filter options as you type) or 'select-only' (show all options; the `panel-search` field still filters them). With `async-url`, the endpoint filters the options in either mode. In filter mode, reopening the menu while the input still shows the label of the selected option temporarily lists all options until you type (so you can switch to a different choice without clearing the field first).
           * @default 'filter'
          */
         "mode"?: 'filter' | 'select-only';
@@ -5191,7 +5191,7 @@ declare namespace LocalJSX {
          */
         "options"?: ComboboxOption[];
         /**
-          * Shows a search field at the top of the dropdown for the `button` and `chip` triggers, which can't be typed into. Search filters the options the same way typing in the `input` trigger does; in a grouped display it also matches group labels.
+          * Shows a search field at the top of the dropdown for the `button` and `chip` triggers, which can't be typed into. Search filters the options the same way typing in the `input` trigger does; in a grouped display it also matches group labels. With `async-url`, the endpoint does the matching.
           * @default false
          */
         "panelSearch"?: boolean;
@@ -6106,7 +6106,7 @@ declare namespace LocalJSX {
          */
         "asyncMethod"?: 'GET' | 'POST';
         /**
-          * URL endpoint for async data fetching.
+          * URL endpoint for async data fetching. The options it returns for a search are listed as it sends them, without being filtered by their text again, so the endpoint can match a search on more than an option's text, such as its id.
          */
         "asyncUrl"?: string;
         /**
@@ -6129,7 +6129,7 @@ declare namespace LocalJSX {
          */
         "createOptionLabel"?: string;
         /**
-          * URL endpoint for creating new options. When set, shows "Add" option when no matches found.
+          * URL endpoint for creating new options. When set, shows an "Add" option when no listed option's text contains the search.
          */
         "createUrl"?: string;
         /**

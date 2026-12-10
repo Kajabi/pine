@@ -38,7 +38,7 @@ Multiselects let users pick several options from a searchable dropdown list. The
 ## Keyboard interactions
 
 - On the trigger, `↓`, `↑`, `Enter` or `Space` opens the panel, with focus in its search field.
-- In the search field, typing filters the options. `↓` and `↑` move through them, and `Enter` selects or deselects the highlighted one. With `async-url`, `↓` reaching the last loaded option loads the next page, if there is one.
+- In the search field, typing filters the options; with `async-url`, the endpoint filters them. `↓` and `↑` move through them, and `Enter` selects or deselects the highlighted one. With `async-url`, `↓` reaching the last loaded option loads the next page, if there is one.
 - `Escape` closes the panel and returns focus to the trigger. While the tooltip of clipped text shows, the first `Escape` hides it and the next one closes the panel.
 - Tab from the search input closes the panel and returns focus to the trigger, as Escape does, so the next Tab moves on to the next control. When the `footer` has a focusable control, Tab goes there first, and Tab from its last control closes the panel and moves on.
 - A selected item clipped by the panel width becomes a tab stop between the search input and the footer, and shows its full text in a tooltip. Tab moves through the clipped items before going on to the footer or the trigger, and Shift+Tab from the footer comes back to the last one.
@@ -992,7 +992,8 @@ How it talks to the endpoint:
 - With `async-method="GET"`, the default, the search text and the page, counted from 1, go in the `search` and `page` query parameters, as in `/api/products?search=mark&page=1`. With `POST`, they go in a JSON body, `{ "search": "mark", "page": 1 }`.
 - Every request sends `Content-Type: application/json` and `Accept: application/json`, and a CSRF token when there is one; see [CSRF tokens](#csrf-tokens).
 - The response is JSON, `{ "results": [{ "id": "1", "text": "Marketing" }], "totalCount": 42 }`. `formatResult` can turn items of another shape into `{ id, text }`. While fewer options than `totalCount` have loaded, scrolling near the end of the list, or `↓` reaching the last loaded option, fetches the next page. `pdsMultiselectLoadOptions` reports each page, with the `query` the loaded options came from; a page that fails isn't asked for again until a new search loads or the panel reopens.
-- A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failure is logged to the console; a timeout isn't.
+- The multiselect lists `results` as the endpoint returns them, without filtering them by the search text, so the endpoint does the matching: a result it matched on something else, such as an id, is listed. List only what answers the search; anything to pin above the results, such as selected options, belongs only in the response to an empty search. While a search loads, the last results stay listed and the loader shows beside the search field.
+- A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failed search's options are an earlier search's, so they're filtered by the search text. A failure is logged to the console; a timeout isn't.
 
 ### Refreshing Options
 
@@ -1036,7 +1037,7 @@ Set the `options` property from a script or a framework, as an array of `{ id, t
 
 ### With Create Option
 
-Enable users to create new options when no matches are found by setting the `create-url` prop. When a user types a search query that doesn't match any existing options, they'll see an "Add" option that posts to the specified endpoint.
+Enable users to create new options by setting the `create-url` prop. When no listed option's text contains the search, they'll see an "Add" option that posts to the specified endpoint.
 
 <DocCanvas
   mdxSource={{
@@ -1075,11 +1076,11 @@ Enable users to create new options when no matches are found by setting the `cre
   </pds-multiselect>
 </DocCanvas>
 
-> **Note:** The live preview uses static options. In production with `create-url` set, typing a query with no matches shows "Add 'query'" option.
+> **Note:** The live preview uses static options. In production with `create-url` set, typing a query no listed option's text contains shows the "Add 'query'" option.
 
 How it creates the option:
 
-- The Add row, labeled by `create-option-label` and named for screen readers by `create-option-aria-label`, shows when the search text matches no option.
+- The Add row, labeled by `create-option-label` and named for screen readers by `create-option-aria-label`, shows when no listed option's text contains the search text. With `async-url`, it leads the earlier search's results while a search loads, so `↓` and `Enter` create the typed text right away, and sits below results that don't contain the search once the endpoint has answered.
 - Choosing it sends a `POST` to `create-url` with the trimmed search text as a JSON body, `{ "text": "New tag" }`, and the same headers as a fetch, CSRF token included.
 - The response is the new option as JSON, `{ "id": "4", "text": "New tag" }`. It's added to the list and selected, the search text clears, and `pdsMultiselectCreate` and then `pdsMultiselectChange` are emitted.
 - If the form resets or `clear()` runs before the response arrives, the new option is added to the list but not selected, and only `pdsMultiselectCreate` is emitted.

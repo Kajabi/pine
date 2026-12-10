@@ -899,6 +899,284 @@ describe('pds-combobox', () => {
     );
   });
 
+  // A native select opens on its selection; a long list opened at the top would hide it.
+  describe('a long list with a selection', () => {
+    const options = Array.from({ length: 60 }, (_, index) => `<option value="opt-${index}">Option ${index}</option>`).join('');
+    type Page = Awaited<ReturnType<typeof newE2EPage>>;
+
+    const setUp = async (attrs: string, value = 'opt-55', wrap = (combobox: string) => combobox) => {
+      const page = await newE2EPage();
+      await page.setContent(
+        wrap(`
+          <pds-combobox component-id="long" label="Long" mode="select-only" value="${value}" max-height="160px" ${attrs}>
+            ${options}
+          </pds-combobox>
+        `),
+      );
+      await page.waitForChanges();
+      return page;
+    };
+
+    // The selected option's place in the list that scrolls it (a drilled-in group's options, the
+    // options under the panel search field, or the listbox, in the combobox or its body mount), how
+    // far that list has scrolled, and the class of what has focus.
+    const selectionState = (page: Page) =>
+      page.evaluate(() => {
+        const host = document.querySelector('pds-combobox')!.shadowRoot!;
+        const portal = document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot;
+        const root = portal?.querySelector('.pds-combobox__option[aria-selected="true"]') ? portal : host;
+        const list = (root.querySelector('.pds-combobox__drill-in-options') ??
+          root.querySelector('.pds-combobox__listbox-options') ??
+          root.querySelector('.pds-combobox__listbox')) as HTMLElement;
+        const selected = root.querySelector('.pds-combobox__option[aria-selected="true"]') as HTMLElement;
+        const box = list.getBoundingClientRect();
+        const row = selected.getBoundingClientRect();
+        const middle = (edges: DOMRect) => (edges.top + edges.bottom) / 2;
+        return {
+          inView: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+          centered: Math.abs(middle(row) - middle(box)) <= 2,
+          scrollTop: list.scrollTop,
+          focus: (host.activeElement as HTMLElement | null)?.className ?? '',
+        };
+      });
+
+    // The scroll waits for the dropdown to be placed, so wait for the selection to come into view.
+    const waitForSelectionInView = (page: Page) =>
+      page.waitForFunction(() => {
+        const host = document.querySelector('pds-combobox')!.shadowRoot!;
+        const portal = document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot;
+        const root = portal?.querySelector('.pds-combobox__option[aria-selected="true"]') ? portal : host;
+        const list =
+          root.querySelector('.pds-combobox__drill-in-options') ??
+          root.querySelector('.pds-combobox__listbox-options') ??
+          root.querySelector('.pds-combobox__listbox');
+        const selected = root.querySelector('.pds-combobox__option[aria-selected="true"]');
+        if (!list || !selected) return false;
+        const box = list.getBoundingClientRect();
+        const row = selected.getBoundingClientRect();
+        return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+      }, { timeout: 3000 });
+
+    it.each([
+      ['a button trigger click', 'trigger="button"', '.pds-combobox__button-trigger', 'pds-combobox__button-trigger'],
+      ['an input trigger click', '', '.pds-combobox__input', 'pds-combobox__input'],
+      ['a click with panel-search', 'trigger="button" panel-search', '.pds-combobox__button-trigger', 'pds-combobox__panel-search-input'],
+    ])('opens on the selection after %s, without focusing the option', async (_how, attrs, trigger, focused) => {
+      const page = await setUp(attrs);
+
+      await (await page.find(`pds-combobox >>> ${trigger}`)).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.scrollTop).toBeGreaterThan(0);
+      expect(state.centered).toBe(true);
+      expect(state.focus).toContain(focused);
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
+    it('opens on the selection through open(), keeping focus on the trigger', async () => {
+      const page = await setUp('trigger="button"');
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect((await selectionState(page)).focus).toContain('pds-combobox__button-trigger');
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
+    // The keys don't focus options under the panel search field, so they center the selection at
+    // once as a click does, rather than gliding down to leave it at the list's edge.
+    it('centers the selection when the keys open it with panel-search, focus staying in the search field', async () => {
+      const page = await setUp('trigger="button" panel-search');
+
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.centered).toBe(true);
+      expect(state.focus).toContain('pds-combobox__panel-search-input');
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
+    // Centering a selection near the bottom of the loaded options asks for the next page, which rebuilds the list.
+    it('keeps the selection highlighted when opening on it loads the next page', async () => {
+      const page = await newE2EPage();
+      await page.setContent(
+        '<pds-combobox component-id="paged" label="Items" trigger="button" mode="select-only" async-url="/api/paged" debounce="0" max-height="160px"></pds-combobox>',
+      );
+      await page.waitForChanges();
+      const pages: string[] = [];
+      page.removeAllListeners('request');
+      page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.pathname !== '/api/paged') {
+          void request.continue();
+          return;
+        }
+        const pageNumber = Number(url.searchParams.get('page') ?? '1');
+        pages.push(String(pageNumber));
+        const results = Array.from({ length: 20 }, (_, i) => {
+          const id = (pageNumber - 1) * 20 + i + 1;
+          return { id: String(id), text: `Item ${id}` };
+        });
+        void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, totalCount: 100 }) });
+      });
+
+      // Load the first page and choose an option near its end.
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 20);
+      await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).value = '19'));
+      await (await page.find('pds-combobox')).callMethod('close');
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 40);
+      await page.waitForChanges();
+
+      const highlighted = await page.$eval('pds-combobox', el => {
+        const root = el.shadowRoot!;
+        const id = root.querySelector('[aria-activedescendant]')?.getAttribute('aria-activedescendant');
+        return id === null || id === undefined ? null : Array.from(root.querySelectorAll('[role="option"]')).find(option => option.id === id)?.textContent?.trim();
+      });
+      expect(highlighted).toBe('Item 19');
+      expect(pages).toEqual(['1', '2']);
+    });
+
+    it('centers the selection in a drilled-in group', async () => {
+      const grouped = `<optgroup label="First">${options.split('</option>').slice(0, 30).join('</option>')}</option></optgroup>` +
+        `<optgroup label="Second">${options.split('</option>').slice(30, 60).join('</option>')}</option></optgroup>`;
+      const page = await newE2EPage();
+      await page.setContent(`
+        <pds-combobox component-id="long" label="Long" trigger="button" mode="select-only" group-display="drill-in" value="opt-55" max-height="160px">
+          ${grouped}
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.scrollTop).toBeGreaterThan(0);
+      expect(state.centered).toBe(true);
+    });
+
+    it.each([
+      ['a click', async (page: Page) => (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click()],
+      ['the keys', async (page: Page) => {
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('ArrowDown');
+      }],
+    ])('centers the selection in a body-mounted list opened by %s, focus staying on the trigger', async (_how, open) => {
+      const page = await setUp('trigger="button" dropdown-mount="body"');
+
+      await open(page);
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.scrollTop).toBeGreaterThan(0);
+      expect(state.centered).toBe(true);
+      expect(state.focus).toContain('pds-combobox__button-trigger');
+    });
+
+    it.each([
+      ['the input trigger', 'mode="filter"', '.pds-combobox__input', ['.pds-combobox__listbox']],
+      ['panel-search', 'trigger="button" panel-search mode="select-only"', '.pds-combobox__button-trigger', ['.pds-combobox__listbox-options', '.pds-combobox__listbox']],
+    ])('lists a search typed after opening on the selection from the top (%s)', async (_how, attrs, trigger, lists) => {
+      const page = await newE2EPage();
+      await page.setContent(`<pds-combobox component-id="long" label="Long" value="opt-55" max-height="160px" ${attrs}>${options}</pds-combobox>`);
+      await page.waitForChanges();
+
+      await (await page.find(`pds-combobox >>> ${trigger}`)).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+      // Typing replaces the field's text: the chosen option's label, or the empty panel search.
+      await page.evaluate(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        (root.activeElement as HTMLInputElement | null)?.select?.();
+      });
+      // Every label with a 5: more matches than the list shows, so they'd keep the scroll position.
+      await page.keyboard.type('5');
+      await page.waitForChanges();
+
+      const scrollTops = await page.evaluate(
+        selectors => {
+          const root = document.querySelector('pds-combobox')!.shadowRoot!;
+          return selectors.map(selector => (root.querySelector(selector) as HTMLElement | null)?.scrollTop ?? 0);
+        },
+        lists,
+      );
+      expect(scrollTops.every(top => top === 0)).toBe(true);
+      expect(await page.evaluate(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length)).toBe(15);
+    });
+
+    // Without max-height the list doesn't scroll, so the page brings the selection into view.
+    it('scrolls the page to a selection below the fold in a list without max-height', async () => {
+      const page = await newE2EPage();
+      await page.setViewport({ width: 800, height: 600 });
+      await page.setContent(`
+        <pds-combobox component-id="long" label="Long" trigger="button" mode="select-only" value="opt-55">${options}</pds-combobox>
+        <div style="height: 3000px"></div>
+      `);
+      await page.waitForChanges();
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      // Its middle: the dropdown can settle a few pixels after the scroll.
+      await page.waitForFunction(() => {
+        const selected = document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__option[aria-selected="true"]');
+        if (!selected) return false;
+        const row = selected.getBoundingClientRect();
+        const middle = (row.top + row.bottom) / 2;
+        return middle >= 0 && middle <= window.innerHeight;
+      }, { timeout: 3000 });
+
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    });
+
+    // The fourth row is fully in view but below the middle, where centering would scroll the list.
+    it("doesn't scroll to a selection already in view", async () => {
+      const page = await setUp('trigger="button"', 'opt-3');
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect((await selectionState(page)).scrollTop).toBe(0);
+    });
+
+    it('scrolls the list, not the page', async () => {
+      const page = await setUp('trigger="button"', 'opt-55', combobox => `<div style="height: 1500px"></div>${combobox}<div style="height: 1500px"></div>`);
+      await page.evaluate(() => document.querySelector('pds-combobox')!.scrollIntoView({ block: 'center' }));
+      const before = await page.evaluate(() => window.scrollY);
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    });
+
+    it('opens at the top without a selection', async () => {
+      const page = await setUp('trigger="button"', '');
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await page.waitForFunction(() => !!document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__listbox'));
+
+      const scrollTop = await page.evaluate(
+        () => (document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__listbox') as HTMLElement).scrollTop,
+      );
+      expect(scrollTop).toBe(0);
+    });
+  });
+
   describe('group-display="flyout"', () => {
     const actions = [
       { id: 'tag-add', text: 'Add a tag', group: 'Tag', groupIcon: 'hashtag' },
@@ -6045,5 +6323,40 @@ describe('pds-combobox removed or moved while open', () => {
       }), action),
     ).toEqual({ expanded: 'true', focusInSearch: true });
     expect({ typed: searchesBefore > 0, afterMove: search.events.length - searchesBefore }).toEqual({ typed: true, afterMove: 0 });
+  });
+});
+
+// The server may match a search on more than an option's label, such as its id, so the combobox lists what it
+// returned for the search rather than filtering it by the label again.
+describe('combobox async-url results for the current search', () => {
+  it('lists a result the server matched on something other than its label', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-combobox component-id="offers" label="Offer" async-url="/api/offers" debounce="0"></pds-combobox>'
+    );
+    await page.waitForChanges();
+
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/offers') {
+        void request.continue();
+        return;
+      }
+      const search = url.searchParams.get('search') ?? '';
+      // Only the search's answer lists Course, so it can't show from the unsearched results still listed.
+      const results =
+        search === '' ? [{ id: '1', text: 'Bestsellers' }] : search === 'tok-7' ? [{ id: '7', text: 'Course' }] : [];
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+    });
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.keyboard.type('tok-7');
+    await page.waitForFunction(() => {
+      const options = document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]');
+      return Array.from(options).some(option => option.textContent?.trim() === 'Course');
+    });
+
+    expect(formatViolations(await runAxe(page))).toBe('');
   });
 });
