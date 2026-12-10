@@ -2053,6 +2053,13 @@ describe('pds-multiselect after a move', () => {
         ),
       ),
     ).toEqual(['Best sellers', 'Course']);
+    // An option is named by its checkbox's label, which renders in the checkbox's own shadow root a
+    // tick after the rebuilt options do; axe run before that finds options without a name.
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('.pds-multiselect__option pds-checkbox')).every(
+        checkbox => (checkbox.shadowRoot?.querySelector('label')?.textContent ?? '').trim() !== '',
+      ),
+    );
     expect(await axeViolations(page)).toBe('');
 
     await page.keyboard.press('Escape');
