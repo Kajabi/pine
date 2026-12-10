@@ -1,5 +1,14 @@
 import type { EventEmitter } from "@stencil/core";
 
+/**
+ * Whether the reader has asked for reduced motion (`prefers-reduced-motion: reduce`). CSS
+ * transitions that use the `--pine-motion-duration-*` tokens already collapse to `0ms`;
+ * JavaScript-driven motion, such as a smooth scroll or an animation library's duration, checks
+ * this. False where there's no `window` or `matchMedia`.
+ */
+export const prefersReducedMotion = (): boolean =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+
 export const hasShadowDom = (el: Element) => {
   return !!el.shadowRoot && !!(el as any).attachShadow
 }

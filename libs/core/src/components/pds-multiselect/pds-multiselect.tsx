@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop, State, Watch } from '@stencil/core';
 import { computePosition, flip, offset, shift, size, autoUpdate } from '@floating-ui/dom';
-import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent } from '@utils/utils';
+import { cancelDebouncedEvent, debounceEvent, flushDebouncedEvent, prefersReducedMotion } from '@utils/utils';
 import { emitNativeChange, isSpecTest, messageId, assignDescription } from '../../utils/form';
 import { danger, enlarge } from '@pine-ds/icons/icons';
 import { formatMessage, pluralize } from '../../i18n';
@@ -1581,10 +1581,11 @@ export class PdsMultiselect {
     return initialPosition;
   }
 
+  /** Smoothly, unless the reader asks for reduced motion: then the list jumps to the highlight. */
   private scrollOptionIntoView() {
     requestAnimationFrame(() => {
       const highlighted = this.listboxEl?.querySelector(`[data-index="${this.highlightedIndex}"]`) as HTMLElement;
-      highlighted?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      highlighted?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     });
   }
 
