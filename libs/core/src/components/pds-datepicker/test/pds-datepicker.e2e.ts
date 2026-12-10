@@ -871,6 +871,49 @@ describe('pds-datepicker', () => {
     });
   });
 
+  describe('range months beside their field', () => {
+    const PRESETS =
+      'presets="today,last-7-days,last-30-days,last-month,this-month,last-quarter,this-quarter,last-12-months,this-year,year-to-date"';
+
+    async function openAt(width: number, fieldStart: number, attrs: string) {
+      const page = await newE2EPage();
+      await page.setViewport({ width, height: 900 });
+      await page.setContent(
+        `<div style="position:absolute;top:120px;left:${fieldStart}px"><pds-datepicker component-id="d" label="Period" hide-label locale="en-US" range value="2026-11-09/2026-12-09" ${attrs}></pds-datepicker></div>`,
+      );
+      await page.waitForChanges();
+      await openWithTrigger(page);
+      return page;
+    }
+
+    const layout = (page: E2EPage) =>
+      page.evaluate(() => {
+        const dialog = document.querySelector('.pds-datepicker-calendar-portal')?.shadowRoot?.querySelector('[role="dialog"]') as HTMLElement;
+        const box = dialog.getBoundingClientRect();
+        const area = dialog.querySelector('.pds-datepicker__months')!.getBoundingClientRect();
+        const grids = Array.from(dialog.querySelectorAll('[role="grid"]'), (grid) => grid.getBoundingClientRect());
+        const spaceBefore = Math.min(...grids.map((grid) => grid.left)) - area.left;
+        const spaceAfter = area.right - Math.max(...grids.map((grid) => grid.right));
+        return {
+          months: grids.length,
+          sideBySide: grids.every((grid) => grid.top === grids[0].top),
+          centred: Math.abs(spaceBefore - spaceAfter) <= 1,
+          onScreen: box.left >= 0 && box.right <= innerWidth,
+        };
+      });
+
+    it.each([
+      ['a field far from the window edge', 1100, 463, `placement="bottom-end" ${PRESETS}`, 2],
+      ['a window too narrow for presets and two months', 760, 300, `placement="bottom-end" ${PRESETS}`, 1],
+      ['a phone', 480, 40, PRESETS, 1],
+      ['a range without presets', 700, 400, 'placement="bottom-end"', 2],
+    ])('leaves no space on one side of the months on %s', async (_, width, fieldStart, attrs, months) => {
+      const page = await openAt(width, fieldStart, attrs);
+
+      expect(await layout(page)).toEqual({ months, sideBySide: true, centred: true, onScreen: true });
+    });
+  });
+
   describe('inside other overlays', () => {
     async function clickFieldThenEscape(page: E2EPage) {
       await (await page.find('pds-datepicker >>> pds-input >>> input')).click();
