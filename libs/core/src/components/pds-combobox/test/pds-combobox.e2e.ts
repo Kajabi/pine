@@ -6047,3 +6047,38 @@ describe('pds-combobox removed or moved while open', () => {
     expect({ typed: searchesBefore > 0, afterMove: search.events.length - searchesBefore }).toEqual({ typed: true, afterMove: 0 });
   });
 });
+
+// The server may match a search on more than an option's label, such as its id, so the combobox lists what it
+// returned for the search rather than filtering it by the label again.
+describe('combobox async-url results for the current search', () => {
+  it('lists a result the server matched on something other than its label', async () => {
+    const page = await newE2EPage();
+    await page.setContent(
+      '<pds-combobox component-id="offers" label="Offer" async-url="/api/offers" debounce="0"></pds-combobox>'
+    );
+    await page.waitForChanges();
+
+    page.removeAllListeners('request');
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname !== '/api/offers') {
+        void request.continue();
+        return;
+      }
+      const search = url.searchParams.get('search') ?? '';
+      // Only the search's answer lists Course, so it can't show from the unsearched results still listed.
+      const results =
+        search === '' ? [{ id: '1', text: 'Bestsellers' }] : search === 'tok-7' ? [{ id: '7', text: 'Course' }] : [];
+      void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+    });
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.keyboard.type('tok-7');
+    await page.waitForFunction(() => {
+      const options = document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]');
+      return Array.from(options).some(option => option.textContent?.trim() === 'Course');
+    });
+
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
