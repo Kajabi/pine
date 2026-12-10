@@ -1175,6 +1175,85 @@ describe('pds-combobox', () => {
       );
       expect(scrollTop).toBe(0);
     });
+
+    // The behavior each scroll asked for as the keys moved the highlight down past the list's edge.
+    // On the input trigger, where focus stays put: the button trigger focuses each option, which
+    // scrolls the list at once before the smooth scroll starts.
+    const scrollBehaviorsWhileArrowing = async (page: Page) => {
+      await page.evaluate(() => {
+        const calls: string[] = [];
+        (window as unknown as { scrollCalls: string[] }).scrollCalls = calls;
+        const scrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+          calls.push(typeof arg === 'object' ? (arg.behavior ?? 'auto') : 'auto');
+          return scrollIntoView.call(this, arg);
+        };
+      });
+      await (await page.find('pds-combobox >>> .pds-combobox__input')).click();
+      await page.waitForChanges();
+      for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+      await page.waitForChanges();
+      return page.evaluate(() => (window as unknown as { scrollCalls: string[] }).scrollCalls);
+    };
+
+    it('scrolls smoothly to a highlight the keys move out of view', async () => {
+      const page = await setUp('', '');
+
+      expect(await scrollBehaviorsWhileArrowing(page)).toContain('smooth');
+    });
+
+    it('jumps to a highlight the keys move out of view under prefers-reduced-motion', async () => {
+      const page = await setUp('', '');
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+
+      const behaviors = await scrollBehaviorsWhileArrowing(page);
+      expect(behaviors.length).toBeGreaterThan(0);
+      expect(behaviors).not.toContain('smooth');
+    });
+
+    // A drilled-in group scrolls its own options list with scrollTo rather than scrollIntoView, so
+    // reduced motion has to reach that branch too. The spy goes on after the opening scroll, so these
+    // are only the scrolls the arrow keys asked for.
+    const groupScrollBehaviorsWhileArrowing = async (reduce: boolean) => {
+      const grouped = `<optgroup label="First">${options.split('</option>').slice(0, 30).join('</option>')}</option></optgroup>` +
+        `<optgroup label="Second">${options.split('</option>').slice(30, 60).join('</option>')}</option></optgroup>`;
+      const page = await newE2EPage();
+      if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await page.setContent(`
+        <pds-combobox component-id="long" label="Long" trigger="button" mode="select-only" group-display="drill-in" value="opt-55" max-height="160px">
+          ${grouped}
+        </pds-combobox>
+      `);
+      await page.waitForChanges();
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      await page.evaluate(`(() => {
+        const calls = [];
+        window.scrollCalls = calls;
+        const scrollTo = Element.prototype.scrollTo;
+        Element.prototype.scrollTo = function (...args) {
+          const [first] = args;
+          if (typeof first === 'object' && first !== null) calls.push(first.behavior ?? 'auto');
+          return scrollTo.apply(this, args);
+        };
+      })()`);
+      for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowUp');
+      await page.waitForChanges();
+      return page.evaluate(`window.scrollCalls`) as Promise<string[]>;
+    };
+
+    it("scrolls a drilled-in group's options smoothly to a highlight the keys move out of view", async () => {
+      expect(await groupScrollBehaviorsWhileArrowing(false)).toContain('smooth');
+    });
+
+    it("jumps a drilled-in group's options to a highlight the keys move out of view under prefers-reduced-motion", async () => {
+      const behaviors = await groupScrollBehaviorsWhileArrowing(true);
+
+      expect(behaviors.length).toBeGreaterThan(0);
+      expect(behaviors).not.toContain('smooth');
+    });
   });
 
   describe('group-display="flyout"', () => {
@@ -1304,6 +1383,117 @@ describe('pds-combobox', () => {
       expect(fit.top).toBeGreaterThanOrEqual(0);
       expect(fit.bottom).toBeLessThanOrEqual(fit.viewport);
       expect(fit.scrolls).toBe(true);
+    });
+
+    // Opening on a selection in a long group centers it in the flyout, as the flat list does, rather
+    // than leaving it at the flyout's bottom edge. Each mount puts the flyout in a different root, and
+    // `panel-search` lists the options under the search field instead of in the listbox.
+    //
+    // `scrollable-region-focusable` fires on an overflowing flyout in every mount: its options are
+    // reached with the arrow keys while focus stays on the trigger, the `aria-activedescendant`
+    // pattern, so the region is operable without sitting in the tab order.
+    //
+    // The body mount also fires `aria-valid-attr-value`, and that one is a real defect rather than a
+    // pattern axe misreads: the panel lives in a portal with its own shadow root, so the trigger's
+    // `aria-controls` and `aria-activedescendant` point across a boundary IDREFs can't cross. It
+    // predates this change and is tracked on its own, so the rule stays on for the mounts that pass it.
+    it.each([
+      ['the default mount', '', {}],
+      ['panel-search', 'panel-search search-placeholder="Search actions"', {}],
+      ['a body-mounted panel', 'dropdown-mount="body"', { 'aria-valid-attr-value': { enabled: false } }],
+    ])("opens a long group's flyout with its selection centered, with %s", async (_mount, attrs, mountRules) => {
+      const longGroup = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}`, text: `Item ${i}`, group: 'Many' }));
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 400 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="actions" label="Action" trigger="button" mode="select-only"
+            group-display="flyout" dropdown-width="300px" ${attrs}></pds-combobox>
+        </div>
+      `);
+      await page.$eval(
+        'pds-combobox',
+        (el: HTMLElement & { options?: unknown; value?: string }, options) => {
+          el.options = options;
+          el.value = 'item-15';
+        },
+        longGroup,
+      );
+      await page.waitForChanges();
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+
+      // The flyout is placed, and its height capped, a frame or more after it opens. A body mount puts
+      // it in the portal's root rather than the component's.
+      const findFlyout = `(() => {
+        const roots = [document.querySelector('pds-combobox').shadowRoot, document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot];
+        return roots.map(root => root?.querySelector('.pds-combobox__flyout')).find(Boolean) ?? null;
+      })()`;
+      await page.waitForFunction(
+        `(() => { const f = ${findFlyout}; return !!f && f.style.maxHeight !== '' && f.scrollTop > 0; })()`,
+        { timeout: 3000 },
+      );
+
+      const state = await page.evaluate(`(() => {
+        const flyout = ${findFlyout};
+        const selected = flyout.querySelector('[aria-selected="true"]');
+        const box = flyout.getBoundingClientRect();
+        const row = selected.getBoundingClientRect();
+        return {
+          scrolls: flyout.scrollHeight > flyout.clientHeight,
+          offCenter: Math.abs((row.top + row.bottom) / 2 - (box.top + box.bottom) / 2),
+        };
+      })()`) as { scrolls: boolean; offCenter: number };
+      expect(state.scrolls).toBe(true);
+      expect(state.offCenter).toBeLessThanOrEqual(2);
+      const rules = { 'scrollable-region-focusable': { enabled: false }, ...mountRules };
+      expect(formatViolations(await runAxe(page, { rules }))).toBe('');
+    });
+
+    // The selection's group row is below the panel's fold, so its flyout would stay hidden with it.
+    it('scrolls a group row out of view into the panel when opening on a selection in its flyout', async () => {
+      const groups = Array.from({ length: 20 }, (_, g) =>
+        Array.from({ length: 5 }, (_, i) => ({ id: `g${g}-${i}`, text: `Item ${g}.${i}`, group: `Group ${g}` })),
+      ).flat();
+      const page = await newE2EPage();
+      await page.setViewport({ width: 1200, height: 800 });
+      await page.setContent(`
+        <div style="padding: 40px;">
+          <pds-combobox component-id="actions" label="Action" trigger="button" mode="select-only"
+            group-display="flyout" dropdown-width="300px" max-height="160px"></pds-combobox>
+        </div>
+      `);
+      await page.$eval(
+        'pds-combobox',
+        (el: HTMLElement & { options?: unknown; value?: string }, options) => {
+          el.options = options;
+          el.value = 'g19-2';
+        },
+        groups,
+      );
+      await page.waitForChanges();
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+
+      await page.waitForFunction(
+        () => {
+          const root = document.querySelector('pds-combobox')!.shadowRoot!;
+          const flyout = root.querySelector('.pds-combobox__flyout') as HTMLElement | null;
+          return !!flyout && flyout.style.visibility === 'visible';
+        },
+        { timeout: 3000 },
+      );
+      const state = await page.evaluate(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const panel = root.querySelector('.pds-combobox__listbox') as HTMLElement;
+        const row = root.querySelector('.pds-combobox__flyout')!.closest('[role="treeitem"]')!
+          .querySelector('.pds-combobox__group-row-trigger')!.getBoundingClientRect();
+        const box = panel.getBoundingClientRect();
+        return { scrollTop: panel.scrollTop, rowInView: row.top >= box.top - 1 && row.bottom <= box.bottom + 1 };
+      });
+      expect(state.scrollTop).toBeGreaterThan(0);
+      expect(state.rowInView).toBe(true);
+      expect(formatViolations(await runAxe(page))).toBe('');
     });
 
     it('flips the flyout to the left when there is no room on the right', async () => {
