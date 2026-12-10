@@ -508,6 +508,13 @@ export class PdsDatepicker {
     if (this.isOpen) this.draftPreset = this.preset ?? '';
   }
 
+  @Watch('presets')
+  protected presetsChanged() {
+    // Presets change how many months fit, so keep the active day, the grid's tab stop, on view.
+    const active = parseIsoDate(this.activeDate);
+    if (this.isOpen && active) this.showDate(active);
+  }
+
   /**
    * Props that change how the value reads or what can be picked: refresh the field, and an open
    * calendar, as when a framework sets them after the datepicker loads.
