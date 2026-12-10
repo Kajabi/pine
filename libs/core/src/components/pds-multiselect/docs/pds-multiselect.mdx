@@ -32,6 +32,7 @@ Multiselects let users pick several options from a searchable dropdown list. The
 - Without a `label`, the trigger is named by what it shows: the placeholder, the selected item's name, or the count. With a `label`, the label names it
 - With `required`, the multiselect shows no required marker, and the trigger doesn't announce it, because a button doesn't support `aria-required`. If people need to know before they submit, say so in the `label` or `helper-message`, or in a custom trigger's own accessible name
 - Translate the multiselect's own text, which defaults to English; see [Localization](#localization)
+- With `prefers-reduced-motion: reduce`, the list jumps to the highlighted option instead of scrolling smoothly as `↑` and `↓` move the highlight
 - Checkboxes in dropdown provide clear selection state
 
 ## Keyboard interactions
