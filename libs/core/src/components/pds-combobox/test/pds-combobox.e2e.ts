@@ -899,6 +899,133 @@ describe('pds-combobox', () => {
     );
   });
 
+  // A native select opens on its selection; a long list opened at the top would hide it.
+  describe('a long list with a selection', () => {
+    const options = Array.from({ length: 60 }, (_, index) => `<option value="opt-${index}">Option ${index}</option>`).join('');
+    type Page = Awaited<ReturnType<typeof newE2EPage>>;
+
+    const setUp = async (attrs: string, value = 'opt-55', wrap = (combobox: string) => combobox) => {
+      const page = await newE2EPage();
+      await page.setContent(
+        wrap(`
+          <pds-combobox component-id="long" label="Long" mode="select-only" value="${value}" max-height="160px" ${attrs}>
+            ${options}
+          </pds-combobox>
+        `),
+      );
+      await page.waitForChanges();
+      return page;
+    };
+
+    // The selected option's place in the list that scrolls it (the options under the panel search
+    // field, or the listbox), how far that list has scrolled, and the class of what has focus.
+    const selectionState = (page: Page) =>
+      page.evaluate(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const list = (root.querySelector('.pds-combobox__listbox-options') ?? root.querySelector('.pds-combobox__listbox')) as HTMLElement;
+        const selected = root.querySelector('.pds-combobox__option[aria-selected="true"]') as HTMLElement;
+        const box = list.getBoundingClientRect();
+        const row = selected.getBoundingClientRect();
+        const middle = (edges: DOMRect) => (edges.top + edges.bottom) / 2;
+        return {
+          inView: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+          centered: Math.abs(middle(row) - middle(box)) <= 2,
+          scrollTop: list.scrollTop,
+          focus: (root.activeElement as HTMLElement | null)?.className ?? '',
+        };
+      });
+
+    // The scroll waits for the dropdown to be placed, so wait for the selection to come into view.
+    const waitForSelectionInView = (page: Page) =>
+      page.waitForFunction(() => {
+        const root = document.querySelector('pds-combobox')!.shadowRoot!;
+        const list = root.querySelector('.pds-combobox__listbox-options') ?? root.querySelector('.pds-combobox__listbox');
+        const selected = root.querySelector('.pds-combobox__option[aria-selected="true"]');
+        if (!list || !selected) return false;
+        const box = list.getBoundingClientRect();
+        const row = selected.getBoundingClientRect();
+        return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+      }, { timeout: 3000 });
+
+    it.each([
+      ['a button trigger click', 'trigger="button"', '.pds-combobox__button-trigger', 'pds-combobox__button-trigger'],
+      ['an input trigger click', '', '.pds-combobox__input', 'pds-combobox__input'],
+      ['a click with panel-search', 'trigger="button" panel-search', '.pds-combobox__button-trigger', 'pds-combobox__panel-search-input'],
+    ])('opens on the selection after %s, without focusing the option', async (_how, attrs, trigger, focused) => {
+      const page = await setUp(attrs);
+
+      await (await page.find(`pds-combobox >>> ${trigger}`)).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.scrollTop).toBeGreaterThan(0);
+      expect(state.centered).toBe(true);
+      expect(state.focus).toContain(focused);
+    });
+
+    it('opens on the selection through open(), keeping focus on the trigger', async () => {
+      const page = await setUp('trigger="button"');
+
+      await (await page.find('pds-combobox')).callMethod('open');
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect((await selectionState(page)).focus).toContain('pds-combobox__button-trigger');
+    });
+
+    // The keys don't focus options under the panel search field, so they center the selection at
+    // once as a click does, rather than gliding down to leave it at the list's edge.
+    it('centers the selection when the keys open it with panel-search, focus staying in the search field', async () => {
+      const page = await setUp('trigger="button" panel-search');
+
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      const state = await selectionState(page);
+      expect(state.centered).toBe(true);
+      expect(state.focus).toContain('pds-combobox__panel-search-input');
+    });
+
+    // The fourth row is fully in view but below the middle, where centering would scroll the list.
+    it("doesn't scroll to a selection already in view", async () => {
+      const page = await setUp('trigger="button"', 'opt-3');
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect((await selectionState(page)).scrollTop).toBe(0);
+    });
+
+    it('scrolls the list, not the page', async () => {
+      const page = await setUp('trigger="button"', 'opt-55', combobox => `<div style="height: 1500px"></div>${combobox}<div style="height: 1500px"></div>`);
+      await page.evaluate(() => document.querySelector('pds-combobox')!.scrollIntoView({ block: 'center' }));
+      const before = await page.evaluate(() => window.scrollY);
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await waitForSelectionInView(page);
+
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    });
+
+    it('opens at the top without a selection', async () => {
+      const page = await setUp('trigger="button"', '');
+
+      await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+      await page.waitForChanges();
+      await page.waitForFunction(() => !!document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__listbox'));
+
+      const scrollTop = await page.evaluate(
+        () => (document.querySelector('pds-combobox')!.shadowRoot!.querySelector('.pds-combobox__listbox') as HTMLElement).scrollTop,
+      );
+      expect(scrollTop).toBe(0);
+    });
+  });
+
   describe('group-display="flyout"', () => {
     const actions = [
       { id: 'tag-add', text: 'Add a tag', group: 'Tag', groupIcon: 'hashtag' },
