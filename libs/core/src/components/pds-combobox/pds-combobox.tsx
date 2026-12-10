@@ -534,8 +534,9 @@ export class PdsCombobox implements BasePdsProps {
   private pendingOptionFocus = false;
   /**
    * Set on opening on a selection: the list brings it into view at once rather than animating
-   * through the rows, without moving focus onto it. Cleared when an opening focuses the option (the
-   * button and chip triggers' opening keys, in a list whose options take focus), and on closing.
+   * through the rows, without moving focus onto it. Used once: cleared after the first scroll, so
+   * later highlight moves glide to the nearest edge; when an opening focuses the option (the button
+   * and chip triggers' opening keys, in a list whose options take focus); and on closing.
    */
   private openingOnSelection = false;
   /** Set while the scroll that centered the selection on opening is still to arrive; it has asked for its page. */
@@ -839,11 +840,16 @@ export class PdsCombobox implements BasePdsProps {
   /**
    * Opening on a selection out of view centers it in the list at once, as focusing it would, with
    * options on both sides; one already in view stays put, as a native select leaves it. Only the
-   * list scrolls, never the page or a scrolling ancestor.
+   * list scrolls, never the page or a scrolling ancestor. A list that doesn't scroll on its own,
+   * without `max-height`, scrolls the page to the selection's nearest edge instead, as highlighting it would.
    */
   private centerInList(el: HTMLElement) {
     const list = this.scrollListEl;
     if (!list) return;
+    if (list.scrollHeight <= list.clientHeight) {
+      this.scrollIntoViewNearest(el, false);
+      return;
+    }
     const offset = el.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop;
     if (offset >= 0 && offset + el.offsetHeight <= list.clientHeight) return;
     const before = list.scrollTop;
@@ -854,6 +860,12 @@ export class PdsCombobox implements BasePdsProps {
       this.skipScrollPage = true;
       this.loadNextPage({ keepHighlight: true });
     }
+  }
+
+  /** A new query lists other options, so they start at the top rather than where opening on the selection left them. */
+  private scrollListToTop() {
+    const list = this.scrollListEl;
+    if (list && list.scrollTop !== 0) list.scrollTop = 0;
   }
 
   /**
@@ -2095,6 +2107,7 @@ export class PdsCombobox implements BasePdsProps {
     this.displayText = target.value;
     this.isOpen = true;
     this.filterOptions();
+    this.scrollListToTop();
 
     // Emit search event for consumer-managed async
     this.emitSearch(this.displayText);
@@ -3401,6 +3414,7 @@ export class PdsCombobox implements BasePdsProps {
     this.panelQuery = query;
     this.clearExpandFilterList();
     this.filterOptions();
+    this.scrollListToTop();
     this.emitSearch(this.panelQuery);
     if (this.asyncUrl !== undefined && this.asyncUrl !== '') {
       this.debouncedFetchAsyncOptions(this.panelQuery, 1);
