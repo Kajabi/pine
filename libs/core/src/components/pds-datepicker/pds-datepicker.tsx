@@ -59,6 +59,8 @@ let fallbackIds = 0;
 
 /** Below this window width, range mode shows one month rather than two side by side. */
 const TWO_MONTHS_MIN_WIDTH = 640;
+/** As above, with the presets column beside the months. */
+const TWO_MONTHS_WITH_PRESETS_MIN_WIDTH = 840;
 /** The least height the calendar keeps when there's little room beside its field; it may cover the field then. */
 const CALENDAR_MIN_HEIGHT = 480;
 /** The calendar's gap to the window's edges. */
@@ -649,7 +651,8 @@ export class PdsDatepicker {
 
   /** How many months the calendar shows side by side. */
   private get monthCount(): number {
-    const narrow = typeof window !== 'undefined' && window.innerWidth < TWO_MONTHS_MIN_WIDTH;
+    const minWidth = this.resolvedPresets.length > 0 ? TWO_MONTHS_WITH_PRESETS_MIN_WIDTH : TWO_MONTHS_MIN_WIDTH;
+    const narrow = typeof window !== 'undefined' && window.innerWidth < minWidth;
     return this.isRange && !narrow ? 2 : 1;
   }
 
