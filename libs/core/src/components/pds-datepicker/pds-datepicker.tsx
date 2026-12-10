@@ -1090,6 +1090,8 @@ export class PdsDatepicker {
         middleware: [
           offset(4),
           flip({ padding: VIEWPORT_PADDING }),
+          // Before size, so size offers the whole window's width: the calendar slides rather than shrinks.
+          shift({ padding: VIEWPORT_PADDING }),
           // Never larger than the window: the calendar scrolls instead, with its footer pinned. With
           // little room on either side it keeps a usable height and may cover its own field.
           size({
