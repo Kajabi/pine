@@ -532,6 +532,12 @@ export class PdsCombobox implements BasePdsProps {
   private flyoutRoomChecked = false;
   /** The highlighted option sits in a list or flyout that hasn't rendered yet; focus it after the next render. */
   private pendingOptionFocus = false;
+  /**
+   * Set on opening on a selection: the list brings it into view at once rather than animating
+   * through the rows, without moving focus onto it. Cleared when an opening focuses the option (the
+   * button and chip triggers' opening keys, in a list whose options take focus), and on closing.
+   */
+  private openingOnSelection = false;
   /** Group rows' DOM ids, stable across renders so `aria-activedescendant` can point at a row. */
   private groupIds = new WeakMap<HTMLOptGroupElement, string>();
   private groupIdCount = 0;
@@ -818,6 +824,19 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
+   * Opening on a selection out of view centers it in the list at once, as focusing it would, with
+   * options on both sides; one already in view stays put, as a native select leaves it. Only the
+   * list scrolls, never the page or a scrolling ancestor.
+   */
+  private centerInList(el: HTMLElement) {
+    const list = this.scrollListEl;
+    if (!list) return;
+    const offset = el.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop;
+    if (offset >= 0 && offset + el.offsetHeight <= list.clientHeight) return;
+    list.scrollTop += offset - (list.clientHeight - el.offsetHeight) / 2;
+  }
+
+  /**
    * The element that scrolls the panel's rows. Every layer is a header (the search field, or a
    * drilled-in group's row back) above the rows that scroll: drilled in, the group's options;
    * otherwise the list under the search field, or the panel itself.
@@ -1016,6 +1035,8 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     if (!isOpen) {
+      // An opening that closed before its scroll ran mustn't carry over to the next highlight.
+      this.openingOnSelection = false;
       // A next page that failed can be asked for again once the list reopens.
       this.failedPage = undefined;
       this.endHeightGlide();
@@ -2349,6 +2370,7 @@ export class PdsCombobox implements BasePdsProps {
    * first row with something to choose, or nothing when every option is disabled.
    */
   private setInitialHighlightedIndex() {
+    this.openingOnSelection = false;
     const selectableOptions = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];
 
     if (selectableOptions.length === 0) {
@@ -2362,14 +2384,18 @@ export class PdsCombobox implements BasePdsProps {
       const selectedIndex = selectableOptions.findIndex(option => option === this.selectedOption);
       if (selectedIndex >= 0) {
         this.highlightedIndex = selectedIndex;
-        // In the grouped panel, open on the selection's group, however the dropdown was opened, and
-        // scroll the selection into view once its group has rendered.
+        // In the grouped panel, open on the selection's group, however the dropdown was opened.
         if (this.showsGroupedPanel) {
           this.openGroup = parentOptgroupOf(this.selectedOption);
           // Opening on the selection isn't drilling in, so it doesn't slide.
           this.drillDirection = null;
-          this.pendingOptionFocus = true;
         }
+        // Bring the selection into view once it has rendered, however the dropdown was opened, as a
+        // native select opens on its selection. Without this a long list opens at the top, the
+        // selection out of sight. This doesn't move focus onto the option; the button and chip
+        // triggers' opening keys still focus it where options take focus (focusFirstOptionForArrowKeys).
+        this.openingOnSelection = true;
+        this.pendingOptionFocus = true;
         return;
       }
     }
@@ -2410,6 +2436,12 @@ export class PdsCombobox implements BasePdsProps {
   private focusFirstOptionForArrowKeys() {
     if (!this.isOpen) {
       return;
+    }
+    // Where opening from the keys focuses the option, it isn't the scroll-only opening on a selection.
+    // A body-mounted list, the panel search and the grouped panel keep focus off the options, so
+    // there it still brings the selection into view at once, as a click does.
+    if (!this.usesBodyPortal && !this.usesPanelSearch && !this.showsGroupedPanel) {
+      this.openingOnSelection = false;
     }
 
     // Body-mounted listboxes stay outside modal focus traps; keep focus on the trigger.
@@ -2501,6 +2533,7 @@ export class PdsCombobox implements BasePdsProps {
         !this.usesBodyPortal &&
         !this.usesPanelSearch &&
         !this.showsGroupedPanel &&
+        !this.openingOnSelection &&
         (hasOptionFocus || this.isArrowKeyNavigationMode);
 
       if (shouldFocusOption) {
@@ -2511,9 +2544,12 @@ export class PdsCombobox implements BasePdsProps {
       const flyout = currentOption.closest('.pds-combobox__flyout') as HTMLElement | null;
       if (flyout) {
         this.flyout.reveal(flyout, currentOption);
+      } else if (this.openingOnSelection) {
+        this.centerInList(currentOption);
       } else {
         this.scrollIntoViewNearest(currentOption, true);
       }
+      this.openingOnSelection = false;
     }
 
     // Always update aria-activedescendant on the trigger element
