@@ -1108,6 +1108,7 @@ export class PdsDatepicker {
               });
             },
           }),
+          // Again after size, on both axes: a calendar kept at its least height slides to fit, over its field.
           shift({ padding: VIEWPORT_PADDING, crossAxis: true }),
           hide(),
         ],

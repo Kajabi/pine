@@ -301,7 +301,8 @@ pds-input {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pine-dimension-lg);
-  // When the footer is wider than one month, or months wrap, the space falls evenly on both sides.
+  // The panel can be wider than its months, as under a long footer or when they wrap: centre them so
+  // the spare space doesn't all fall on one side.
   justify-content: center;
 }
 
