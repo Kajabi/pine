@@ -192,9 +192,27 @@ describe('scrollIntoViewWithin', () => {
     scrollIntoViewWithin(container, box(120, 160));
     expect(container.scrollTop).toBe(50);
   });
+
+  it('centers an element out of view with center, and leaves one in view alone', () => {
+    const container = box(100, 200);
+    container.scrollTop = 50;
+
+    // Middle 230 to the container's 150.
+    scrollIntoViewWithin(container, box(220, 240), true);
+    expect(container.scrollTop).toBe(130);
+
+    scrollIntoViewWithin(container, box(40, 60), true);
+    expect(container.scrollTop).toBe(30);
+
+    // In view, below the middle: centering would scroll, so it doesn't.
+    scrollIntoViewWithin(container, box(170, 190), true);
+    expect(container.scrollTop).toBe(30);
+  });
 });
 
 describe('FlyoutController.reveal', () => {
+  const pendingRevealOf = (controller: FlyoutController<string>) =>
+    (controller as unknown as { pendingReveal?: { option: HTMLElement; center: boolean } }).pendingReveal;
   const box = (top: number, bottom: number) => {
     const el = document.createElement('div');
     el.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
@@ -210,10 +228,22 @@ describe('FlyoutController.reveal', () => {
 
     controller.reveal(flyout, option);
     expect(flyout.scrollTop).toBe(30);
-    expect((controller as unknown as { pendingReveal?: HTMLElement }).pendingReveal === option).toBe(true);
+    expect(pendingRevealOf(controller)).toEqual({ option, center: false });
 
     controller.stopPositioning();
-    expect((controller as unknown as { pendingReveal?: HTMLElement }).pendingReveal).toBeUndefined();
+    expect(pendingRevealOf(controller)).toBeUndefined();
+  });
+
+  it('centers the option, now and after the first placement, with center', () => {
+    const controller = new FlyoutController<string>(() => null, () => undefined);
+    const flyout = box(100, 200);
+    flyout.scrollTop = 0;
+    const option = box(280, 300);
+    flyout.appendChild(option);
+
+    controller.reveal(flyout, option, true);
+    expect(flyout.scrollTop).toBe(140);
+    expect(pendingRevealOf(controller)).toEqual({ option, center: true });
   });
 
   it('does not wait for a placement once the flyout is already capped', () => {
@@ -224,7 +254,7 @@ describe('FlyoutController.reveal', () => {
     flyout.appendChild(option);
 
     controller.reveal(flyout, option);
-    expect((controller as unknown as { pendingReveal?: HTMLElement }).pendingReveal).toBeUndefined();
+    expect(pendingRevealOf(controller)).toBeUndefined();
   });
 });
 
