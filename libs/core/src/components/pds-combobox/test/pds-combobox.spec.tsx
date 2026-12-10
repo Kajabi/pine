@@ -22,9 +22,18 @@ const trackPositioning = () => {
   });
 };
 
+const originalFetch = global.fetch;
+const hangingFetch = () => {
+  const fetchMock = jest.fn(() => new Promise(() => undefined));
+  global.fetch = fetchMock as unknown as typeof fetch;
+  return fetchMock;
+};
+
 afterEach(() => {
   positioning.forEach(stop => stop());
   floatingUI.autoUpdate.mockRestore?.();
+  document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
+  global.fetch = originalFetch;
 });
 
 // Helper function to create mock options
@@ -2441,7 +2450,7 @@ describe('pds-combobox', () => {
       expect(option?.getAttribute('aria-selected')).toBe('false');
     });
 
-    it('moves no focus onto an option opened from the keyboard in the same task it was removed in, once it is added back', async () => {
+    it('comes back closed once opened from the keyboard in the same task it was removed in, and highlights the first option on the next arrow key', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
         html: `<pds-combobox component-id="fruit" label="Fruit" trigger="button" mode="select-only"></pds-combobox>`,
@@ -2452,20 +2461,23 @@ describe('pds-combobox', () => {
         { id: 'pear', text: 'Pear' },
       ];
       await page.waitForChanges();
+      const trigger = host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!;
+      const arrowDown = () => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 
-      host.shadowRoot!.querySelector('.pds-combobox__button-trigger')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      arrowDown();
       host.remove();
       // Lets the arrow-key open's deferred move to an option run while the combobox is still removed.
       await new Promise(resolve => setTimeout(resolve));
       await page.waitForChanges();
       page.body.appendChild(host);
-      const options = Array.from(host.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]'));
-      expect(options).toHaveLength(2);
-      const focused = options.map(option => jest.spyOn(option, 'focus'));
       host.label = 'Next fruit';
       await page.waitForChanges();
+      const readded = { expanded: trigger.getAttribute('aria-expanded'), options: host.shadowRoot!.querySelectorAll('[role="option"]').length };
+      arrowDown();
+      await new Promise(resolve => setTimeout(resolve));
+      await page.waitForChanges();
 
-      expect(focused.map(spy => spy.mock.calls.length)).toEqual([0, 0]);
+      expect({ readded, reopened: trigger.getAttribute('aria-activedescendant') }).toEqual({ readded: { expanded: 'false', options: 0 }, reopened: 'fruit-option-0' });
     });
   });
 
@@ -4441,7 +4453,7 @@ describe('pds-combobox', () => {
       expect(root.querySelector('.pds-combobox__group-back')).not.toBeNull();
     });
 
-    it('holds no drill height once a combobox removed in the same task it drilled in is added back', async () => {
+    it('reopens at the top level with no drill height once a combobox removed in the same task it drilled in is added back', async () => {
       const { page, component, root } = await openDrillIn('group-display="drill-in" mode="select-only" trigger="button"');
       const host = page.root as HTMLPdsComboboxElement;
 
@@ -4449,9 +4461,15 @@ describe('pds-combobox', () => {
       host.remove();
       await page.waitForChanges();
       page.body.appendChild(host);
+      (root.querySelector('.pds-combobox__button-trigger') as HTMLElement).click();
+      await page.waitForChanges();
 
       const listbox = root.querySelector('.pds-combobox__listbox') as HTMLElement;
-      expect({ held: listbox.classList.contains('pds-combobox__listbox--height-hold'), height: listbox.style.height }).toEqual({ held: false, height: '' });
+      expect({
+        drilledIn: root.querySelector('.pds-combobox__group-back') !== null,
+        held: listbox.classList.contains('pds-combobox__listbox--height-hold'),
+        height: listbox.style.height,
+      }).toEqual({ drilledIn: false, held: false, height: '' });
     });
   });
 
@@ -5628,7 +5646,7 @@ describe('pds-combobox', () => {
       expect(component.panelQuery).toBe('');
     });
 
-    it('moves no focus into a panel opened in the same task it was removed in, once it is added back', async () => {
+    it('comes back closed once opened in the same task it was removed in, and focuses the search field when opened again', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
         html: `<pds-combobox component-id="searchy" label="Action" trigger="button" mode="select-only" panel-search></pds-combobox>`,
@@ -5636,25 +5654,25 @@ describe('pds-combobox', () => {
       const host = page.root as HTMLPdsComboboxElement;
       host.options = actions;
       await page.waitForChanges();
+      const component = page.rootInstance;
+      const trigger = host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!;
 
-      host.shadowRoot!.querySelector<HTMLElement>('.pds-combobox__button-trigger')!.click();
+      trigger.click();
       host.remove();
       await page.waitForChanges();
       page.body.appendChild(host);
-      expect(search(host.shadowRoot!)).not.toBeNull();
-      const focus = jest.spyOn(search(host.shadowRoot!), 'focus');
       host.label = 'Next action';
       await page.waitForChanges();
+      const readdedPanel = search(host.shadowRoot!) !== null;
+      const focusPanel = jest.spyOn(component, 'focusPanel');
+      trigger.click();
+      await page.waitForChanges();
 
-      expect(focus).not.toHaveBeenCalled();
+      expect({ readdedPanel, focused: focusPanel.mock.calls.map(([el]) => el) }).toEqual({ readdedPanel: false, focused: [search(host.shadowRoot!)] });
     });
   });
 
   describe('dropdownMount body', () => {
-    afterEach(() => {
-      document.querySelectorAll('.pds-combobox-dropdown-portal').forEach(el => el.remove());
-    });
-
     it('renders the listbox in document.body when open', async () => {
       const page = await newSpecPage({
         components: [PdsCombobox],
@@ -5898,6 +5916,164 @@ describe('pds-combobox', () => {
 
       expect({ portals: document.querySelectorAll('.pds-combobox-dropdown-portal').length, positioning: positioning.size }).toEqual({ portals: 0, positioning: 0 });
     });
+  });
+});
+
+describe('pds-combobox removed while open', () => {
+  const openFruit = async (mount: string) => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="fruit" label="Fruit" dropdown-mount="${mount}"><option value="apple">Apple</option><option value="pear">Pear</option></pds-combobox>`,
+    });
+    const host = page.root as HTMLPdsComboboxElement;
+    const input = host.shadowRoot!.querySelector('input')!;
+    input.click();
+    await page.waitForChanges();
+    const state = () => ({
+      expanded: input.getAttribute('aria-expanded'),
+      list: !!(host.shadowRoot!.querySelector('[role="listbox"]') ?? document.querySelector('.pds-combobox-dropdown-portal')?.shadowRoot?.querySelector('[role="listbox"]')),
+    });
+    return { page, host, input, component: page.rootInstance, state };
+  };
+  const open = { expanded: 'true', list: true };
+
+  it.each(['host', 'body'])('comes back closed once removed and added back, and opens again on a click (%s mount)', async mount => {
+    const { page, host, input, state } = await openFruit(mount);
+    expect(state()).toEqual(open);
+
+    host.remove();
+    await page.waitForChanges();
+    page.body.appendChild(host);
+    await page.waitForChanges();
+    const readded = state();
+    input.click();
+    await page.waitForChanges();
+
+    expect({ readded, reopened: state() }).toEqual({ readded: { expanded: 'false', list: false }, reopened: open });
+  });
+
+  it('shows the selected option again, not an uncommitted typed filter, once removed and added back', async () => {
+    const { page, host, input, component } = await openFruit('host');
+    const pear = host.querySelector('option[value="pear"]') as HTMLOptionElement;
+    component.setSelectedOption(pear);
+    component.value = 'pear';
+    component.displayText = 'pe';
+    await page.waitForChanges();
+
+    host.remove();
+    await page.waitForChanges();
+    page.body.appendChild(host);
+    await page.waitForChanges();
+
+    expect(input.value).toBe('Pear');
+  });
+
+  // Browsers run disconnectedCallback after a one-operation move, with the element already back in the page; the
+  // spec DOM runs it mid-move, before the element is back, so the move holds them and calls them in the browser's order.
+  const move = (component: { el: HTMLElement; disconnectedCallback(): void; connectedCallback(): void }, to?: Element) => {
+    if (to) {
+      const held = [jest.spyOn(component, 'disconnectedCallback').mockImplementation(() => undefined), jest.spyOn(component, 'connectedCallback').mockImplementation(() => undefined)];
+      to.appendChild(component.el);
+      held.forEach(spy => spy.mockRestore());
+    }
+    component.disconnectedCallback();
+    component.connectedCallback();
+  };
+
+  it.each(['host', 'body'])('stays open, showing its list, when moved in one operation (%s mount)', async mount => {
+    const { page, component, state } = await openFruit(mount);
+
+    move(component);
+    await page.waitForChanges();
+
+    expect(state()).toEqual(open);
+  });
+
+  it('takes its body-mounted list along into the dialog it moves into', async () => {
+    const { page, component, state } = await openFruit('body');
+    const dialog = page.doc.createElement('dialog');
+    dialog.setAttribute('open', '');
+    page.body.appendChild(dialog);
+
+    move(component, dialog);
+    await page.waitForChanges();
+
+    expect({ ...state(), listInDialog: !!dialog.querySelector('.pds-combobox-dropdown-portal') }).toEqual({ ...open, listInDialog: true });
+  });
+
+  it('keeps one list and one positioning loop, restarted, when a body-mounted combobox moves twice in one task', async () => {
+    trackPositioning();
+    const { page, component } = await openFruit('body');
+    const started = floatingUI.autoUpdate.mock.calls.length;
+
+    move(component);
+    move(component);
+    await page.waitForChanges();
+
+    const portals = Array.from(document.querySelectorAll('.pds-combobox-dropdown-portal'));
+    expect({
+      portals: portals.length,
+      lists: portals.filter(portal => portal.shadowRoot?.querySelector('[role="listbox"]')).length,
+      positioning: positioning.size,
+      restarts: floatingUI.autoUpdate.mock.calls.length - started,
+    }).toEqual({ portals: 1, lists: 1, positioning: 1, restarts: 2 });
+  });
+
+  it('renders nothing again when a closed combobox moves', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="fruit" label="Fruit" dropdown-mount="body"><option value="apple">Apple</option></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    const rendered = jest.spyOn(component, 'componentDidRender');
+
+    move(component);
+    await page.waitForChanges();
+
+    expect(rendered).not.toHaveBeenCalled();
+  });
+
+  it('keeps a search in flight when moved, and stops it when removed', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="remote" label="Person" async-url="/api/people"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    const fetchMock = hangingFetch();
+    void component.fetchOptions('ada', 1);
+    const signal = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].signal!;
+
+    move(component);
+    const aborted = { moved: signal.aborted };
+    page.root!.remove();
+
+    expect({ ...aborted, removed: signal.aborted }).toEqual({ moved: false, removed: true });
+  });
+
+  it('starts no refetch and sends no cleared search when a panel search that loaded results is removed while open', async () => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="remote" label="Action" trigger="button" mode="select-only" panel-search async-url="/api/actions"></pds-combobox>`,
+    });
+    const component = page.rootInstance;
+    component.internalOptions = [{ id: 'a', text: 'Add a tag' }];
+    component.isOpen = true;
+    await page.waitForChanges();
+    component.lastFetchedQuery = 'tag';
+    component.panelQuery = 'tag';
+    const search = jest.fn();
+    page.root!.addEventListener('pdsComboboxSearch', search);
+    const fetchMock = hangingFetch();
+
+    jest.useFakeTimers();
+    try {
+      page.root!.remove();
+      jest.runOnlyPendingTimers();
+    } finally {
+      jest.useRealTimers();
+    }
+
+    expect({ open: component.isOpen, fetches: fetchMock.mock.calls.length, searches: search.mock.calls.length }).toEqual({ open: false, fetches: 0, searches: 0 });
   });
 });
 
@@ -6623,17 +6799,6 @@ describe('native change event', () => {
 });
 
 describe('pds-combobox keyboard paging', () => {
-  const originalFetch = global.fetch;
-  afterEach(() => {
-    global.fetch = originalFetch;
-  });
-
-  const hangingFetch = () => {
-    const fetchMock = jest.fn(() => new Promise(() => undefined));
-    global.fetch = fetchMock as unknown as typeof fetch;
-    return fetchMock;
-  };
-
   const setUp = async (attributes = 'async-url="/api/people" debounce="0"') => {
     const page = await newSpecPage({
       components: [PdsCombobox],

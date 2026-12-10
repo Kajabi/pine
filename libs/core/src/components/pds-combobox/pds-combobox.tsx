@@ -569,6 +569,13 @@ export class PdsCombobox implements BasePdsProps {
     // Moving the element reconnects it without rendering it again, after disconnectedCallback
     // removed its tooltips.
     this.syncTruncationTooltips();
+    // Still open after a move, the list follows the trigger into its dialog, if any, and autoUpdate
+    // starts again on the scroll containers around it now.
+    if (this.isOpen && this.portalEl !== null) {
+      this.ensureBodyPortal();
+      this.stopBodyPortalAutoUpdate();
+      this.startBodyPortalAutoUpdate();
+    }
   }
 
   /**
@@ -628,6 +635,14 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   disconnectedCallback() {
+    this.triggerTooltip.destroy();
+    this.cancelKeyboardTooltipTimer();
+    this.watchPageScroll(false);
+    this.syncOptionTooltips([]);
+    // Moved in one operation, it's already back in the page and stays open.
+    if (this.el.isConnected) return;
+    // Before the teardown below, which cancels the cleared search and refetch that closing queues.
+    void this.close();
     if (this.deferredPortalTeardownId !== undefined) {
       clearTimeout(this.deferredPortalTeardownId);
       this.deferredPortalTeardownId = undefined;
@@ -638,10 +653,6 @@ export class PdsCombobox implements BasePdsProps {
     this.clearAsyncFetchState();
     this.removeBodyPortal();
     this.flyout.reset();
-    this.triggerTooltip.destroy();
-    this.cancelKeyboardTooltipTimer();
-    this.watchPageScroll(false);
-    this.syncOptionTooltips([]);
   }
 
   componentDidRender() {
