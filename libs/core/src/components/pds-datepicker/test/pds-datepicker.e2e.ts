@@ -925,6 +925,26 @@ describe('pds-datepicker', () => {
 
       expect(footer).toEqual({ selectionAbove: true, buttonsTogether: true });
     });
+
+    it('keeps the active day on view when presets change how many months fit', async () => {
+      const page = await openAt(760, 300, 'placement="bottom-end"');
+      const calendar = () =>
+        page.evaluate(() => {
+          const dialog = document.querySelector('.pds-datepicker-calendar-portal')?.shadowRoot?.querySelector('[role="dialog"]') as HTMLElement;
+          return {
+            months: dialog.querySelectorAll('[role="grid"]').length,
+            tabStop: dialog.querySelector('[data-date][tabindex="0"]')?.getAttribute('data-date') ?? null,
+            selection: dialog.querySelector('.pds-datepicker__selection')!.textContent,
+          };
+        });
+      const before = await calendar();
+
+      await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.presets = 'today,last-7-days'));
+      await page.waitForChanges();
+
+      expect(before.months).toBe(2);
+      expect(await calendar()).toEqual({ months: 1, tabStop: '2026-12-09', selection: before.selection });
+    });
   });
 
   describe('inside other overlays', () => {
