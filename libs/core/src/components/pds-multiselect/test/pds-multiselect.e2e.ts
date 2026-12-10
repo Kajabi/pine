@@ -2474,7 +2474,8 @@ describe('pds-multiselect async search with options listed', () => {
 describe('pds-multiselect highlight scrolling', () => {
   const options = Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, text: `Tag ${i}` }));
 
-  // The behavior each scroll asked for as the keys moved the highlight down past the list's edge.
+  // The behavior each scroll asked for as the keys moved the highlight down the list. Each move
+  // scrolls the highlight into view.
   const scrollBehaviorsWhileArrowing = async (page: Page) => {
     await page.evaluate(() => {
       const calls: string[] = [];
@@ -2492,13 +2493,13 @@ describe('pds-multiselect highlight scrolling', () => {
     return page.evaluate(() => (window as unknown as { scrollCalls: string[] }).scrollCalls);
   };
 
-  it('scrolls smoothly to a highlight the keys move out of view', async () => {
+  it('asks for a smooth scroll as the keys move the highlight', async () => {
     const page = await openWith('max-height="160px"', options);
 
     expect(await scrollBehaviorsWhileArrowing(page)).toContain('smooth');
   });
 
-  it('jumps to a highlight the keys move out of view under prefers-reduced-motion', async () => {
+  it('asks for an instant scroll as the keys move the highlight under prefers-reduced-motion', async () => {
     const page = await openWith('max-height="160px"', options);
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 
