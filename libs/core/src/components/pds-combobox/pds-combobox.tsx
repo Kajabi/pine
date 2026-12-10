@@ -53,6 +53,15 @@ function cutBadgeOf(row: HTMLElement): HTMLElement | null {
 }
 
 /**
+ * `smooth`, unless the reader asks for reduced motion: then a highlight that moves out of view jumps
+ * there, rather than animating the list through the rows between.
+ */
+function scrollBehavior(smooth: boolean): ScrollBehavior {
+  if (!smooth) return 'auto';
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true ? 'auto' : 'smooth';
+}
+
+/**
  * Whether `el` shows at least partly inside the nearest ancestor that scrolls it. A positioned layer,
  * such as a flyout beside the list, ends the search: the list behind it doesn't clip it.
  */
@@ -820,10 +829,11 @@ export class PdsCombobox implements BasePdsProps {
    * Scrolls just enough to show `el`, as `scrollIntoView({ block: 'nearest' })` does. In the drill-in
    * panel it scrolls the list alone, and never sideways: while a drill-in slide offsets a row past
    * the list's edge, `scrollIntoView` also scrolls the list horizontally to reach it, which eats most
-   * of the slide. It doesn't scroll the page or a scrolling ancestor.
+   * of the slide. It doesn't scroll the page or a scrolling ancestor. A smooth scroll is instant
+   * under `prefers-reduced-motion: reduce`.
    */
   private scrollIntoViewNearest(el: HTMLElement, smooth: boolean) {
-    const behavior = smooth ? 'smooth' : 'auto';
+    const behavior = scrollBehavior(smooth);
     if (!this.showsGroupedPanel || this.effectiveGroupDisplay !== 'drill-in') {
       el.scrollIntoView({ block: 'nearest', behavior });
       return;
@@ -2617,10 +2627,18 @@ export class PdsCombobox implements BasePdsProps {
         currentOption.focus();
       }
 
-      // Always scroll the option into view; in a flyout, by scrolling the flyout alone.
+      // Always scroll the option into view; in a flyout, by scrolling the flyout rather than the page.
+      // Opening on a selection centers it, in a flyout as in the list, and brings the group's own row
+      // into the list too.
       const flyout = currentOption.closest('.pds-combobox__flyout') as HTMLElement | null;
       if (flyout) {
-        this.flyout.reveal(flyout, currentOption);
+        // A flyout whose row the panel has scrolled away stays hidden, with nothing to sit beside:
+        // bring the row into the panel first, centered as the list centers an option.
+        if (this.openingOnSelection) {
+          const rowTrigger = flyout.closest('[role="treeitem"]')?.querySelector<HTMLElement>('.pds-combobox__group-row-trigger');
+          if (rowTrigger) this.centerInList(rowTrigger);
+        }
+        this.flyout.reveal(flyout, currentOption, this.openingOnSelection);
       } else if (this.openingOnSelection) {
         this.centerInList(currentOption);
       } else {
@@ -2728,14 +2746,13 @@ export class PdsCombobox implements BasePdsProps {
   }
 
   /**
-   * Opens the dropdown the same way a click on the trigger would: focuses the trigger, lists the
-   * options, fetches the first page with `async-url` if nothing has loaded, and highlights the
-   * selected option or the first enabled one once there's something to highlight it (nothing is
-   * highlighted yet if `async-url` options haven't loaded). Unlike an opening arrow key, it doesn't
-   * turn on the keyboard highlight ring or move focus into the list for `button`/`chip` triggers.
-   * Does nothing while already open, disabled, or while the trigger can't take focus (a hidden,
-   * `inert` or `visibility: hidden` host) -- nothing would be able to focus out of it again to
-   * close it.
+   * Opens the dropdown as a click on the trigger would: focuses the trigger, lists the options,
+   * fetches the first page with `async-url` if nothing has loaded, and highlights the selected
+   * option, scrolled to the center of the list (or its flyout) when out of view, or the first enabled
+   * one (nothing, until `async-url` options have loaded). Unlike an opening arrow key, it doesn't turn on the keyboard highlight ring or move focus
+   * into the list for `button`/`chip` triggers. Does nothing while already open, disabled, or while
+   * the trigger can't take focus (a hidden, `inert` or `visibility: hidden` host): nothing could
+   * focus out of it again to close it.
    */
   @Method()
   async open() {
