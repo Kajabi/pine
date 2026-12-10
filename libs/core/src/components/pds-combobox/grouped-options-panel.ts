@@ -213,12 +213,16 @@ const MIN_FLYOUT_HEIGHT_PX = 120;
 /**
  * Scrolls `el` into view inside `container` only. A flyout option needs this: the flyout is `fixed`
  * beside the panel but sits inside it in the DOM, so `scrollIntoView` would also scroll the panel
- * and the page, moving the flyout's row out from under it.
+ * and the page, moving the flyout's row out from under it. Just far enough to show `el`, or, with
+ * `center`, to center it; either way an `el` already in view stays put.
  */
-export function scrollIntoViewWithin(container: HTMLElement, el: HTMLElement) {
+export function scrollIntoViewWithin(container: HTMLElement, el: HTMLElement, center = false) {
   const bounds = container.getBoundingClientRect();
   const rect = el.getBoundingClientRect();
-  if (rect.top < bounds.top) {
+  if (center) {
+    if (rect.top >= bounds.top && rect.bottom <= bounds.bottom) return;
+    container.scrollTop += (rect.top + rect.bottom) / 2 - (bounds.top + bounds.bottom) / 2;
+  } else if (rect.top < bounds.top) {
     container.scrollTop -= bounds.top - rect.top;
   } else if (rect.bottom > bounds.bottom) {
     container.scrollTop += rect.bottom - bounds.bottom;
@@ -230,8 +234,8 @@ export class FlyoutController<T> {
   private closeTimer?: ReturnType<typeof setTimeout>;
   private stopAutoUpdate?: () => void;
   private positionedFlyout?: HTMLElement;
-  /** An option to scroll into view once the flyout is placed and its height capped. */
-  private pendingReveal?: HTMLElement;
+  /** An option to scroll into view once the flyout is placed and its height capped, and whether to center it. */
+  private pendingReveal?: { option: HTMLElement; center: boolean };
 
   constructor(
     private readonly getOpenGroup: () => T | null,
@@ -336,7 +340,9 @@ export class FlyoutController<T> {
         });
         const reveal = this.pendingReveal;
         this.pendingReveal = undefined;
-        if (reveal !== undefined && flyout.contains(reveal)) scrollIntoViewWithin(flyout, reveal);
+        if (reveal !== undefined && flyout.contains(reveal.option)) {
+          scrollIntoViewWithin(flyout, reveal.option, reveal.center);
+        }
       });
 
     this.stopAutoUpdate = autoUpdate(reference, flyout, () => {
@@ -345,12 +351,14 @@ export class FlyoutController<T> {
   }
 
   /**
-   * Scrolls `option` into view inside its flyout. Before the flyout's first placement its height
-   * isn't capped yet, so the option looks visible; it's revealed again once the placement lands.
+   * Scrolls `option` into view inside its flyout, or, with `center`, centers it there when it's out of
+   * view. Before the
+   * flyout's first placement its height isn't capped yet, so the option looks visible; it's revealed
+   * again once the placement lands.
    */
-  reveal(flyout: HTMLElement, option: HTMLElement) {
-    scrollIntoViewWithin(flyout, option);
-    if (flyout.style.maxHeight === '') this.pendingReveal = option;
+  reveal(flyout: HTMLElement, option: HTMLElement, center = false) {
+    scrollIntoViewWithin(flyout, option, center);
+    if (flyout.style.maxHeight === '') this.pendingReveal = { option, center };
   }
 
   stopPositioning() {
