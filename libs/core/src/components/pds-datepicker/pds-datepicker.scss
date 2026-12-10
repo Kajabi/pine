@@ -385,6 +385,12 @@ pds-input {
   margin-inline-end: auto;
 }
 
+// One flex item, so when a long selection wraps the footer, Cancel and Apply move to the next line together.
+.pds-datepicker__actions {
+  display: flex;
+  gap: var(--pine-dimension-xs);
+}
+
 // Month and year dropdowns, drawn as the month heading with a caret after each part.
 .pds-datepicker__dropdowns {
   display: flex;

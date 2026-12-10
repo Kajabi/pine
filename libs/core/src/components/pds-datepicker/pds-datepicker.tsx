@@ -1910,17 +1910,19 @@ export class PdsDatepicker {
         <span class="pds-datepicker__selection" aria-live="polite">
           {selection}
         </span>
-        <button type="button" class="pds-datepicker__action" onClick={this.onCancel}>
-          {this.clearable ? this.clearLabel : this.cancelLabel}
-        </button>
-        <button
-          type="button"
-          class="pds-datepicker__action pds-datepicker__action--primary"
-          disabled={!parts}
-          onClick={this.onApply}
-        >
-          {this.applyLabel}
-        </button>
+        <div class="pds-datepicker__actions">
+          <button type="button" class="pds-datepicker__action" onClick={this.onCancel}>
+            {this.clearable ? this.clearLabel : this.cancelLabel}
+          </button>
+          <button
+            type="button"
+            class="pds-datepicker__action pds-datepicker__action--primary"
+            disabled={!parts}
+            onClick={this.onApply}
+          >
+            {this.applyLabel}
+          </button>
+        </div>
       </div>
     );
   }
