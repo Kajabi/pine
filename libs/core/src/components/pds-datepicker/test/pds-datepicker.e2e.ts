@@ -1863,6 +1863,15 @@ describe('pds-datepicker', () => {
       page.find(`.pds-datepicker-calendar-portal >>> .pds-datepicker__action:nth-of-type(${index})`);
     const fieldValue = async (page: E2EPage) =>
       (await page.find('pds-datepicker >>> pds-input >>> input')).getProperty('value');
+    const rangeEnd = (page: E2EPage, which: 'start' | 'end') =>
+      page.find(`.pds-datepicker-calendar-portal >>> .pds-datepicker__range-end[data-end="${which}"]`);
+    /** The footer's start and end, the marked one (the end the next picked day sets) in brackets. */
+    const footerEnds = (page: E2EPage) =>
+      page.$eval('.pds-datepicker-calendar-portal', (el) =>
+        Array.from(el.shadowRoot?.querySelectorAll('.pds-datepicker__range-end') ?? [], (end) =>
+          end.getAttribute('aria-pressed') === 'true' ? `[${end.textContent}]` : end.textContent,
+        ).join(' – '),
+      );
 
     it('picks a start and an end, previews the range on hover and applies it', async () => {
       const page = await setup(RANGE);
@@ -1873,7 +1882,8 @@ describe('pds-datepicker', () => {
       await (await day(page, '2026-10-09')).hover();
       await page.waitForChanges();
       expect(await day(page, '2026-10-07')).toHaveClass('pds-datepicker__day--in-range');
-      expect(await page.find('.pds-datepicker-calendar-portal >>> .pds-datepicker__selection')).toEqualText('2026-10-05 –');
+      expect(await footerEnds(page)).toBe('2026-10-05 – [End date]');
+      expect(await page.find('.pds-datepicker-calendar-portal >>> .pds-datepicker__selection [aria-live]')).toEqualText('2026-10-05 –');
 
       await (await day(page, '2026-10-09')).click();
       await page.waitForChanges();
@@ -1949,6 +1959,88 @@ describe('pds-datepicker', () => {
       expect(change).toHaveReceivedEventDetail({ value: '2026-10-05/2026-10-05', start: '2026-10-05', end: '2026-10-05' });
     });
 
+    it('marks the end in the footer once a start is picked, and neither once the end is', async () => {
+      const page = await setup(RANGE);
+      await openWithTrigger(page);
+      expect(await footerEnds(page)).toBe('2026-09-13 – 2026-10-13');
+
+      await (await day(page, '2026-10-05')).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe('2026-10-05 – [End date]');
+
+      await (await day(page, '2026-10-09')).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe('2026-10-05 – 2026-10-09');
+
+      await (await day(page, '2026-10-20')).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe('2026-10-20 – [End date]');
+    });
+
+    it.each([
+      ['end', '2026-10-20', '2026-09-13/2026-10-20'],
+      ['start', '2026-09-20', '2026-09-20/2026-10-13'],
+    ] as const)('changes only the %s when it is picked in the footer first', async (which, iso, value) => {
+      const page = await setup(RANGE);
+      const change = await page.spyOnEvent('pdsDatepickerChange');
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, which)).click();
+      await page.waitForChanges();
+      expect(await (await rangeEnd(page, which)).getAttribute('aria-pressed')).toBe('true');
+      expect(await focused(page)).toContain('pds-datepicker__range-end');
+
+      await (await day(page, iso)).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe(value.replace('/', ' – '));
+
+      await (await action(page, 2)).click();
+      await page.waitForChanges();
+      expect(change).toHaveReceivedEventDetail({ value, start: value.split('/')[0], end: value.split('/')[1] });
+    });
+
+    it('unmarks a footer date clicked again, so the next day starts a new range', async () => {
+      const page = await setup(RANGE);
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, 'end')).click();
+      await (await rangeEnd(page, 'end')).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe('2026-09-13 – 2026-10-13');
+
+      await (await day(page, '2026-10-20')).click();
+      await page.waitForChanges();
+      expect(await footerEnds(page)).toBe('2026-10-20 – [End date]');
+    });
+
+    it('brings the month of a date picked in the footer into view when one month shows', async () => {
+      const page = await setup(RANGE);
+      await page.setViewport({ width: 420, height: 800 });
+      await openWithTrigger(page);
+      const heading = async () => (await page.find('.pds-datepicker-calendar-portal >>> .pds-datepicker__heading')).textContent;
+      expect(await heading()).toBe('October 2026');
+
+      await (await rangeEnd(page, 'start')).click();
+      await page.waitForChanges();
+      expect(await heading()).toBe('September 2026');
+
+      await (await rangeEnd(page, 'end')).click();
+      await page.waitForChanges();
+      expect(await heading()).toBe('October 2026');
+    });
+
+    it('marks neither end once a preset is picked', async () => {
+      const page = await setup(RANGE.replace('range', 'range presets="last-7-days"'));
+      await page.setViewport({ width: 1280, height: 800 });
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, 'start')).click();
+      await (await page.find('.pds-datepicker-calendar-portal >>> .pds-datepicker__preset')).click();
+      await page.waitForChanges();
+
+      expect(await footerEnds(page)).not.toContain('[');
+    });
+
     it('picks a range from the keyboard', async () => {
       const page = await setup(RANGE);
       const change = await page.spyOnEvent('pdsDatepickerChange');
@@ -1959,7 +2051,10 @@ describe('pds-datepicker', () => {
       await press(page, 'ArrowDown');
       expect(await day(page, '2026-10-16')).toHaveClass('pds-datepicker__day--in-range');
       await press(page, 'Enter');
-      // From a day in the second month: Cancel, then Apply.
+      // From a day in the second month: the footer's start and end, Cancel, then Apply.
+      await press(page, 'Tab');
+      expect(await focused(page)).toContain('pds-datepicker__range-end');
+      await press(page, 'Tab');
       await press(page, 'Tab');
       await press(page, 'Tab');
       expect(await focused(page)).toContain('pds-datepicker__action--primary');
