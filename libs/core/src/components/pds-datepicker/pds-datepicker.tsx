@@ -1525,7 +1525,7 @@ export class PdsDatepicker {
   };
 
   private onGridPointerOver = (event: PointerEvent) => {
-    if (!this.isRange || this.nextPick !== 'end') return;
+    if (!this.isRange || !this.keptEnd()) return;
     const date = this.dayFromEvent(event);
     const iso = date && toIsoDate(date);
     if (iso && iso !== this.previewDate) this.previewDate = iso;
@@ -1606,14 +1606,24 @@ export class PdsDatepicker {
     return `${this.triggerLabel}, ${dates.join(RANGE_SEPARATOR)}`;
   }
 
-  /** The range to highlight: the chosen one, or the start to the previewed day while picking the end. */
+  /**
+   * The range to highlight: the chosen one, or the previewed day against the end the next pick
+   * keeps. A day on the wrong side of that end previews no band, as picking it starts a new range.
+   */
   private highlightedRange(): [Date | null, Date | null] {
     const start = parseIsoDate(this.draftStart);
     const end = parseIsoDate(this.draftEnd);
     const preview = parseIsoDate(this.previewDate);
-    if (!start || this.nextPick !== 'end' || !preview) return [start, end];
+    if (preview && start && this.nextPick === 'end') return [start, preview > start ? preview : null];
+    if (preview && end && this.nextPick === 'start') return [preview < end ? preview : null, end];
+    return [start, end];
+  }
 
-    return [start, preview > start ? preview : null];
+  /** Range mode: the end the next pick keeps, which a hovered day is previewed against. */
+  private keptEnd(): string {
+    if (this.nextPick === 'end') return this.draftStart;
+    if (this.nextPick === 'start') return this.draftEnd;
+    return '';
   }
 
   /** The day shown as selected: the draft, which opens as the committed day and follows typing. */
