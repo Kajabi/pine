@@ -31,6 +31,7 @@ Datepicker captures a date, or with `range` a start and end date, as an ISO `YYY
 - Always set `label`. Use `hide-label` to hide it visually; it stays available to assistive technology.
 - The calendar is a modal dialog with a date grid, following the [WAI-ARIA date picker dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/).
 - The button that opens the calendar is named by `trigger-label`, followed by the selected date. Set `trigger-label`, `previous-month-label` and `next-month-label` when the page isn't in English.
+- In range mode, the start and end in the footer are toggle buttons named by `start-date-label` and `end-date-label`, followed by the date. Set them too when the page isn't in English.
 
 ## Keyboard interactions
 
@@ -46,7 +47,7 @@ In the calendar:
 - `Page Up` and `Page Down` move one month. With `Shift`, they move one year; `month-day` mode has no year to jump by, so `Shift` stays put.
 - `Enter` or `Space` picks the day and closes the calendar. In range mode, it starts or ends the range. With `time-picker`, the date waits for Apply.
 - `Escape` closes the calendar without changing the date.
-- `Tab` moves between the presets, the month buttons, the day and, in range mode, Cancel and Apply.
+- `Tab` moves between the presets, the month buttons, the day and, in range mode, the start and end in the footer, Cancel and Apply.
 
 ## Properties
 
@@ -114,6 +115,20 @@ In the calendar, the first pick starts the range and the second ends it; until t
     webComponent: `<pds-datepicker component-id="pds-datepicker-range-mode-example" label="Period" range value="2026-09-13/2026-10-13"></pds-datepicker>`
 }}>
   <pds-datepicker component-id="pds-datepicker-range-mode-example" label="Period" range value="2026-09-13/2026-10-13"></pds-datepicker>
+</DocCanvas>
+
+### Range: changing one end
+
+The footer shows the start and end as buttons, and underlines the one the next picked day sets: the start of an empty range, then the end once a start is picked. Once both are picked, neither is underlined, and the next day starts a new range.
+
+To change only one end, click it in the footer, then pick the day; the other end stays as it was, unless the day is past it, which starts a new range. Hovering a day previews the new range. Clicking a footer date also brings its month into view, which saves paging when one month shows, as on a phone. Clicking it again takes the underline away. Until an end is picked, its button shows `start-date-label` or `end-date-label`.
+
+<DocCanvas
+  mdxSource={{
+    react: `<PdsDatepicker componentId="pds-datepicker-range-ends-example" label="Period" range value="2026-11-09/2026-12-09"></PdsDatepicker>`,
+    webComponent: `<pds-datepicker component-id="pds-datepicker-range-ends-example" label="Period" range value="2026-11-09/2026-12-09"></pds-datepicker>`
+}}>
+  <pds-datepicker component-id="pds-datepicker-range-ends-example" label="Period" range value="2026-11-09/2026-12-09"></pds-datepicker>
 </DocCanvas>
 
 ### Range with presets

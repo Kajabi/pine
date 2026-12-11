@@ -378,6 +378,7 @@ export namespace Components {
         "componentId": string;
         "customRangeLabel": string;
         "disabled"?: boolean;
+        "endDateLabel": string;
         "endTimeLabel": string;
         "errorMessage"?: string;
         "firstDayOfWeek"?: number;
@@ -413,6 +414,7 @@ export namespace Components {
         "required"?: boolean;
         "setFocus": () => Promise<void>;
         "showDropdowns": boolean;
+        "startDateLabel": string;
         "startTimeLabel": string;
         "timeLabel": string;
         "timePicker": boolean;
@@ -1926,6 +1928,7 @@ export namespace LocalJSX {
         "componentId": string;
         "customRangeLabel"?: string;
         "disabled"?: boolean;
+        "endDateLabel"?: string;
         "endTimeLabel"?: string;
         "errorMessage"?: string;
         "firstDayOfWeek"?: number;
@@ -1963,6 +1966,7 @@ export namespace LocalJSX {
         "readonly"?: boolean;
         "required"?: boolean;
         "showDropdowns"?: boolean;
+        "startDateLabel"?: string;
         "startTimeLabel"?: string;
         "timeLabel"?: string;
         "timePicker"?: boolean;
@@ -1989,6 +1993,8 @@ export namespace LocalJSX {
         "customRangeLabel": string;
         // (undocumented)
         "disabled": boolean;
+        // (undocumented)
+        "endDateLabel": string;
         // (undocumented)
         "endTimeLabel": string;
         // (undocumented)
@@ -2055,6 +2061,8 @@ export namespace LocalJSX {
         "required": boolean;
         // (undocumented)
         "showDropdowns": boolean;
+        // (undocumented)
+        "startDateLabel": string;
         // (undocumented)
         "startTimeLabel": string;
         // (undocumented)

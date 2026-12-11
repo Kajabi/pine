@@ -386,6 +386,58 @@ pds-input {
   margin-inline-end: auto;
 }
 
+.pds-datepicker__selection--range {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+// The pressed end, the one the next picked day sets, is marked as pds-tabs marks its active tab: a
+// bar under it. Hovering another end previews the bar; muted text means the end isn't picked yet.
+.pds-datepicker__range-toggle {
+  background: transparent;
+  border: 0;
+  border-radius: var(--pine-border-radius-md);
+  color: var(--pine-color-text);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--pine-dimension-xs) var(--pine-dimension-2xs);
+  position: relative;
+
+  &::after {
+    border-radius: var(--pine-border-radius-full);
+    content: "";
+    height: 3px;
+    inset-block-end: 0;
+    inset-inline: var(--pine-dimension-2xs);
+    position: absolute;
+  }
+
+  // Touch browsers keep :hover on the last tapped button, which would leave the preview behind.
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-pressed="true"])::after {
+      background: var(--pine-color-border);
+    }
+  }
+
+  &:focus-visible {
+    outline: var(--pine-outline-focus);
+  }
+
+  &:disabled {
+    color: var(--pine-color-text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+.pds-datepicker__range-toggle--empty:not(:disabled, [aria-pressed="true"]) {
+  color: var(--pine-color-text-muted);
+}
+
+.pds-datepicker__range-toggle[aria-pressed="true"]::after {
+  background: var(--pine-color-brand);
+}
+
 // One flex item, so when a long selection wraps the footer, Cancel and Apply move to the next line together.
 .pds-datepicker__actions {
   display: flex;
@@ -586,6 +638,7 @@ pds-input {
 .pds-datepicker__weekday,
 .pds-datepicker__day,
 .pds-datepicker__preset,
+.pds-datepicker__range-toggle,
 .pds-datepicker__action {
   user-select: none;
 }
@@ -616,6 +669,18 @@ pds-input {
 
   .pds-datepicker__day--disabled {
     color: GrayText;
+  }
+
+  .pds-datepicker__range-toggle[aria-pressed="true"]::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  @media (hover: hover) {
+    .pds-datepicker__range-toggle:hover:not(:disabled, [aria-pressed="true"])::after {
+      background: GrayText;
+      forced-color-adjust: none;
+    }
   }
 }
 
