@@ -2028,6 +2028,56 @@ describe('pds-datepicker', () => {
       expect(await footerEnds(page)).toBe('2026-09-13 – [2026-10-13]');
     });
 
+    it('keeps the arrow-key preview while focus moves between days, and drops it when focus leaves the months', async () => {
+      const page = await setup(RANGE);
+      await page.setViewport({ width: 1280, height: 800 });
+      await openWithTrigger(page);
+
+      await (await day(page, '2026-10-05')).click();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.waitForChanges();
+      expect(await day(page, '2026-10-06')).toHaveClass('pds-datepicker__day--in-range');
+
+      await page.keyboard.press('Tab');
+      await page.waitForChanges();
+      expect(await focused(page)).toContain('pds-datepicker__range-end');
+      expect(await day(page, '2026-10-06')).not.toHaveClass('pds-datepicker__day--in-range');
+      expect(await footerEnds(page)).toBe('2026-10-05 – [End date]');
+    });
+
+    it.each([
+      ['start', '2026-10-20'],
+      ['end', '2026-09-01'],
+    ] as const)('starts a new range when the %s picked in the footer is past the other end', async (which, iso) => {
+      const page = await setup(RANGE);
+      await page.setViewport({ width: 1280, height: 800 });
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, which)).click();
+      await (await day(page, iso)).click();
+      await page.waitForChanges();
+
+      expect(await footerEnds(page)).toBe(`${iso} – [End date]`);
+    });
+
+    it('has no axe violations with the footer marking the start of an empty range, then its end', async () => {
+      const page = await setup(RANGE.replace(' value="2026-09-13/2026-10-13"', ''));
+      await page.setViewport({ width: 1280, height: 800 });
+      await openWithTrigger(page);
+
+      expect(await footerEnds(page)).toBe('[Start date] – End date');
+      expect(await (await rangeEnd(page, 'end')).getProperty('disabled')).toBe(true);
+      expect(formatViolations(await runAxe(page))).toBe('');
+
+      await page.keyboard.press('Enter');
+      await page.waitForChanges();
+
+      expect(await footerEnds(page)).toMatch(/^\d{4}-\d{2}-\d{2} – \[End date\]$/);
+      expect(await (await rangeEnd(page, 'end')).getProperty('disabled')).toBe(false);
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
     it('brings the month of a date picked in the footer into view when one month shows', async () => {
       const page = await setup(RANGE);
       await page.setViewport({ width: 420, height: 800 });
