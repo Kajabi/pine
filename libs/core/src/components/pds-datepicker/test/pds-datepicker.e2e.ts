@@ -2028,6 +2028,24 @@ describe('pds-datepicker', () => {
       expect(await footerEnds(page)).toBe('2026-09-13 – [2026-10-13]');
     });
 
+    it('previews a new start on hover against the end it keeps, and no band past that end', async () => {
+      const page = await setup(RANGE);
+      await page.setViewport({ width: 1280, height: 800 });
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, 'start')).click();
+      await (await day(page, '2026-09-22')).hover();
+      await page.waitForChanges();
+      expect(await day(page, '2026-09-16')).not.toHaveClass('pds-datepicker__day--in-range');
+      expect(await day(page, '2026-09-25')).toHaveClass('pds-datepicker__day--in-range');
+      expect(await corners(page, '2026-09-22')).toEqual(['round', 'square', 'square', 'round']);
+
+      await (await day(page, '2026-10-20')).hover();
+      await page.waitForChanges();
+      expect(await day(page, '2026-09-25')).not.toHaveClass('pds-datepicker__day--in-range');
+      expect(await footerEnds(page)).toBe('[2026-09-13] – 2026-10-13');
+    });
+
     it('keeps the arrow-key preview while focus moves between days, and drops it when focus leaves the months', async () => {
       const page = await setup(RANGE);
       await page.setViewport({ width: 1280, height: 800 });
