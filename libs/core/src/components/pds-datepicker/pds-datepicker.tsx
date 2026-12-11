@@ -870,7 +870,7 @@ export class PdsDatepicker {
     this.nextPick = this.nextPick === which && complete ? null : which;
     this.previewDate = '';
     const day = this.nextPick && parseIsoDate(which === 'end' ? this.draftEnd : this.draftStart);
-    if (day) this.showDate(day);
+    if (day) this.showDate(clampDate(day, this.minDate, this.maxDate));
     // Safari doesn't focus a clicked button; keep focus in the dialog for Escape and the Tab trap.
     button.focus();
   };
@@ -1531,11 +1531,16 @@ export class PdsDatepicker {
     if (iso && iso !== this.previewDate) this.previewDate = iso;
   };
 
-  /** The preview follows the pointer and the keyboard in the months; leaving them shows the draft again. */
+  /**
+   * The preview follows the pointer and the keyboard in the months. Leaving them shows the draft
+   * again, unless the pointer leaves with focus still on a day: the preview goes back to that day.
+   */
   private onGridLeave = (event: PointerEvent | FocusEvent) => {
     const next = event.relatedTarget as Element | null;
     if (next?.closest?.('.pds-datepicker__grid')) return;
-    this.previewDate = '';
+    const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot | Document;
+    const focusOnDay = event.type === 'pointerleave' && !!root.activeElement?.closest('.pds-datepicker__grid');
+    this.previewDate = focusOnDay ? this.activeDate : '';
   };
 
   /**
