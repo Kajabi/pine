@@ -413,8 +413,11 @@ pds-input {
     position: absolute;
   }
 
-  &:hover:not(:disabled, [aria-pressed="true"])::after {
-    background: var(--pine-color-border);
+  // Touch browsers keep :hover on the last tapped button, which would leave the preview behind.
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-pressed="true"])::after {
+      background: var(--pine-color-border);
+    }
   }
 
   &:focus-visible {
