@@ -2039,6 +2039,10 @@ describe('pds-datepicker', () => {
       await page.waitForChanges();
       expect(await day(page, '2026-10-06')).toHaveClass('pds-datepicker__day--in-range');
 
+      await (await action(page, 2)).hover();
+      await page.waitForChanges();
+      expect(await day(page, '2026-10-06')).toHaveClass('pds-datepicker__day--in-range');
+
       await page.keyboard.press('Tab');
       await page.waitForChanges();
       expect(await focused(page)).toContain('pds-datepicker__range-end');
@@ -2076,6 +2080,17 @@ describe('pds-datepicker', () => {
       expect(await footerEnds(page)).toMatch(/^\d{4}-\d{2}-\d{2} – \[End date\]$/);
       expect(await (await rangeEnd(page, 'end')).getProperty('disabled')).toBe(false);
       expect(formatViolations(await runAxe(page))).toBe('');
+    });
+
+    it('keeps a footer date before the minimum from bringing its month into view', async () => {
+      const page = await setup(RANGE.replace('range', 'range min="2026-10-01"'));
+      await page.setViewport({ width: 420, height: 800 });
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, 'start')).click();
+      await page.waitForChanges();
+
+      expect(await page.find('.pds-datepicker-calendar-portal >>> .pds-datepicker__heading')).toEqualText('October 2026');
     });
 
     it('brings the month of a date picked in the footer into view when one month shows', async () => {
