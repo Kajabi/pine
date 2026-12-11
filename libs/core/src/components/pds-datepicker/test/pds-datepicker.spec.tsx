@@ -265,12 +265,12 @@ describe('pds-datepicker', () => {
       await (page.root as HTMLPdsDatepickerElement).open();
       await page.waitForChanges();
 
-      const ends = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-end'));
+      const ends = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-toggle'));
       expect(ends.map((end) => [end.textContent, end.getAttribute('aria-label'), end.getAttribute('aria-pressed')])).toEqual([
         ['2026-09-13', 'Start date, 2026-09-13', 'false'],
         ['2026-10-13', 'End date, 2026-10-13', 'false'],
       ]);
-      expect(ends.some((end) => end.classList.contains('pds-datepicker__range-end--empty'))).toBe(false);
+      expect(ends.some((end) => end.classList.contains('pds-datepicker__range-toggle--empty'))).toBe(false);
     });
 
     it('marks the start of an empty range, showing each end by its label until it is picked', async () => {
@@ -282,14 +282,14 @@ describe('pds-datepicker', () => {
       await (page.root as HTMLPdsDatepickerElement).open();
       await page.waitForChanges();
 
-      const [start, end] = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-end'));
+      const [start, end] = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-toggle'));
       expect([start.textContent, start.getAttribute('aria-label'), start.getAttribute('aria-pressed')]).toEqual([
         'Fecha de inicio',
         'Fecha de inicio',
         'true',
       ]);
       expect([end.textContent, end.getAttribute('aria-pressed'), end.hasAttribute('disabled')]).toEqual(['Fecha de fin', 'false', true]);
-      expect([start, end].every((button) => button.classList.contains('pds-datepicker__range-end--empty'))).toBe(true);
+      expect([start, end].every((button) => button.classList.contains('pds-datepicker__range-toggle--empty'))).toBe(true);
     });
 
     it('lists the presets and Custom range, marking the one the range matches', async () => {

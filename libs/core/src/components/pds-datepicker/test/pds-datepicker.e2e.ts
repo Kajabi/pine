@@ -1864,11 +1864,11 @@ describe('pds-datepicker', () => {
     const fieldValue = async (page: E2EPage) =>
       (await page.find('pds-datepicker >>> pds-input >>> input')).getProperty('value');
     const rangeEnd = (page: E2EPage, which: 'start' | 'end') =>
-      page.find(`.pds-datepicker-calendar-portal >>> .pds-datepicker__range-end[data-end="${which}"]`);
+      page.find(`.pds-datepicker-calendar-portal >>> .pds-datepicker__range-toggle[data-end="${which}"]`);
     /** The footer's start and end, the marked one (the end the next picked day sets) in brackets. */
     const footerEnds = (page: E2EPage) =>
       page.$eval('.pds-datepicker-calendar-portal', (el) =>
-        Array.from(el.shadowRoot?.querySelectorAll('.pds-datepicker__range-end') ?? [], (end) =>
+        Array.from(el.shadowRoot?.querySelectorAll('.pds-datepicker__range-toggle') ?? [], (end) =>
           end.getAttribute('aria-pressed') === 'true' ? `[${end.textContent}]` : end.textContent,
         ).join(' – '),
       );
@@ -1988,7 +1988,7 @@ describe('pds-datepicker', () => {
       await (await rangeEnd(page, which)).click();
       await page.waitForChanges();
       expect(await (await rangeEnd(page, which)).getAttribute('aria-pressed')).toBe('true');
-      expect(await focused(page)).toContain('pds-datepicker__range-end');
+      expect(await focused(page)).toContain('pds-datepicker__range-toggle');
 
       await (await day(page, iso)).click();
       await page.waitForChanges();
@@ -2045,7 +2045,7 @@ describe('pds-datepicker', () => {
 
       await page.keyboard.press('Tab');
       await page.waitForChanges();
-      expect(await focused(page)).toContain('pds-datepicker__range-end');
+      expect(await focused(page)).toContain('pds-datepicker__range-toggle');
       expect(await day(page, '2026-10-06')).not.toHaveClass('pds-datepicker__day--in-range');
       expect(await footerEnds(page)).toBe('2026-10-05 – [End date]');
     });
@@ -2133,7 +2133,7 @@ describe('pds-datepicker', () => {
       await press(page, 'Enter');
       // From a day in the second month: the footer's start and end, Cancel, then Apply.
       await press(page, 'Tab');
-      expect(await focused(page)).toContain('pds-datepicker__range-end');
+      expect(await focused(page)).toContain('pds-datepicker__range-toggle');
       await press(page, 'Tab');
       await press(page, 'Tab');
       await press(page, 'Tab');

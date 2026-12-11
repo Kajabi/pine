@@ -394,7 +394,7 @@ pds-input {
 
 // The pressed end, the one the next picked day sets, is marked as pds-tabs marks its active tab: a
 // bar under it. Hovering another end previews the bar; muted text means the end isn't picked yet.
-.pds-datepicker__range-end {
+.pds-datepicker__range-toggle {
   background: transparent;
   border: 0;
   border-radius: var(--pine-border-radius-md);
@@ -430,11 +430,11 @@ pds-input {
   }
 }
 
-.pds-datepicker__range-end--empty:not(:disabled, [aria-pressed="true"]) {
+.pds-datepicker__range-toggle--empty:not(:disabled, [aria-pressed="true"]) {
   color: var(--pine-color-text-muted);
 }
 
-.pds-datepicker__range-end[aria-pressed="true"]::after {
+.pds-datepicker__range-toggle[aria-pressed="true"]::after {
   background: var(--pine-color-brand);
 }
 
@@ -638,7 +638,7 @@ pds-input {
 .pds-datepicker__weekday,
 .pds-datepicker__day,
 .pds-datepicker__preset,
-.pds-datepicker__range-end,
+.pds-datepicker__range-toggle,
 .pds-datepicker__action {
   user-select: none;
 }
@@ -671,13 +671,13 @@ pds-input {
     color: GrayText;
   }
 
-  .pds-datepicker__range-end[aria-pressed="true"]::after {
+  .pds-datepicker__range-toggle[aria-pressed="true"]::after {
     background: Highlight;
     forced-color-adjust: none;
   }
 
   @media (hover: hover) {
-    .pds-datepicker__range-end:hover:not(:disabled, [aria-pressed="true"])::after {
+    .pds-datepicker__range-toggle:hover:not(:disabled, [aria-pressed="true"])::after {
       background: GrayText;
       forced-color-adjust: none;
     }

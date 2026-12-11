@@ -1968,7 +1968,7 @@ export class PdsDatepicker {
     return (
       <button
         type="button"
-        class={{ 'pds-datepicker__range-end': true, 'pds-datepicker__range-end--empty': !text }}
+        class={{ 'pds-datepicker__range-toggle': true, 'pds-datepicker__range-toggle--empty': !text }}
         data-end={which}
         aria-pressed={this.nextPick === which ? 'true' : 'false'}
         aria-label={text ? `${label}, ${text}` : label}
