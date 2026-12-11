@@ -1531,6 +1531,13 @@ export class PdsDatepicker {
     if (iso && iso !== this.previewDate) this.previewDate = iso;
   };
 
+  /** The preview follows the pointer and the keyboard in the months; leaving them shows the draft again. */
+  private onGridLeave = (event: PointerEvent | FocusEvent) => {
+    const next = event.relatedTarget as Element | null;
+    if (next?.closest?.('.pds-datepicker__grid')) return;
+    this.previewDate = '';
+  };
+
   /**
    * Submits the value and reports validity to the form, as pds-input does: `required` with no
    * value, or typed text that isn't a date, blocks submission.
@@ -1730,6 +1737,8 @@ export class PdsDatepicker {
           onKeyDown={this.onGridKeyDown}
           onClick={this.onGridClick}
           onPointerOver={this.onGridPointerOver}
+          onPointerLeave={this.onGridLeave}
+          onFocusout={this.onGridLeave}
         >
           {!this.monthDay && (
             <thead>
