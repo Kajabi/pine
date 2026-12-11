@@ -2013,6 +2013,21 @@ describe('pds-datepicker', () => {
       expect(await footerEnds(page)).toBe('2026-10-20 – [End date]');
     });
 
+    it('previews a new end on hover, and shows the range again when the pointer leaves the months', async () => {
+      const page = await setup(RANGE);
+      await openWithTrigger(page);
+
+      await (await rangeEnd(page, 'end')).click();
+      await (await day(page, '2026-10-20')).hover();
+      await page.waitForChanges();
+      expect(await day(page, '2026-10-16')).toHaveClass('pds-datepicker__day--in-range');
+
+      await (await action(page, 2)).hover();
+      await page.waitForChanges();
+      expect(await day(page, '2026-10-16')).not.toHaveClass('pds-datepicker__day--in-range');
+      expect(await footerEnds(page)).toBe('2026-09-13 – [2026-10-13]');
+    });
+
     it('brings the month of a date picked in the footer into view when one month shows', async () => {
       const page = await setup(RANGE);
       await page.setViewport({ width: 420, height: 800 });
