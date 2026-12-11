@@ -301,6 +301,9 @@ pds-input {
   display: flex;
   flex-wrap: wrap;
   gap: var(--pine-dimension-lg);
+  // The panel can be wider than its months, as under a long footer or when they wrap: centre them so
+  // the spare space doesn't all fall on one side.
+  justify-content: center;
 }
 
 // The column takes the calendars' height and the list scrolls within it, so a long list of presets
@@ -381,6 +384,12 @@ pds-input {
   color: var(--pine-color-text-muted);
   font: var(--pine-typography-body-sm-medium);
   margin-inline-end: auto;
+}
+
+// One flex item, so when a long selection wraps the footer, Cancel and Apply move to the next line together.
+.pds-datepicker__actions {
+  display: flex;
+  gap: var(--pine-dimension-xs);
 }
 
 // Month and year dropdowns, drawn as the month heading with a caret after each part.
@@ -549,6 +558,8 @@ pds-input {
   .pds-datepicker__presets-column {
     border-block-end: var(--pine-border-width-thin) solid var(--pine-color-border-subtle);
     border-inline-end: 0;
+    // The row scrolls, so it takes the calendar's width rather than widening it to fit every preset.
+    contain: inline-size;
     width: auto;
   }
 

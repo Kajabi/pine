@@ -59,6 +59,8 @@ let fallbackIds = 0;
 
 /** Below this window width, range mode shows one month rather than two side by side. */
 const TWO_MONTHS_MIN_WIDTH = 640;
+/** As above, with the presets column beside the months. */
+const TWO_MONTHS_WITH_PRESETS_MIN_WIDTH = 840;
 /** The least height the calendar keeps when there's little room beside its field; it may cover the field then. */
 const CALENDAR_MIN_HEIGHT = 480;
 /** The calendar's gap to the window's edges. */
@@ -506,6 +508,13 @@ export class PdsDatepicker {
     if (this.isOpen) this.draftPreset = this.preset ?? '';
   }
 
+  @Watch('presets')
+  protected presetsChanged() {
+    // Presets change how many months fit, so keep the active day, the grid's tab stop, on view.
+    const active = parseIsoDate(this.activeDate);
+    if (this.isOpen && active) this.showDate(active);
+  }
+
   /**
    * Props that change how the value reads or what can be picked: refresh the field, and an open
    * calendar, as when a framework sets them after the datepicker loads.
@@ -649,7 +658,8 @@ export class PdsDatepicker {
 
   /** How many months the calendar shows side by side. */
   private get monthCount(): number {
-    const narrow = typeof window !== 'undefined' && window.innerWidth < TWO_MONTHS_MIN_WIDTH;
+    const minWidth = this.resolvedPresets.length > 0 ? TWO_MONTHS_WITH_PRESETS_MIN_WIDTH : TWO_MONTHS_MIN_WIDTH;
+    const narrow = typeof window !== 'undefined' && window.innerWidth < minWidth;
     return this.isRange && !narrow ? 2 : 1;
   }
 
@@ -1090,6 +1100,8 @@ export class PdsDatepicker {
         middleware: [
           offset(4),
           flip({ padding: VIEWPORT_PADDING }),
+          // Before size, so size offers the whole window's width: the calendar slides rather than shrinks.
+          shift({ padding: VIEWPORT_PADDING }),
           // Never larger than the window: the calendar scrolls instead, with its footer pinned. With
           // little room on either side it keeps a usable height and may cover its own field.
           size({
@@ -1103,6 +1115,7 @@ export class PdsDatepicker {
               });
             },
           }),
+          // Again after size, on both axes: a calendar kept at its least height slides to fit, over its field.
           shift({ padding: VIEWPORT_PADDING, crossAxis: true }),
           hide(),
         ],
@@ -1905,17 +1918,19 @@ export class PdsDatepicker {
         <span class="pds-datepicker__selection" aria-live="polite">
           {selection}
         </span>
-        <button type="button" class="pds-datepicker__action" onClick={this.onCancel}>
-          {this.clearable ? this.clearLabel : this.cancelLabel}
-        </button>
-        <button
-          type="button"
-          class="pds-datepicker__action pds-datepicker__action--primary"
-          disabled={!parts}
-          onClick={this.onApply}
-        >
-          {this.applyLabel}
-        </button>
+        <div class="pds-datepicker__actions">
+          <button type="button" class="pds-datepicker__action" onClick={this.onCancel}>
+            {this.clearable ? this.clearLabel : this.cancelLabel}
+          </button>
+          <button
+            type="button"
+            class="pds-datepicker__action pds-datepicker__action--primary"
+            disabled={!parts}
+            onClick={this.onApply}
+          >
+            {this.applyLabel}
+          </button>
+        </div>
       </div>
     );
   }

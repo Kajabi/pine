@@ -32,7 +32,7 @@
   {
     "name": "pds-datepicker entry (gzipped)",
     "path": "libs/core/dist/esm/pds-datepicker.entry.js",
-    "limit": "31.5 KB",
+    "limit": "32 KB",
     "gzip": true
   },
   {
