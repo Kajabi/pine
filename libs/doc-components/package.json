@@ -2,7 +2,7 @@
   "name": "@pine-ds/doc-components",
   "description": "Pine documentation components",
   "author": "Kajabi Design System Services",
-  "version": "5.6.3",
+  "version": "5.6.4",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

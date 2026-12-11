@@ -1,3 +1,15 @@
+## 5.6.4 (2026-12-11)
+
+### Bug Fixes 🐛
+
+- **pds-datepicker:** stop stacked range months leaving a gap beside the calendar ([#1089](https://github.com/Kajabi/pine/pull/1089))
+- **pds-multiselect:** jump to the highlighted option, not scroll smoothly, under reduced motion ([#1088](https://github.com/Kajabi/pine/pull/1088))
+
+### ❤️ Thank You
+
+- Phillip Lovelace
+- Quinton Jason
+
 ## 5.6.3 (2026-12-10)
 
 ### Bug Fixes 🐛
