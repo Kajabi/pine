@@ -675,6 +675,13 @@ pds-input {
     background: Highlight;
     forced-color-adjust: none;
   }
+
+  @media (hover: hover) {
+    .pds-datepicker__range-end:hover:not(:disabled, [aria-pressed="true"])::after {
+      background: GrayText;
+      forced-color-adjust: none;
+    }
+  }
 }
 
 .visually-hidden {
