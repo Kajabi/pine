@@ -7024,6 +7024,27 @@ describe('pdsComboboxChange detail', () => {
     expect(details[0].item).toEqual(options[1]);
   });
 
+  it('carries the id and text of an option whose class defines them as getters', async () => {
+    class PersonOption {
+      person: { key: number; name: string };
+      constructor(person: { key: number; name: string }) {
+        this.person = person;
+      }
+      get id() {
+        return this.person.key;
+      }
+      get text() {
+        return this.person.name;
+      }
+    }
+    const option = new PersonOption({ key: 2, name: 'Grace Hopper' }) as unknown as ComboboxOption;
+    const { page, details } = await renderWithOptions([option]);
+
+    await pick(page, 'Grace Hopper');
+
+    expect(details[0].item).toMatchObject({ id: 2, text: 'Grace Hopper' });
+  });
+
   it('keeps the options listed as they were when a listener changes the item', async () => {
     respondWith(
       [

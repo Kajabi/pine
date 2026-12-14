@@ -6131,8 +6131,8 @@ describe('pds-combobox opened from the keyboard before its list renders', () => 
   });
 });
 
-describe('pds-combobox change events', () => {
-  const setUp = async () => {
+describe('pds-combobox native change event', () => {
+  it('reaches a change listener on its form when the user picks an option', async () => {
     const page = await newE2EPage();
     await page.setContent(`
       <form>
@@ -6143,18 +6143,6 @@ describe('pds-combobox change events', () => {
       </form>
     `);
     await page.waitForChanges();
-    return page;
-  };
-
-  const pickDog = async (page: E2EPage) => {
-    await (await page.find('pds-combobox >>> input')).click();
-    await page.waitForChanges();
-    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
-    await page.waitForChanges();
-  };
-
-  it('reaches a change listener on its form when the user picks an option', async () => {
-    const page = await setUp();
     await page.$eval('form', (form: HTMLFormElement) => {
       (window as unknown as { changes: string[] }).changes = [];
       form.addEventListener('change', (event) => {
@@ -6163,16 +6151,31 @@ describe('pds-combobox change events', () => {
       });
     });
 
-    await pickDog(page);
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
+    await page.waitForChanges();
 
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-combobox:dog']);
   });
+});
 
-  it('emits the id and text of a slotted option as the item in pdsComboboxChange', async () => {
-    const page = await setUp();
+describe('pds-combobox pdsComboboxChange detail', () => {
+  it('emits the id and text of a slotted option as the item', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-combobox component-id="animal" label="Animal">
+        <option value="cat">Cat</option>
+        <option value="dog">Dog</option>
+      </pds-combobox>
+    `);
+    await page.waitForChanges();
     const changes = await page.spyOnEvent('pdsComboboxChange');
 
-    await pickDog(page);
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+    await (await page.find('pds-combobox >>> [data-option-index="1"]')).click();
+    await page.waitForChanges();
 
     expect(changes).toHaveReceivedEventDetail({ value: 'dog', item: { id: 'dog', text: 'Dog' } });
   });
