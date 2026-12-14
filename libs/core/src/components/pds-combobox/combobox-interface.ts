@@ -48,7 +48,10 @@ export interface ComboboxOption {
 
 export interface ComboboxChangeEventDetail {
   value: string;
-  /** The picked option, or `null` after `clear()`. Always present on emitted events. */
+  /**
+   * The picked option, or `null` after `clear()`. Always set on emitted events; optional so a detail built with only
+   * `value` still type-checks.
+   */
   item?: ComboboxOption | null;
 }
 

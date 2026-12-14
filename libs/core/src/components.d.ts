@@ -5185,7 +5185,7 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail` has the option's value as `value` and a shallow copy of its `options` entry or `async-url` result as `item` (`{ id, text }` for a slotted `<option>`), or an empty string and `null` after `clear()`.  A native `change` event also fires from the component right after this one, except for `clear()` or a pick of the option already selected, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail` has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`.  A native `change` event also fires from the component right after this one, except for `clear()` or a pick of the option already selected, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
          */
         "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<ComboboxChangeEventDetail>) => void;
         /**
