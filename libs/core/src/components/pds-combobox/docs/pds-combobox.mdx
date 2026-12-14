@@ -1971,7 +1971,7 @@ export function UserSearch() {
 
 #### Reading the Picked Option
 
-`pdsComboboxChange` gives back the whole option that was picked, not only its value, so data that came with a result, such as an email address or a price, can be shown once it's picked without keeping your own copy. `event.detail.item` is a shallow copy of the `options` entry, `async-url` result or `formatResult` return, with all its fields: setting a field on it doesn't change the options listed, but nested objects such as `badge` are shared. A slotted `<option>` gives `{ id, text }`, its `value` and label, and `clear()` gives `null`. Setting `value` from script emits no event, so there's no `item` for it.
+`pdsComboboxChange` gives back the whole option that was picked, not only its value, so data that came with a result, such as an email address or a price, can be shown once it's picked without keeping your own copy. `event.detail.item` is a shallow copy of the `options` entry, `async-url` result or `formatResult` return, with every field set on it: setting a field on it doesn't change the options listed, but nested objects such as `badge` are shared. A slotted `<option>` gives `{ id, text }`, its `value` and label, and `clear()` gives `null`. Setting `value` from script emits no event, so there's no `item` for it.
 
 On the web component, read it in the event listener:
 
@@ -2191,7 +2191,7 @@ Customize the message shown when no results are found using the `empty` slot:
 
 ### Programmatic Clear
 
-Call the `clear()` method on the element to return the combobox to its empty state. It resets the selected option, the trigger text, and the value submitted with the form, then emits `pdsComboboxChange` with an empty `value` (only when something was actually selected or typed).
+Call the `clear()` method on the element to return the combobox to its empty state. It resets the selected option, the trigger text, and the value submitted with the form, then emits `pdsComboboxChange` with an empty `value` and a `null` `item` (only when something was actually selected or typed).
 
 Emptying the input text does **not** clear the selection. In `mode="filter"` the text is a filter over the option list, so the committed value persists until an option is chosen, `clear()` is called or the form is reset. Use `clear()` when a "reset" control outside the form needs to genuinely empty the control.
 
