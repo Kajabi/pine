@@ -89,7 +89,7 @@ describe('pds-progress animated', () => {
     const { animation, widths } = await loadBar('');
 
     expect(animation).toBe('progressBar 3s ease forwards');
-    expect(widths.bar).toBe(0);
+    expect(widths).toEqual({ bar: 0, track: 0 });
   });
 
   it.each([
