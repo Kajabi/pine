@@ -33,6 +33,11 @@
 :host(.is-animated) progress::-webkit-progress-bar {
   animation: progressBar 3s ease;
   animation-fill-mode: forwards;
+
+  // A zero duration, not `animation: none`, so the bar still ends at the last keyframe's width.
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 0s;
+  }
 }
 
 progress,
