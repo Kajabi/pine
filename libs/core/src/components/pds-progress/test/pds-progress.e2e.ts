@@ -65,7 +65,7 @@ describe('pds-progress animated', () => {
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: finish ? 1000 : 0 });
     await page.setContent(
-      `<pds-progress component-id="animated" label="Uploading" percent="50"${animated ? ' animated' : ''} style="${style}"></pds-progress>`,
+      `<pds-progress component-id="animated" label="Uploading" percent="50" show-percent${animated ? ' animated' : ''} style="${style}"></pds-progress>`,
     );
     if (finish) {
       await page.waitForFunction(() => {
