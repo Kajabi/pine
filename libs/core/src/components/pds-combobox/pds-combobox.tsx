@@ -3173,7 +3173,7 @@ export class PdsCombobox implements BasePdsProps {
     this.pdsComboboxChange.emit({
       value: option.value,
       // A copy: the list is rebuilt from these objects, so a listener changing one would change the options shown.
-      item: item ? { ...item } : { id: option.value, text: this.getOptionLabel(option) },
+      item: item !== undefined ? { ...item } : { id: option.value, text: this.getOptionLabel(option) },
     });
     if (changed) emitNativeChange(this.el);
   }
