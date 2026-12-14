@@ -58,14 +58,14 @@ describe('pds-progress animated', () => {
 
   // getComputedStyle and getAnimations() can't see <progress>'s ::-webkit-progress-bar, so CDP measures it.
   // A playbackRate of 0 holds any running animation at its first frame.
-  const loadBar = async (style: string, { animated = true, reduce = false, finish = false } = {}) => {
+  const loadBar = async (attributes: string, { animated = true, reduce = false, finish = false } = {}) => {
     const page = await newE2EPage();
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }]);
     const cdp = await page.createCDPSession();
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: finish ? 1000 : 0 });
     await page.setContent(
-      `<pds-progress component-id="animated" label="Uploading" percent="50" show-percent${animated ? ' animated' : ''} style="${style}"></pds-progress>`,
+      `<pds-progress component-id="animated" label="Uploading" percent="50"${animated ? ' animated' : ''} ${attributes}></pds-progress>`,
     );
     if (finish) {
       await page.waitForFunction(() => {
@@ -81,7 +81,8 @@ describe('pds-progress animated', () => {
     const nodes = descendants((await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
     const widthOf = async (node: Protocol.DOM.Node) => (await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId })).model.width;
     const bar = nodes.find((node) => node.nodeName === 'PROGRESS')!;
-    const track = nodes.find((node) => node.attributes?.includes('-webkit-progress-bar'))!;
+    const track = nodes.find((node) => node.attributes?.includes('-webkit-progress-bar'));
+    if (!track) throw new Error('<progress> has no ::-webkit-progress-bar node to measure');
     return { animation, widths: { bar: await widthOf(bar), track: await widthOf(track) } };
   };
 
@@ -94,21 +95,21 @@ describe('pds-progress animated', () => {
 
   const sizes = [
     ['the default width', ''],
-    ['a percentage --sizing-progress-bar-width', '--sizing-progress-bar-width: 50%'],
-    ['a px --sizing-progress-bar-width', '--sizing-progress-bar-width: 150px'],
+    ['a percentage --sizing-progress-bar-width', 'style="--sizing-progress-bar-width: 50%"'],
+    ['a px --sizing-progress-bar-width beside the percent text', 'style="--sizing-progress-bar-width: 150px" show-percent'],
   ];
 
-  it.each(sizes)('ends the animation where a static bar sits, at %s', async (_, style) => {
-    const finished = await loadBar(style, { finish: true });
-    const still = await loadBar(style, { animated: false });
+  it.each(sizes)('ends the animation where a static bar sits, at %s', async (_, attributes) => {
+    const finished = await loadBar(attributes, { finish: true });
+    const still = await loadBar(attributes, { animated: false });
 
     expect(finished.widths.track).toBeGreaterThan(0);
     expect(finished.widths).toEqual(still.widths);
   });
 
-  it.each(sizes)('shows the bar at once where the animation ends under prefers-reduced-motion, at %s', async (_, style) => {
-    const finished = await loadBar(style, { finish: true });
-    const reduced = await loadBar(style, { reduce: true });
+  it.each(sizes)('shows the bar at once where the animation ends under prefers-reduced-motion, at %s', async (_, attributes) => {
+    const finished = await loadBar(attributes, { finish: true });
+    const reduced = await loadBar(attributes, { reduce: true });
 
     expect(finished.widths.track).toBeGreaterThan(0);
     expect(reduced.widths).toEqual(finished.widths);
