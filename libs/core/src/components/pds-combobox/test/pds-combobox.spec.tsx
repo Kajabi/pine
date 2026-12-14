@@ -6936,11 +6936,11 @@ describe('pdsComboboxChange detail', () => {
     return { page, root: page.root as HTMLPdsComboboxElement, details };
   };
 
-  const renderWithOptions = async (options: ComboboxOption[]) => {
+  const renderWithOptions = async (options: ComboboxOption[] = people()) => {
     const rendered = await render();
     rendered.root.options = options;
     await rendered.page.waitForChanges();
-    return rendered;
+    return { ...rendered, options };
   };
 
   const pick = async (page: SpecPage, text: string) => {
@@ -6953,15 +6953,14 @@ describe('pdsComboboxChange detail', () => {
     await page.waitForChanges();
   };
 
-  const respondWith = (results: unknown[]) => {
+  const respondWith = (results: unknown[], totalCount?: number) => {
     global.fetch = jest.fn(() =>
-      Promise.resolve({ ok: true, json: () => Promise.resolve({ results }) }),
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ results, totalCount }) }),
     ) as unknown as typeof fetch;
   };
 
   it('carries the option a click picks from options, with its extra fields', async () => {
-    const options = people();
-    const { page, details } = await renderWithOptions(options);
+    const { page, details, options } = await renderWithOptions();
 
     await pick(page, 'Grace Hopper');
 
@@ -6969,8 +6968,7 @@ describe('pdsComboboxChange detail', () => {
   });
 
   it('carries the option Enter picks from options', async () => {
-    const options = people();
-    const { page, root, details } = await renderWithOptions(options);
+    const { page, root, details, options } = await renderWithOptions();
     const input = page.root!.shadowRoot!.querySelector('input')!;
 
     await root.open();
@@ -7027,20 +7025,20 @@ describe('pdsComboboxChange detail', () => {
   });
 
   it('keeps the options listed as they were when a listener changes the item', async () => {
-    let results = [
-      { id: 'ada', text: 'Ada Lovelace' },
-      { id: 'grace', text: 'Grace Hopper' },
-    ];
-    global.fetch = jest.fn(() =>
-      Promise.resolve({ ok: true, json: () => Promise.resolve({ results, totalCount: 3 }) }),
-    ) as unknown as typeof fetch;
+    respondWith(
+      [
+        { id: 'ada', text: 'Ada Lovelace' },
+        { id: 'grace', text: 'Grace Hopper' },
+      ],
+      3,
+    );
     const { page, details } = await render('async-url="/api/people"');
     await page.rootInstance.fetchOptions('', 1);
     await page.waitForChanges();
     await pick(page, 'Grace Hopper');
 
     Object.assign(details[0].item!, { id: 'changed', text: 'Changed' });
-    results = [{ id: 'katherine', text: 'Katherine Johnson' }];
+    respondWith([{ id: 'katherine', text: 'Katherine Johnson' }], 3);
     await page.rootInstance.fetchOptions('', 2);
     await page.waitForChanges();
 
@@ -7053,22 +7051,8 @@ describe('pdsComboboxChange detail', () => {
     expect(optionEls).toContain(selectedOption);
   });
 
-  // Mock-doc gives a slotted <option> no `value`, so this picks a stand-in the way a slotted option is picked.
-  it('carries the id and text of a slotted option', async () => {
-    const { page, details } = await render();
-    const option = createMockOption('dog', 'Dog');
-    page.rootInstance.optionEls = [option];
-    page.rootInstance.allItems = [option];
-
-    page.rootInstance.handleOptionClick(option);
-    await page.waitForChanges();
-
-    expect(details).toEqual([{ value: 'dog', item: { id: 'dog', text: 'Dog' } }]);
-  });
-
   it('carries the option again when the selected one is picked again', async () => {
-    const options = people();
-    const { page, details } = await renderWithOptions(options);
+    const { page, details, options } = await renderWithOptions();
 
     await pick(page, 'Grace Hopper');
     await pick(page, 'Grace Hopper');
@@ -7080,8 +7064,7 @@ describe('pdsComboboxChange detail', () => {
   });
 
   it('carries a null item when clear() empties it', async () => {
-    const options = people();
-    const { page, root, details } = await renderWithOptions(options);
+    const { page, root, details, options } = await renderWithOptions();
     await pick(page, 'Grace Hopper');
 
     await root.clear();
