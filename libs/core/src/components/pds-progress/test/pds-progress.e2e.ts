@@ -60,7 +60,7 @@ describe('pds-progress animated', () => {
   // A playbackRate of 0 holds any running animation at its first frame.
   const loadBar = async (style: string, { reduce = false, finish = false } = {}) => {
     const page = await newE2EPage();
-    if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }]);
     const cdp = await page.createCDPSession();
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: finish ? 1000 : 0 });
@@ -71,12 +71,12 @@ describe('pds-progress animated', () => {
       await page.waitForFunction(() => {
         const animations = document.querySelector('pds-progress')!.shadowRoot!.getAnimations();
         return animations.length > 0 && animations.every((animation) => animation.playState === 'finished');
-      });
+      }, { timeout: 3000 });
     }
 
     const animation = await page.$eval('pds-progress', (host) => {
-      const style = getComputedStyle(host.shadowRoot!.querySelector('progress')!);
-      return `${style.animationName} ${style.animationDuration} ${style.animationTimingFunction} ${style.animationFillMode}`;
+      const computed = getComputedStyle(host.shadowRoot!.querySelector('progress')!);
+      return `${computed.animationName} ${computed.animationDuration} ${computed.animationTimingFunction} ${computed.animationFillMode}`;
     });
     const nodes = descendants((await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
     const widthOf = async (node: Protocol.DOM.Node) => (await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId })).model.width;
