@@ -25,6 +25,7 @@ import {
 import type { OptionBadge, PanelEntry, PanelGroup, PanelItem } from './grouped-options-panel';
 import type {
   ComboboxOption,
+  ComboboxChangeEventDetail,
   ComboboxSearchEventDetail,
   ComboboxLoadOptionsEventDetail,
   AsyncResponse,
@@ -376,7 +377,8 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail`
-   * has `value`, the option's `value` as a string, or an empty string after `clear()`.
+   * has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`.
+   * `item` is the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
    *
    * A native `change` event also fires from the component right after this one, except for `clear()` or a pick of
    * the option already selected, so a `change` listener on the component, its form or the document hears it as it
@@ -384,7 +386,7 @@ export class PdsCombobox implements BasePdsProps {
    *
    * This event will not emit when programmatically setting the `value` property.
    */
-  @Event() pdsComboboxChange!: EventEmitter<{ value: string }>;
+  @Event() pdsComboboxChange!: EventEmitter<ComboboxChangeEventDetail>;
 
   /**
    * Emitted when the search text changes, in the `input` trigger or in the `panel-search` field, once `debounce`
@@ -534,6 +536,8 @@ export class PdsCombobox implements BasePdsProps {
    * the flyout and drill-in panels draw them in that order. Slotted markup is already in order.
    */
   private panelPositions = new WeakMap<Element, number>();
+  /** The `options` or `async-url` entry each option was built from, so options sharing an id each keep their own. */
+  private optionItems = new WeakMap<HTMLOptionElement, ComboboxOption>();
   private panelSearchEl?: HTMLInputElement;
   /** With panel search, the options' list, which takes focus while a group is drilled into. */
   private panelTreeEl?: HTMLElement;
@@ -1523,6 +1527,7 @@ export class PdsCombobox implements BasePdsProps {
       const optionEl = document.createElement('option') as HTMLOptionElement;
       optionEl.value = String(opt.id);
       optionEl.textContent = opt.text;
+      this.optionItems.set(optionEl, opt);
       if (opt.disabled === true) optionEl.setAttribute('disabled', '');
       // Only strings group an option or name an icon; anything else from JS is ignored, not coerced.
       if (typeof opt.icon === 'string' && opt.icon !== '') optionEl.setAttribute('data-icon', opt.icon);
@@ -2741,7 +2746,7 @@ export class PdsCombobox implements BasePdsProps {
     this.clearSelection();
 
     if (hadValue) {
-      this.pdsComboboxChange.emit({ value: '' });
+      this.pdsComboboxChange.emit({ value: '', item: null });
     }
   }
 
@@ -3164,7 +3169,10 @@ export class PdsCombobox implements BasePdsProps {
 
     this.isOpen = false;
     this.clearExpandFilterList();
-    this.pdsComboboxChange.emit({ value: option.value });
+    this.pdsComboboxChange.emit({
+      value: option.value,
+      item: this.optionItems.get(option) ?? { id: option.value, text: this.getOptionLabel(option) },
+    });
     if (changed) emitNativeChange(this.el);
   }
 

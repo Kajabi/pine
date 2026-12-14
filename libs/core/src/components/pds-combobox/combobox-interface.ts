@@ -48,6 +48,8 @@ export interface ComboboxOption {
 
 export interface ComboboxChangeEventDetail {
   value: string;
+  /** The picked option, or `null` after `clear()`. Always present on emitted events. */
+  item?: ComboboxOption | null;
 }
 
 export interface ComboboxSearchEventDetail {

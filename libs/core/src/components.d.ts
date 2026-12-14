@@ -9,7 +9,7 @@ import { BoxColumnType, BoxContainerType, BoxMarginType, BoxShadowSizeType, BoxS
 import { Event } from "@stencil/core";
 import { CheckboxChangeEventDetail } from "./components/pds-checkbox/checkbox-interface";
 import { ChipSentimentType, ChipSizeType, ChipVariantType, ImageRatioType, ModalSizeType, PlacementType, PopoverPaddingType } from "./utils/types";
-import { ComboboxLoadOptionsEventDetail, ComboboxOption, ComboboxSearchEventDetail } from "./components/pds-combobox/combobox-interface";
+import { ComboboxChangeEventDetail, ComboboxLoadOptionsEventDetail, ComboboxOption, ComboboxSearchEventDetail } from "./components/pds-combobox/combobox-interface";
 import { DatepickerChangeEventDetail, DatepickerPreset } from "./components/pds-datepicker/datepicker-interface";
 import { PdsFilterClearEventDetail, PdsFilterCloseEventDetail, PdsFilterOpenEventDetail, PdsFilterVariant } from "./components/pds-filters/pds-filter/filter-interface";
 import { ImageErrorEventDetail, ImageLoadEventDetail } from "./components/pds-image/image-interface";
@@ -24,7 +24,7 @@ export { BoxColumnType, BoxContainerType, BoxMarginType, BoxShadowSizeType, BoxS
 export { Event } from "@stencil/core";
 export { CheckboxChangeEventDetail } from "./components/pds-checkbox/checkbox-interface";
 export { ChipSentimentType, ChipSizeType, ChipVariantType, ImageRatioType, ModalSizeType, PlacementType, PopoverPaddingType } from "./utils/types";
-export { ComboboxLoadOptionsEventDetail, ComboboxOption, ComboboxSearchEventDetail } from "./components/pds-combobox/combobox-interface";
+export { ComboboxChangeEventDetail, ComboboxLoadOptionsEventDetail, ComboboxOption, ComboboxSearchEventDetail } from "./components/pds-combobox/combobox-interface";
 export { DatepickerChangeEventDetail, DatepickerPreset } from "./components/pds-datepicker/datepicker-interface";
 export { PdsFilterClearEventDetail, PdsFilterCloseEventDetail, PdsFilterOpenEventDetail, PdsFilterVariant } from "./components/pds-filters/pds-filter/filter-interface";
 export { ImageErrorEventDetail, ImageLoadEventDetail } from "./components/pds-image/image-interface";
@@ -3381,7 +3381,7 @@ declare global {
         new (): HTMLPdsChipElement;
     };
     interface HTMLPdsComboboxElementEventMap {
-        "pdsComboboxChange": { value: string };
+        "pdsComboboxChange": ComboboxChangeEventDetail;
         "pdsComboboxSearch": ComboboxSearchEventDetail;
         "pdsComboboxLoadOptions": ComboboxLoadOptionsEventDetail;
     }
@@ -5185,9 +5185,9 @@ declare namespace LocalJSX {
          */
         "noOptionsFoundLabel"?: string;
         /**
-          * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail` has `value`, the option's `value` as a string, or an empty string after `clear()`.  A native `change` event also fires from the component right after this one, except for `clear()` or a pick of the option already selected, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
+          * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail` has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`. `item` is the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.  A native `change` event also fires from the component right after this one, except for `clear()` or a pick of the option already selected, so a `change` listener on the component, its form or the document hears it as it would a native `<select>`.  This event will not emit when programmatically setting the `value` property.
          */
-        "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<{ value: string }>) => void;
+        "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<ComboboxChangeEventDetail>) => void;
         /**
           * Emitted with `async-url` when the list is scrolled near its end, or the keyboard reaches the last loaded option, and the response's `totalCount` says more options remain, as the combobox fetches the next page itself. `detail` has `query`, the search the loaded options came from, and `page`, the page being fetched. It's emitted once per page while that page loads, not again for a page that just failed until a new search loads, and never without `async-url`.
          */
