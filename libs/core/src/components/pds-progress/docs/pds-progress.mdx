@@ -33,6 +33,7 @@ Progress bars visualize how far a task has advanced toward completion. They help
 - Set `label` to describe the task, such as "Uploading report.pdf" or "Creating account". The label is visually hidden, and it names the progress bar for screen readers.
 - Set `component-id`. It links the label to the progress bar; without it, the progress bar has no accessible name.
 - `pds-progress` sets no `aria-live`. To tell screen reader users that the task has finished, announce it yourself, such as in a `role="status"` region.
+- With `prefers-reduced-motion: reduce`, an `animated` bar shows its value at once instead of growing from 0 over 3 seconds.
 
 ## Properties
 
