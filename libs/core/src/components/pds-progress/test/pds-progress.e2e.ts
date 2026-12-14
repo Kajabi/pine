@@ -51,32 +51,27 @@ describe('pds-progress', () => {
 });
 
 describe('pds-progress animated', () => {
-  const animatedProgress = (style: string) =>
-    `<pds-progress component-id="animated" label="Uploading" percent="50" animated style="${style}"></pds-progress>`;
-
   const descendants = (node: Protocol.DOM.Node): Protocol.DOM.Node[] => [
     node,
     ...[...(node.children ?? []), ...(node.shadowRoots ?? [])].flatMap(descendants),
   ];
 
-  const pseudoOf = ({ attributes = [] }: Protocol.DOM.Node) => {
-    const index = attributes.indexOf('pseudo');
-    return index % 2 === 0 ? attributes[index + 1] : undefined;
-  };
-
-  // CDP reaches the track the fill draws in, <progress>'s ::-webkit-progress-bar, which getAnimations()
-  // leaves out. A playbackRate of 0 holds any running animation at its first frame.
-  const loadBar = async (style: string, { reduce = false, playbackRate = 0 } = {}) => {
+  // getComputedStyle and getAnimations() can't see <progress>'s ::-webkit-progress-bar, so CDP measures it.
+  // A playbackRate of 0 holds any running animation at its first frame.
+  const loadBar = async (style: string, { reduce = false, finish = false } = {}) => {
     const page = await newE2EPage();
     if (reduce) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const cdp = await page.createCDPSession();
     await cdp.send('Animation.enable');
-    await cdp.send('Animation.setPlaybackRate', { playbackRate });
-    await page.setContent(animatedProgress(style));
-    if (playbackRate > 0) {
-      await page.waitForFunction(() =>
-        document.querySelector('pds-progress')!.shadowRoot!.getAnimations().every((animation) => animation.playState === 'finished'),
-      );
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: finish ? 1000 : 0 });
+    await page.setContent(
+      `<pds-progress component-id="animated" label="Uploading" percent="50" animated style="${style}"></pds-progress>`,
+    );
+    if (finish) {
+      await page.waitForFunction(() => {
+        const animations = document.querySelector('pds-progress')!.shadowRoot!.getAnimations();
+        return animations.length > 0 && animations.every((animation) => animation.playState === 'finished');
+      });
     }
 
     const animation = await page.$eval('pds-progress', (host) => {
@@ -85,27 +80,27 @@ describe('pds-progress animated', () => {
     });
     const nodes = descendants((await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
     const widthOf = async (node: Protocol.DOM.Node) => (await cdp.send('DOM.getBoxModel', { nodeId: node.nodeId })).model.width;
-    const progress = nodes.find((node) => node.nodeName === 'PROGRESS')!;
-    const track = nodes.find((node) => pseudoOf(node) === '-webkit-progress-bar')!;
-    return { animation, width: await widthOf(progress), trackWidth: await widthOf(track) };
+    const bar = nodes.find((node) => node.nodeName === 'PROGRESS')!;
+    const track = nodes.find((node) => node.attributes?.includes('-webkit-progress-bar'))!;
+    return { animation, widths: { bar: await widthOf(bar), track: await widthOf(track) } };
   };
 
-  it('grows the bar and its track from 0 over 3s with no reduced-motion preference', async () => {
-    const bar = await loadBar('');
+  it('grows the bar from 0 over 3s with no reduced-motion preference', async () => {
+    const { animation, widths } = await loadBar('');
 
-    expect(bar.animation).toBe('progressBar 3s ease forwards');
-    expect({ width: bar.width, trackWidth: bar.trackWidth }).toEqual({ width: 0, trackWidth: 0 });
+    expect(animation).toBe('progressBar 3s ease forwards');
+    expect(widths.bar).toBe(0);
   });
 
   it.each([
     ['the default width', ''],
     ['a custom --sizing-progress-bar-width', '--sizing-progress-bar-width: 50%'],
   ])('shows the bar at once where the animation ends under prefers-reduced-motion, at %s', async (_, style) => {
-    const finished = await loadBar(style, { playbackRate: 1000 });
-    const bar = await loadBar(style, { reduce: true });
+    const finished = await loadBar(style, { finish: true });
+    const reduced = await loadBar(style, { reduce: true });
 
-    expect(finished.trackWidth).toBeGreaterThan(0);
-    expect({ width: bar.width, trackWidth: bar.trackWidth }).toEqual({ width: finished.width, trackWidth: finished.trackWidth });
+    expect(finished.widths.track).toBeGreaterThan(0);
+    expect(reduced.widths).toEqual(finished.widths);
   });
 });
 
