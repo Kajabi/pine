@@ -244,7 +244,7 @@ describe('pds-datepicker', () => {
       expect(shadow.querySelectorAll('[role="grid"][aria-multiselectable="true"]')).toHaveLength(2);
       // Previous on the first month, next on the last.
       expect(shadow.querySelectorAll('.pds-datepicker__nav')).toHaveLength(2);
-      expect(shadow.querySelector('.pds-datepicker__selection')?.textContent).toBe('2026-09-13 – 2026-10-13');
+      expect(shadow.querySelector('.pds-datepicker__selection [aria-live]')?.textContent).toBe('2026-09-13 – 2026-10-13');
 
       const cell = (iso: string) => shadow.querySelector(`[data-date="${iso}"]`) as HTMLElement;
       expect(cell('2026-09-13').classList.contains('pds-datepicker__day--selected')).toBe(true);
@@ -254,6 +254,42 @@ describe('pds-datepicker', () => {
       expect(cell('2026-10-13').getAttribute('aria-selected')).toBe('true');
       expect(cell('2026-10-14').getAttribute('aria-selected')).toBeNull();
       expect(cell('2026-10-13').getAttribute('tabindex')).toBe('0');
+    });
+
+    it('shows the start and end as buttons in the footer, neither marked once both are picked', async () => {
+      const page = await newSpecPage({
+        components: [PdsDatepicker, PdsInput],
+        html: `<pds-datepicker component-id="period" range label="Period" locale="en-US" value="2026-09-13/2026-10-13"></pds-datepicker>`,
+      });
+
+      await (page.root as HTMLPdsDatepickerElement).open();
+      await page.waitForChanges();
+
+      const ends = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-toggle'));
+      expect(ends.map((end) => [end.textContent, end.getAttribute('aria-label'), end.getAttribute('aria-pressed')])).toEqual([
+        ['2026-09-13', 'Start date, 2026-09-13', 'false'],
+        ['2026-10-13', 'End date, 2026-10-13', 'false'],
+      ]);
+      expect(ends.some((end) => end.classList.contains('pds-datepicker__range-toggle--empty'))).toBe(false);
+    });
+
+    it('marks the start of an empty range, showing each end by its label until it is picked', async () => {
+      const page = await newSpecPage({
+        components: [PdsDatepicker, PdsInput],
+        html: `<pds-datepicker component-id="period" range label="Period" locale="en-US" start-date-label="Fecha de inicio" end-date-label="Fecha de fin"></pds-datepicker>`,
+      });
+
+      await (page.root as HTMLPdsDatepickerElement).open();
+      await page.waitForChanges();
+
+      const [start, end] = Array.from((cal(page) as ShadowRoot).querySelectorAll('.pds-datepicker__range-toggle'));
+      expect([start.textContent, start.getAttribute('aria-label'), start.getAttribute('aria-pressed')]).toEqual([
+        'Fecha de inicio',
+        'Fecha de inicio',
+        'true',
+      ]);
+      expect([end.textContent, end.getAttribute('aria-pressed'), end.hasAttribute('disabled')]).toEqual(['Fecha de fin', 'false', true]);
+      expect([start, end].every((button) => button.classList.contains('pds-datepicker__range-toggle--empty'))).toBe(true);
     });
 
     it('lists the presets and Custom range, marking the one the range matches', async () => {

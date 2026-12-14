@@ -140,6 +140,14 @@ Range.args = {
   range: true,
 };
 
+export const RangeChangingOneEnd = BaseTemplate.bind({});
+RangeChangingOneEnd.args = {
+  componentId: 'pds-datepicker-range-ends-example',
+  label: 'Period',
+  range: true,
+  value: '2026-11-09/2026-12-09',
+};
+
 export const RangeWithPresets = BaseTemplate.bind({});
 RangeWithPresets.args = {
   componentId: 'pds-datepicker-range-presets-example',

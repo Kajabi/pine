@@ -1291,6 +1291,11 @@ export namespace Components {
          */
         "disabled"?: boolean;
         /**
+          * Accessible label for the end date's button in the footer, in range mode. It shows in place of the date until the end is picked.
+          * @default 'End date'
+         */
+        "endDateLabel": string;
+        /**
           * Accessible label for the end time, in range mode with the time picker.
           * @default 'End time'
          */
@@ -1447,6 +1452,11 @@ export namespace Components {
           * @default false
          */
         "showDropdowns": boolean;
+        /**
+          * Accessible label for the start date's button in the footer, in range mode. It shows in place of the date until the start is picked.
+          * @default 'Start date'
+         */
+        "startDateLabel": string;
         /**
           * Accessible label for the start time, in range mode with the time picker.
           * @default 'Start time'
@@ -5341,6 +5351,11 @@ declare namespace LocalJSX {
          */
         "disabled"?: boolean;
         /**
+          * Accessible label for the end date's button in the footer, in range mode. It shows in place of the date until the end is picked.
+          * @default 'End date'
+         */
+        "endDateLabel"?: string;
+        /**
           * Accessible label for the end time, in range mode with the time picker.
           * @default 'End time'
          */
@@ -5505,6 +5520,11 @@ declare namespace LocalJSX {
           * @default false
          */
         "showDropdowns"?: boolean;
+        /**
+          * Accessible label for the start date's button in the footer, in range mode. It shows in place of the date until the start is picked.
+          * @default 'Start date'
+         */
+        "startDateLabel"?: string;
         /**
           * Accessible label for the start time, in range mode with the time picker.
           * @default 'Start time'
@@ -7579,6 +7599,7 @@ declare namespace LocalJSX {
         "componentId": string;
         "customRangeLabel": string;
         "disabled": boolean;
+        "endDateLabel": string;
         "endTimeLabel": string;
         "errorMessage": string;
         "firstDayOfWeek": number;
@@ -7612,6 +7633,7 @@ declare namespace LocalJSX {
         "readonly": boolean;
         "required": boolean;
         "showDropdowns": boolean;
+        "startDateLabel": string;
         "startTimeLabel": string;
         "timePicker": boolean;
         "timeLabel": string;

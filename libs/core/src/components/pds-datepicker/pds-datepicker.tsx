@@ -181,6 +181,12 @@ export class PdsDatepicker {
   @Prop() disabled?: boolean;
 
   /**
+   * Accessible label for the end date's button in the footer, in range mode. It shows in place of
+   * the date until the end is picked.
+   */
+  @Prop() endDateLabel = 'End date';
+
+  /**
    * Accessible label for the end time, in range mode with the time picker.
    */
   @Prop() endTimeLabel = 'End time';
@@ -375,6 +381,12 @@ export class PdsDatepicker {
   @Prop() showDropdowns = false;
 
   /**
+   * Accessible label for the start date's button in the footer, in range mode. It shows in place of
+   * the date until the start is picked.
+   */
+  @Prop() startDateLabel = 'Start date';
+
+  /**
    * Accessible label for the start time, in range mode with the time picker.
    */
   @Prop() startTimeLabel = 'Start time';
@@ -452,6 +464,12 @@ export class PdsDatepicker {
    */
   @State() draftStart = '';
   @State() draftEnd = '';
+
+  /**
+   * Range mode: the end of the range the next picked day sets, marked in the footer. `null` once
+   * the range is complete, when the next day starts a new one.
+   */
+  @State() nextPick: 'start' | 'end' | null = 'start';
 
   /**
    * Range mode: the key of the preset the draft was last picked as, or the applied one. It counts
@@ -733,11 +751,20 @@ export class PdsDatepicker {
   /** Loads the committed value into the draft the calendar edits. */
   private loadDraft(parts: DateTimeValue[] | null) {
     const [start, end] = parts ?? [];
-    this.draftStart = start ? toIsoDate(start.date) : '';
-    this.draftEnd = this.isRange && end ? toIsoDate(end.date) : '';
+    this.setDraft(start ? toIsoDate(start.date) : '', this.isRange && end ? toIsoDate(end.date) : '');
     this.draftPreset = this.pickedPreset ?? this.preset ?? '';
     this.startTime = start?.time ?? DEFAULT_START_TIME;
     this.endTime = end?.time ?? DEFAULT_END_TIME;
+  }
+
+  /**
+   * Sets the dates the calendar edits. The next picked day sets the start of an empty range and the
+   * end of one with only a start; with both set, it starts a new range.
+   */
+  private setDraft(start: string, end: string) {
+    this.draftStart = start;
+    this.draftEnd = end;
+    this.nextPick = !start ? 'start' : end ? null : 'end';
     this.previewDate = '';
   }
 
@@ -813,25 +840,40 @@ export class PdsDatepicker {
   }
 
   /**
-   * The first pick starts a range and the second ends it. A day before the start moves the start,
-   * and a pick after a finished range starts a new one.
+   * Sets the end `nextPick` names and keeps the other. Otherwise the day starts a range and its end
+   * is next: with nothing next, or when the day would put the end before the start.
    */
   private pickRangeDay(date: Date) {
     const start = parseIsoDate(this.draftStart);
+    const end = parseIsoDate(this.draftEnd);
     const iso = toIsoDate(date);
 
-    if (!start || this.draftEnd) {
-      this.draftStart = iso;
-      this.draftEnd = '';
-    } else if (date < start) {
-      this.draftStart = iso;
+    if (this.nextPick === 'end' && start && date >= start) {
+      this.setDraft(this.draftStart, iso);
+    } else if (this.nextPick === 'start' && end && date <= end) {
+      this.setDraft(iso, this.draftEnd);
     } else {
-      this.draftEnd = iso;
+      this.setDraft(iso, '');
     }
-    this.previewDate = '';
     this.activeDate = iso;
-    if (this.draftEnd && this.appliesOnPick) this.onApply();
+    if (!this.nextPick && this.appliesOnPick) this.onApply();
   }
+
+  /**
+   * A date in the footer: its end is the one the next pick sets, and its month comes into view. On a
+   * complete range, clicking the marked one again unmarks it, so the next pick starts a new range.
+   */
+  private onRangeEndClick = (event: MouseEvent) => {
+    const button = event.currentTarget as HTMLElement;
+    const which = button.dataset.end === 'end' ? 'end' : 'start';
+    const complete = !!this.draftStart && !!this.draftEnd;
+    this.nextPick = this.nextPick === which && complete ? null : which;
+    this.previewDate = '';
+    const day = this.nextPick && parseIsoDate(which === 'end' ? this.draftEnd : this.draftStart);
+    if (day) this.showDate(clampDate(day, this.minDate, this.maxDate));
+    // Safari doesn't focus a clicked button; keep focus in the dialog for Escape and the Tab trap.
+    button.focus();
+  };
 
   /** Sets the value from the user, emitting the change event when it differs. */
   private commitValue(next: string, detail: Omit<DatepickerChangeEventDetail, 'value'> = {}) {
@@ -943,10 +985,8 @@ export class PdsDatepicker {
   }
 
   private onPresetClick = (event: MouseEvent, preset: ResolvedPreset) => {
-    this.draftStart = toIsoDate(preset.start);
-    this.draftEnd = toIsoDate(preset.end);
+    this.setDraft(toIsoDate(preset.start), toIsoDate(preset.end));
     this.draftPreset = preset.key;
-    this.previewDate = '';
     if (this.appliesOnPick && !this.presetByArrow) {
       this.onApply();
       return;
@@ -1485,10 +1525,22 @@ export class PdsDatepicker {
   };
 
   private onGridPointerOver = (event: PointerEvent) => {
-    if (!this.isRange || !this.draftStart || this.draftEnd) return;
+    if (!this.isRange || !this.keptEnd()) return;
     const date = this.dayFromEvent(event);
     const iso = date && toIsoDate(date);
     if (iso && iso !== this.previewDate) this.previewDate = iso;
+  };
+
+  /**
+   * The preview follows the pointer and the keyboard in the months. Leaving them shows the draft
+   * again, unless the pointer leaves with focus still on a day: the preview goes back to that day.
+   */
+  private onGridLeave = (event: PointerEvent | FocusEvent) => {
+    const next = event.relatedTarget as Element | null;
+    if (next?.closest?.('.pds-datepicker__grid')) return;
+    const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot | Document;
+    const focusOnDay = event.type === 'pointerleave' && !!root.activeElement?.closest('.pds-datepicker__grid');
+    this.previewDate = focusOnDay ? this.activeDate : '';
   };
 
   /**
@@ -1554,14 +1606,24 @@ export class PdsDatepicker {
     return `${this.triggerLabel}, ${dates.join(RANGE_SEPARATOR)}`;
   }
 
-  /** The range to highlight: the chosen one, or the start to the previewed day while picking the end. */
+  /**
+   * The range to highlight: the chosen one, or the previewed day against the end the next pick
+   * keeps. A day on the wrong side of that end previews no band, as picking it starts a new range.
+   */
   private highlightedRange(): [Date | null, Date | null] {
     const start = parseIsoDate(this.draftStart);
     const end = parseIsoDate(this.draftEnd);
-    if (!start || end) return [start, end];
-
     const preview = parseIsoDate(this.previewDate);
-    return [start, preview && preview > start ? preview : null];
+    if (preview && start && this.nextPick === 'end') return [start, preview > start ? preview : null];
+    if (preview && end && this.nextPick === 'start') return [preview < end ? preview : null, end];
+    return [start, end];
+  }
+
+  /** Range mode: the end the next pick keeps, which a hovered day is previewed against. */
+  private keptEnd(): string {
+    if (this.nextPick === 'end') return this.draftStart;
+    if (this.nextPick === 'start') return this.draftEnd;
+    return '';
   }
 
   /** The day shown as selected: the draft, which opens as the committed day and follows typing. */
@@ -1690,6 +1752,8 @@ export class PdsDatepicker {
           onKeyDown={this.onGridKeyDown}
           onClick={this.onGridClick}
           onPointerOver={this.onGridPointerOver}
+          onPointerLeave={this.onGridLeave}
+          onFocusout={this.onGridLeave}
         >
           {!this.monthDay && (
             <thead>
@@ -1909,15 +1973,54 @@ export class PdsDatepicker {
     return parts.map((part) => toFieldText(part, format, locale)).join(RANGE_SEPARATOR);
   }
 
+  /** One end of the range in the footer: a button that makes it the end the next pick sets. */
+  private renderRangeEnd(which: 'start' | 'end', label: string, text: string | undefined) {
+    return (
+      <button
+        type="button"
+        class={{ 'pds-datepicker__range-toggle': true, 'pds-datepicker__range-toggle--empty': !text }}
+        data-end={which}
+        aria-pressed={this.nextPick === which ? 'true' : 'false'}
+        aria-label={text ? `${label}, ${text}` : label}
+        disabled={which === 'end' && !this.draftStart}
+        onClick={this.onRangeEndClick}
+      >
+        {text || label}
+      </button>
+    );
+  }
+
+  /** The range's start and end in the footer, with the range announced as it changes. */
+  private renderRangeEnds(parts: DateTimeValue[] | null) {
+    const format = this.resolvedFormat;
+    const locale = this.resolvedLocale;
+    const start = parts ? toFieldText(parts[0], format, locale) : undefined;
+    const end = parts && this.draftEnd ? toFieldText(parts[1], format, locale) : undefined;
+
+    return (
+      <div class="pds-datepicker__selection pds-datepicker__selection--range">
+        {this.renderRangeEnd('start', this.startDateLabel, start)}
+        <span aria-hidden="true">{RANGE_SEPARATOR.trim()}</span>
+        {this.renderRangeEnd('end', this.endDateLabel, end)}
+        <span class="visually-hidden" aria-live="polite">
+          {start ? `${start}${RANGE_SEPARATOR}${end ?? ''}` : ''}
+        </span>
+      </div>
+    );
+  }
+
   private renderFooter() {
     const parts = this.draftParts();
-    const selection = this.selectionText();
 
     return (
       <div class="pds-datepicker__footer">
-        <span class="pds-datepicker__selection" aria-live="polite">
-          {selection}
-        </span>
+        {this.isRange ? (
+          this.renderRangeEnds(parts)
+        ) : (
+          <span class="pds-datepicker__selection" aria-live="polite">
+            {this.selectionText()}
+          </span>
+        )}
         <div class="pds-datepicker__actions">
           <button type="button" class="pds-datepicker__action" onClick={this.onCancel}>
             {this.clearable ? this.clearLabel : this.cancelLabel}
