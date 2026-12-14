@@ -377,8 +377,8 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail`
-   * has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`.
-   * `item` is a shallow copy of the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
+   * has the option's value as `value` and a shallow copy of its `options` entry or `async-url` result as `item`
+   * (`{ id, text }` for a slotted `<option>`), or an empty string and `null` after `clear()`.
    *
    * A native `change` event also fires from the component right after this one, except for `clear()` or a pick of
    * the option already selected, so a `change` listener on the component, its form or the document hears it as it
@@ -2736,8 +2736,8 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Clears the selected value and resets the component. Works while disabled too, as setting a
-   * native control's value from script does. Emits `pdsComboboxChange` with an empty `value` when
-   * something was selected or typed.
+   * native control's value from script does. Emits `pdsComboboxChange` with an empty `value` and a
+   * `null` `item` when something was selected or typed.
    */
   @Method()
   async clear() {
@@ -3173,7 +3173,7 @@ export class PdsCombobox implements BasePdsProps {
     this.pdsComboboxChange.emit({
       value: option.value,
       // Copied because the list is rebuilt from these objects.
-      item: item !== undefined ? { ...item } : { id: option.value, text: this.getOptionLabel(option) },
+      item: item !== undefined ? { ...item, id: item.id, text: item.text } : { id: option.value, text: this.getOptionLabel(option) },
     });
     if (changed) emitNativeChange(this.el);
   }
