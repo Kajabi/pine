@@ -7024,6 +7024,17 @@ describe('pdsComboboxChange detail', () => {
     expect(details[0].item).toEqual(options[1]);
   });
 
+  it('carries the new entry when options are replaced', async () => {
+    const { page, root, details } = await renderWithOptions();
+    const replaced = people().map(person => ({ ...person, email: `new.${person.email}` }));
+    root.options = replaced;
+    await page.waitForChanges();
+
+    await pick(page, 'Grace Hopper');
+
+    expect(details).toEqual([{ value: '2', item: replaced[1] }]);
+  });
+
   it('carries the id and text of an option whose class defines them as getters', async () => {
     class PersonOption {
       person: { key: number; name: string };
