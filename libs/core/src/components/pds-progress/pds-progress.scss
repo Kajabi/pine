@@ -12,10 +12,6 @@
   0% {
     width: 0
   }
-
-  100% {
-    width: var(--sizing-progress-bar-width);
-  }
 }
 
 .pds-progress {
@@ -29,10 +25,12 @@
   width: 100%;
 }
 
-:host(.is-animated) progress,
-:host(.is-animated) progress::-webkit-progress-bar {
-  animation: progressBar 3s ease;
-  animation-fill-mode: forwards;
+@media (prefers-reduced-motion: no-preference) {
+  :host(.is-animated) progress,
+  :host(.is-animated) progress::-webkit-progress-bar {
+    animation: progressBar 3s ease;
+    animation-fill-mode: forwards;
+  }
 }
 
 progress,
