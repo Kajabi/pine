@@ -57,21 +57,28 @@ describe('pds-progress animated', () => {
   ];
 
   // getComputedStyle and getAnimations() can't see <progress>'s ::-webkit-progress-bar, so CDP measures it.
-  // A playbackRate of 0 holds any running animation at its first frame.
   const loadBar = async (attributes: string, { animated = true, reduce = false, finish = false } = {}) => {
     const page = await newE2EPage();
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }]);
     const cdp = await page.createCDPSession();
-    await cdp.send('Animation.enable');
-    await cdp.send('Animation.setPlaybackRate', { playbackRate: finish ? 1000 : 0 });
     await page.setContent(
       `<pds-progress component-id="animated" label="Uploading" percent="50"${animated ? ' animated' : ''} ${attributes}></pds-progress>`,
     );
     if (finish) {
+      await cdp.send('Animation.enable');
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 1000 });
       await page.waitForFunction(() => {
         const animations = document.querySelector('pds-progress')!.shadowRoot!.getAnimations();
         return animations.length > 0 && animations.every((animation) => animation.playState === 'finished');
       }, { timeout: 3000 });
+    } else {
+      // The track is a percentage of the bar, so holding the bar's own animation at its first frame holds both.
+      await page.$eval('pds-progress', (host) =>
+        host.shadowRoot!.getAnimations().forEach((animation) => {
+          animation.pause();
+          animation.currentTime = 0;
+        }),
+      );
     }
 
     const animation = await page.$eval('pds-progress', (host) => {
