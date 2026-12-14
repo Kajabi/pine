@@ -378,7 +378,7 @@ export class PdsCombobox implements BasePdsProps {
   /**
    * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail`
    * has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`.
-   * `item` is the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
+   * `item` is a copy of the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
    *
    * A native `change` event also fires from the component right after this one, except for `clear()` or a pick of
    * the option already selected, so a `change` listener on the component, its form or the document hears it as it
@@ -3169,9 +3169,11 @@ export class PdsCombobox implements BasePdsProps {
 
     this.isOpen = false;
     this.clearExpandFilterList();
+    const item = this.optionItems.get(option);
     this.pdsComboboxChange.emit({
       value: option.value,
-      item: this.optionItems.get(option) ?? { id: option.value, text: this.getOptionLabel(option) },
+      // A copy: the list is rebuilt from these objects, so a listener changing one would change the options shown.
+      item: item ? { ...item } : { id: option.value, text: this.getOptionLabel(option) },
     });
     if (changed) emitNativeChange(this.el);
   }
