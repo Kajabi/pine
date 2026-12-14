@@ -6959,14 +6959,13 @@ describe('pdsComboboxChange detail', () => {
     ) as unknown as typeof fetch;
   };
 
-  it('carries the option a click picks from options, as the same object with its extra fields', async () => {
+  it('carries the option a click picks from options, with its extra fields', async () => {
     const options = people();
     const { page, details } = await renderWithOptions(options);
 
     await pick(page, 'Grace Hopper');
 
     expect(details).toEqual([{ value: '2', item: options[1] }]);
-    expect(details[0].item).toBe(options[1]);
   });
 
   it('carries the option Enter picks from options', async () => {
@@ -7001,12 +7000,9 @@ describe('pdsComboboxChange detail', () => {
   it('carries the option formatResult returned for an async-url result', async () => {
     respondWith([{ productId: 7, name: 'Course', price: '$10' }]);
     const { page, root, details } = await render('async-url="/api/products"');
-    const formatted: ComboboxOption[] = [];
     root.formatResult = (raw: unknown) => {
       const product = raw as { productId: number; name: string };
-      const option = { id: product.productId, text: product.name, product };
-      formatted.push(option);
-      return option;
+      return { id: product.productId, text: product.name, product };
     };
     await page.rootInstance.fetchOptions('', 1);
     await page.waitForChanges();
@@ -7016,7 +7012,6 @@ describe('pdsComboboxChange detail', () => {
     expect(details).toEqual([
       { value: '7', item: { id: 7, text: 'Course', product: { productId: 7, name: 'Course', price: '$10' } } },
     ]);
-    expect(details[0].item).toBe(formatted[0]);
   });
 
   it('carries the option clicked when another option shares its id', async () => {
@@ -7028,7 +7023,34 @@ describe('pdsComboboxChange detail', () => {
 
     await pick(page, 'Ada Lovelace (guest)');
 
-    expect(details[0].item).toBe(options[1]);
+    expect(details[0].item).toEqual(options[1]);
+  });
+
+  it('keeps the options listed as they were when a listener changes the item', async () => {
+    let results = [
+      { id: 'ada', text: 'Ada Lovelace' },
+      { id: 'grace', text: 'Grace Hopper' },
+    ];
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ results, totalCount: 3 }) }),
+    ) as unknown as typeof fetch;
+    const { page, details } = await render('async-url="/api/people"');
+    await page.rootInstance.fetchOptions('', 1);
+    await page.waitForChanges();
+    await pick(page, 'Grace Hopper');
+
+    Object.assign(details[0].item!, { id: 'changed', text: 'Changed' });
+    results = [{ id: 'katherine', text: 'Katherine Johnson' }];
+    await page.rootInstance.fetchOptions('', 2);
+    await page.waitForChanges();
+
+    const { optionEls, selectedOption } = page.rootInstance;
+    expect(optionEls.map((option: HTMLOptionElement) => [option.value, option.textContent])).toEqual([
+      ['ada', 'Ada Lovelace'],
+      ['grace', 'Grace Hopper'],
+      ['katherine', 'Katherine Johnson'],
+    ]);
+    expect(optionEls).toContain(selectedOption);
   });
 
   // Mock-doc gives a slotted <option> no `value`, so this picks a stand-in the way a slotted option is picked.
