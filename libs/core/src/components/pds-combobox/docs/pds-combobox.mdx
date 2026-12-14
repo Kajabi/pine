@@ -1971,7 +1971,7 @@ export function UserSearch() {
 
 #### Reading the Picked Option
 
-`pdsComboboxChange` gives back the whole option that was picked, not only its value, so data that came with a result, such as an email address or a price, can be shown once it's picked without keeping your own copy. `event.detail.item` is a copy of the option as the `options` entry, the `async-url` result or the object `formatResult` returned, with every field it has, so changing it doesn't change the options listed. A slotted `<option>` gives `{ id, text }`, its `value` and label, and `clear()` gives `null`. Setting `value` from script emits no event, so it gives no `item`.
+`pdsComboboxChange` gives back the whole option that was picked, not only its value, so data that came with a result, such as an email address or a price, can be shown once it's picked without keeping your own copy. `event.detail.item` is a shallow copy of the `options` entry, `async-url` result or `formatResult` return, with all its fields: setting a field on it doesn't change the options listed, but nested objects such as `badge` are shared. A slotted `<option>` gives `{ id, text }`, its `value` and label, and `clear()` gives `null`. Setting `value` from script emits no event, so there's no `item` for it.
 
 On the web component, read it in the event listener:
 
