@@ -1,6 +1,7 @@
 import { newSpecPage, SpecPage } from '@stencil/core/testing';
 import { PdsChip } from '../../pds-chip/pds-chip';
 import { PdsModal } from '../../pds-modal/pds-modal';
+import { ComboboxChangeEventDetail, ComboboxOption } from '../combobox-interface';
 import { PdsCombobox } from '../pds-combobox';
 
 // Spied on through the required module, the object the component reads `autoUpdate` from at call time.
@@ -764,7 +765,7 @@ describe('pds-combobox', () => {
     expect(component.value).toBe('cat'); // Should be actual option value
     expect(component.displayText).toBe('Cat'); // Should be display text
     expect(component.isOpen).toBe(false);
-    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'cat' });
+    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'cat', item: { id: 'cat', text: 'Cat' } });
   });
 
   it('handles Space key to select option', async () => {
@@ -792,7 +793,7 @@ describe('pds-combobox', () => {
     expect(component.value).toBe('dog'); // Should be actual option value
     expect(component.displayText).toBe('Dog'); // Should be display text
     expect(component.isOpen).toBe(false);
-    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'dog' });
+    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'dog', item: { id: 'dog', text: 'Dog' } });
   });
 
   it('handles Escape key to close dropdown', async () => {
@@ -1085,7 +1086,7 @@ describe('pds-combobox', () => {
     component.optionEls = [mockOption];
     component.handleOptionClick(mockOption);
 
-    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'cat' });
+    expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'cat', item: { id: 'cat', text: 'Cat' } });
   });
 
   it('sets focus on input when setFocus method is called', async () => {
@@ -2075,7 +2076,7 @@ describe('pds-combobox', () => {
       await page.waitForChanges();
 
       expect(changeSpy).toHaveBeenCalledTimes(1);
-      expect(changeSpy).toHaveBeenCalledWith({ value: '' });
+      expect(changeSpy).toHaveBeenCalledWith({ value: '', item: null });
     });
 
     it('clear does not emit pdsComboboxChange when nothing was selected', async () => {
@@ -2110,7 +2111,7 @@ describe('pds-combobox', () => {
 
       expect(component.displayText).toBe('');
       expect(changeSpy).toHaveBeenCalledTimes(1);
-      expect(changeSpy).toHaveBeenCalledWith({ value: '' });
+      expect(changeSpy).toHaveBeenCalledWith({ value: '', item: null });
     });
 
     it('clear restores the placeholder in the button trigger', async () => {
@@ -6916,6 +6917,158 @@ describe('native change event', () => {
 
     expect(pdsChange).toHaveBeenCalled();
     expect(change).not.toHaveBeenCalled();
+  });
+});
+
+describe('pdsComboboxChange detail', () => {
+  const people = () => [
+    { id: 1, text: 'Ada Lovelace', email: 'ada@example.com' },
+    { id: 2, text: 'Grace Hopper', email: 'grace@example.com' },
+  ];
+
+  const render = async (attributes = '') => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="people" label="People" ${attributes}></pds-combobox>`,
+    });
+    const details: ComboboxChangeEventDetail[] = [];
+    page.root!.addEventListener('pdsComboboxChange', event => details.push((event as CustomEvent<ComboboxChangeEventDetail>).detail));
+    return { page, root: page.root as HTMLPdsComboboxElement, details };
+  };
+
+  const renderWithOptions = async (options: ComboboxOption[]) => {
+    const rendered = await render();
+    rendered.root.options = options;
+    await rendered.page.waitForChanges();
+    return rendered;
+  };
+
+  const pick = async (page: SpecPage, text: string) => {
+    await (page.root as HTMLPdsComboboxElement).open();
+    await page.waitForChanges();
+    const option = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      el => el.textContent?.trim() === text,
+    );
+    option!.click();
+    await page.waitForChanges();
+  };
+
+  const respondWith = (results: unknown[]) => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ results }) }),
+    ) as unknown as typeof fetch;
+  };
+
+  it('carries the option a click picks from options, as the same object with its extra fields', async () => {
+    const options = people();
+    const { page, details } = await renderWithOptions(options);
+
+    await pick(page, 'Grace Hopper');
+
+    expect(details).toEqual([{ value: '2', item: options[1] }]);
+    expect(details[0].item).toBe(options[1]);
+  });
+
+  it('carries the option Enter picks from options', async () => {
+    const options = people();
+    const { page, root, details } = await renderWithOptions(options);
+    const input = page.root!.shadowRoot!.querySelector('input')!;
+
+    await root.open();
+    await page.waitForChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    await page.waitForChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    await page.waitForChanges();
+
+    expect(details).toEqual([{ value: '2', item: options[1] }]);
+  });
+
+  it('carries an async-url result with the fields the response gave it', async () => {
+    respondWith([
+      { id: 7, text: 'Course', price: '$10' },
+      { id: 8, text: 'Coaching', price: '$20' },
+    ]);
+    const { page, details } = await render('async-url="/api/products"');
+    await page.rootInstance.fetchOptions('', 1);
+    await page.waitForChanges();
+
+    await pick(page, 'Coaching');
+
+    expect(details).toEqual([{ value: '8', item: { id: 8, text: 'Coaching', price: '$20' } }]);
+  });
+
+  it('carries the option formatResult returned for an async-url result', async () => {
+    respondWith([{ productId: 7, name: 'Course', price: '$10' }]);
+    const { page, root, details } = await render('async-url="/api/products"');
+    const formatted: ComboboxOption[] = [];
+    root.formatResult = (raw: unknown) => {
+      const product = raw as { productId: number; name: string };
+      const option = { id: product.productId, text: product.name, product };
+      formatted.push(option);
+      return option;
+    };
+    await page.rootInstance.fetchOptions('', 1);
+    await page.waitForChanges();
+
+    await pick(page, 'Course');
+
+    expect(details).toEqual([
+      { value: '7', item: { id: 7, text: 'Course', product: { productId: 7, name: 'Course', price: '$10' } } },
+    ]);
+    expect(details[0].item).toBe(formatted[0]);
+  });
+
+  it('carries the option clicked when another option shares its id', async () => {
+    const options = [
+      { id: 1, text: 'Ada Lovelace', group: 'Staff', role: 'admin' },
+      { id: 1, text: 'Ada Lovelace (guest)', group: 'Guests', role: 'guest' },
+    ];
+    const { page, details } = await renderWithOptions(options);
+
+    await pick(page, 'Ada Lovelace (guest)');
+
+    expect(details[0].item).toBe(options[1]);
+  });
+
+  // Mock-doc gives a slotted <option> no `value`, so this picks a stand-in the way a slotted option is picked.
+  it('carries the id and text of a slotted option', async () => {
+    const { page, details } = await render();
+    const option = createMockOption('dog', 'Dog');
+    page.rootInstance.optionEls = [option];
+    page.rootInstance.allItems = [option];
+
+    page.rootInstance.handleOptionClick(option);
+    await page.waitForChanges();
+
+    expect(details).toEqual([{ value: 'dog', item: { id: 'dog', text: 'Dog' } }]);
+  });
+
+  it('carries the option again when the selected one is picked again', async () => {
+    const options = people();
+    const { page, details } = await renderWithOptions(options);
+
+    await pick(page, 'Grace Hopper');
+    await pick(page, 'Grace Hopper');
+
+    expect(details).toEqual([
+      { value: '2', item: options[1] },
+      { value: '2', item: options[1] },
+    ]);
+  });
+
+  it('carries a null item when clear() empties it', async () => {
+    const options = people();
+    const { page, root, details } = await renderWithOptions(options);
+    await pick(page, 'Grace Hopper');
+
+    await root.clear();
+    await page.waitForChanges();
+
+    expect(details).toEqual([
+      { value: '2', item: options[1] },
+      { value: '', item: null },
+    ]);
   });
 });
 
