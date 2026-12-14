@@ -378,7 +378,7 @@ export class PdsCombobox implements BasePdsProps {
   /**
    * Emitted when the user picks an option, even the one already selected, or when `clear()` empties it; `detail`
    * has the picked option's value and option as `value` and `item`, or an empty string and `null` after `clear()`.
-   * `item` is a copy of the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
+   * `item` is a shallow copy of the `options` entry or `async-url` result, or `{ id, text }` for a slotted `<option>`.
    *
    * A native `change` event also fires from the component right after this one, except for `clear()` or a pick of
    * the option already selected, so a `change` listener on the component, its form or the document hears it as it
@@ -536,7 +536,7 @@ export class PdsCombobox implements BasePdsProps {
    * the flyout and drill-in panels draw them in that order. Slotted markup is already in order.
    */
   private panelPositions = new WeakMap<Element, number>();
-  /** The `options` or `async-url` entry each option was built from, so options sharing an id each keep their own. */
+  /** Each option's source entry, keyed by element because options can share an id. */
   private optionItems = new WeakMap<HTMLOptionElement, ComboboxOption>();
   private panelSearchEl?: HTMLInputElement;
   /** With panel search, the options' list, which takes focus while a group is drilled into. */
@@ -3172,7 +3172,7 @@ export class PdsCombobox implements BasePdsProps {
     const item = this.optionItems.get(option);
     this.pdsComboboxChange.emit({
       value: option.value,
-      // A copy: the list is rebuilt from these objects, so a listener changing one would change the options shown.
+      // Copied because the list is rebuilt from these objects.
       item: item !== undefined ? { ...item } : { id: option.value, text: this.getOptionLabel(option) },
     });
     if (changed) emitNativeChange(this.el);
