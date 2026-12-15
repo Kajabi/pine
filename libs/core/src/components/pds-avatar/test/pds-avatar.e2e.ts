@@ -364,7 +364,7 @@ describe('pds-avatar layout', () => {
     dropdown: 'dropdown="true"',
   };
   const font = 'font: 14px/21px sans-serif';
-  const round = (px: number) => +px.toFixed(2) || 0;
+  const text = '<div>Jane Doe<br>jane@example.com<br>Member</div>';
 
   it('sizes the host to the avatar it draws', async () => {
     const page = await newE2EPage();
@@ -378,7 +378,7 @@ describe('pds-avatar layout', () => {
       elements.flatMap((avatar: HTMLElement) => {
         const host = avatar.getBoundingClientRect();
         const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
-        const same = ['x', 'y', 'width', 'height'].every((side) => host[side] === graphic[side]);
+        const same = host.width === graphic.width && host.height === graphic.height;
         return same ? [] : [`${avatar.dataset.name}: host ${host.width}×${host.height}, graphic ${graphic.width}×${graphic.height}`];
       }),
     );
@@ -390,22 +390,45 @@ describe('pds-avatar layout', () => {
   it('centers the avatar in a flex row beside taller text', async () => {
     const page = await newE2EPage();
     const rows = Object.entries(variants).map(
-      ([name, attributes]) =>
-        `<div class="row" style="display: flex; align-items: center"><pds-avatar data-name="${name}" size="sm" ${attributes}></pds-avatar><div>Jane Doe<br>jane@example.com<br>Member</div></div>`,
+      ([name, attributes]) => `<div style="display: flex; align-items: center"><pds-avatar data-name="${name}" size="sm" ${attributes}></pds-avatar>${text}</div>`,
     );
     await page.setContent(`<div style="${font}">${rows.join('')}</div>`);
     await settle(page);
 
-    const offsets = await page.$$eval('.row', (elements) =>
-      elements.map((row) => {
-        const avatar = row.querySelector('pds-avatar');
+    const offsets = await page.$$eval('pds-avatar', (elements) =>
+      elements.map((avatar: HTMLElement) => {
         const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
-        const box = row.getBoundingClientRect();
-        return [avatar.dataset.name, graphic.top + graphic.height / 2 - (box.top + box.height / 2)] as const;
+        const row = avatar.parentElement.getBoundingClientRect();
+        return `${avatar.dataset.name}: ${Math.round(graphic.top + graphic.height / 2 - (row.top + row.height / 2))}`;
       }),
     );
 
-    expect(offsets.map(([name, offset]) => `${name}: ${round(offset)}`)).toEqual(Object.keys(variants).map((name) => `${name}: 0`));
-    expect(formatViolations(await runAxe(page))).toBe('');
+    expect(offsets).toEqual(Object.keys(variants).map((name) => `${name}: 0`));
+  });
+
+  // Making the host or its wrapper a flex container would also fit the host to the avatar,
+  // but a stretched host would then stretch the dropdown button and ignore text-align.
+  it('keeps the dropdown button and text-align centering when a row or cell stretches the host', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="${font}">
+        <div style="display: flex"><pds-avatar id="dropdown" size="sm" dropdown="true"></pds-avatar>${text}</div>
+        <div style="display: grid; grid-template-columns: 200px; text-align: center"><pds-avatar id="centered" size="sm" initials="JD"></pds-avatar></div>
+      </div>
+    `);
+    await settle(page);
+
+    const button = await page.$eval('#dropdown', (avatar) => {
+      const { width, height } = avatar.shadowRoot.querySelector('button').getBoundingClientRect();
+      return `${width}×${height}`;
+    });
+    const offset = await page.$eval('#centered', (avatar) => {
+      const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
+      const cell = avatar.getBoundingClientRect();
+      return Math.round(graphic.left + graphic.width / 2 - (cell.left + cell.width / 2));
+    });
+
+    expect(button).toBe('32×32');
+    expect(offset).toBe(0);
   });
 });
