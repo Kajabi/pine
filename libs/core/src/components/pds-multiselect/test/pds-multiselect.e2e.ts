@@ -2695,9 +2695,8 @@ describe('multiselect async-url values named by slotted options', () => {
 
   // Holds every /api/offers fetch until answerOffers() runs. It's in place before the page loads, since the
   // multiselect fetches as it loads, and Stencil's setContent handler continues every request it intercepts.
-  const setUp = async (attributes: string) => {
-    const page = await newE2EPage();
-    await page.evaluateOnNewDocument(() => {
+  const holdOfferFetches = (page: Page) =>
+    page.evaluateOnNewDocument(() => {
       const win = window as unknown as TestWindow;
       const realFetch = window.fetch.bind(window);
       const held: ((body: string) => void)[] = [];
@@ -2711,6 +2710,10 @@ describe('multiselect async-url values named by slotted options', () => {
         );
       };
     });
+
+  const setUp = async (attributes: string) => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
     await page.setContent(`
       <form style="width: 360px">
         <pds-multiselect component-id="offers" label="Offers" name="offers" async-url="/api/offers" ${attributes}>
@@ -2792,6 +2795,33 @@ describe('multiselect async-url values named by slotted options', () => {
       () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__trigger-text')?.textContent === 'VIP',
     );
 
+    expect(await offerFetches(page)).toBeGreaterThan(0);
+  });
+
+  it('names a value from an option a wrapper forwards through its own slot while the first fetch is held', async () => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
+    await page.setContent('<offers-picker><option value="5">VIP</option></offers-picker>');
+    await page.evaluate(() => {
+      customElements.define(
+        'offers-picker',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <pds-multiselect component-id="offers" label="Offers" async-url="/api/offers" value='["5"]'><slot></slot></pds-multiselect>`;
+          }
+        },
+      );
+    });
+
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('offers-picker')!
+          .shadowRoot!.querySelector('pds-multiselect')
+          ?.shadowRoot?.querySelector('.pds-multiselect__trigger-text')?.textContent === 'VIP',
+    );
     expect(await offerFetches(page)).toBeGreaterThan(0);
   });
 });
