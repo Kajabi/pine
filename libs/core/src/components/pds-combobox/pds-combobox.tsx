@@ -537,7 +537,7 @@ export class PdsCombobox implements BasePdsProps {
   private panelPositions = new WeakMap<Element, number>();
   /** Each option's source entry, keyed by element because options can share an id. */
   private optionItems = new WeakMap<HTMLOptionElement, ComboboxOption>();
-  private namedBySlot = new WeakSet<HTMLOptionElement>();
+  private namedBySlot = new WeakMap<HTMLOptionElement, string>();
   private panelSearchEl?: HTMLInputElement;
   /** With panel search, the options' list, which takes focus while a group is drilled into. */
   private panelTreeEl?: HTMLElement;
@@ -600,6 +600,13 @@ export class PdsCombobox implements BasePdsProps {
       this.stopBodyPortalAutoUpdate();
       this.startBodyPortalAutoUpdate();
     }
+    // An option added inside an optgroup, or while out of the page, fires no slotchange, so
+    // async-url names `value` from it here.
+    if (typeof MutationObserver !== 'undefined') {
+      this.observer ??= new MutationObserver(() => this.nameValueFromSlot());
+      this.observer.observe(this.el, { childList: true, subtree: true });
+    }
+    this.nameValueFromSlot();
   }
 
   /**
@@ -1597,20 +1604,34 @@ export class PdsCombobox implements BasePdsProps {
 
   /** With `async-url`, names a `value` no selected option has from a slotted option, until a fetch returns it. */
   private nameValueFromSlot() {
-    if (!this.asyncUrl || !this.value || this.selectedOption?.value === this.value) return;
+    const selected = this.selectedOption;
+    if (!this.asyncUrl || (selected?.value ?? '') === this.value) return;
     const option = this.slottedElements()
       .flatMap(el => (el.tagName === 'OPTGROUP' ? Array.from(el.children) : [el]))
       .find(el => el.tagName === 'OPTION' && (el as HTMLOptionElement).value === this.value) as HTMLOptionElement | undefined;
-    if (option === undefined) return;
-    this.namedBySlot.add(option);
+    if (!this.value || option === undefined) {
+      // A name rendered for an earlier value doesn't name this one. Once loaded, dropping it also
+      // empties `value` through the selection's watcher, so the new value is set back.
+      if (selected !== null && this.namedBySlot.has(selected)) {
+        const value = this.value;
+        this.setSelectedOption(null);
+        this.displayText = '';
+        this.value = value;
+      }
+      return;
+    }
+    const typed = selected === null ? this.displayText : '';
+    const name = this.getOptionLabel(option);
+    this.namedBySlot.set(option, name);
     this.setSelectedOption(option);
-    this.displayText = this.getOptionLabel(option);
+    // Text typed while nothing was selected stays until focus leaves, as it does over a selection.
+    this.displayText = typed === '' ? name : typed;
   }
 
   /** The field shows a slotted option's name, not typed text: no search, and a fetched name replaces it. */
   private get showsSlottedName(): boolean {
     const option = this.selectedOption;
-    return option !== null && this.namedBySlot.has(option) && this.displayText === this.getOptionLabel(option);
+    return option !== null && this.namedBySlot.has(option) && [this.namedBySlot.get(option), this.getOptionLabel(option)].includes(this.displayText);
   }
 
   // Get all elements from the slot. Before the first render there's no slot yet, so read the
