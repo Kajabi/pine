@@ -7584,6 +7584,44 @@ describe('pds-combobox async-url value named by a slotted option', () => {
     expect(input.value).toBe('Web');
   });
 
+  it.each(['9', ''])('drops the slotted name when `value` changes to %p, which no option names', async value => {
+    const { page, el, changeSpy } = await setUp({ value: '2' });
+    expect(inputTrigger.shown(el)).toBe('Webinar');
+
+    el.value = value;
+    await page.waitForChanges();
+
+    expect(inputTrigger.shown(el)).toBe('');
+    expect(el.value).toBe(value);
+    expect(await el.getSelectedValue()).toBeNull();
+    expect(changeSpy).not.toHaveBeenCalled();
+  });
+
+  it("treats the rendered name as a name, not a search, after the option's text changes", async () => {
+    const { page, el } = await setUp({ value: '2' });
+    Array.from(el.querySelectorAll('option')).find(option => option.value === '2')!.textContent = 'Webinar (live)';
+
+    await open(page);
+    expect(fetchedPages()).toEqual([':1']);
+    await answerLatest(page, [{ id: '2', text: 'Webinar (live)' }]);
+    await el.close();
+    await page.waitForChanges();
+
+    expect(inputTrigger.shown(el)).toBe('Webinar (live)');
+  });
+
+  it("treats the option's changed text as a name once leaving the field shows it", async () => {
+    const { page, el } = await setUp({ value: '2' });
+    Array.from(el.querySelectorAll('option')).find(option => option.value === '2')!.textContent = 'Webinar (live)';
+    el.shadowRoot!.querySelector('.pds-combobox')!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.createElement('div') }));
+    await page.waitForChanges();
+    expect(inputTrigger.shown(el)).toBe('Webinar (live)');
+
+    await open(page);
+
+    expect(fetchedPages()).toEqual([':1']);
+  });
+
   it('names a value set from script', async () => {
     const { page, el, changeSpy } = await setUp({});
 
@@ -7603,6 +7641,99 @@ describe('pds-combobox async-url value named by a slotted option', () => {
     await page.waitForChanges();
 
     expect(inputTrigger.shown(el)).toBe('Webinar');
+  });
+
+  describe('with a child observer', () => {
+    // Keeps each observer's callback and calls, since mock-doc has no MutationObserver.
+    class RecordingObserver {
+      static instances: RecordingObserver[] = [];
+      calls: string[] = [];
+      constructor(readonly callback: () => void) {
+        RecordingObserver.instances.push(this);
+      }
+      observe() {
+        this.calls.push('observe');
+      }
+      disconnect() {
+        this.calls.push('disconnect');
+      }
+    }
+
+    const original = globalThis.MutationObserver;
+    beforeEach(() => {
+      RecordingObserver.instances = [];
+      globalThis.MutationObserver = RecordingObserver as unknown as typeof MutationObserver;
+    });
+    afterEach(() => {
+      globalThis.MutationObserver = original;
+    });
+
+    const groupWithoutValue = (page: Page) => {
+      const group = page.doc.createElement('optgroup');
+      group.setAttribute('label', 'Live');
+      group.appendChild(makeOption(page, '1', 'Bestsellers'));
+      return [group];
+    };
+    const addValueToGroup = (page: Page, el: HTMLElement) => el.querySelector('optgroup')!.appendChild(makeOption(page, '2', 'Webinar'));
+    const reportMutations = () => RecordingObserver.instances.forEach(observer => observer.callback());
+
+    it.each(triggers)('names a value in the %s trigger from an option added inside an optgroup, without a change', async (_name, trigger) => {
+      const { page, el, changeSpy } = await setUp({ ...trigger.attributes, value: '2' }, groupWithoutValue);
+      expect(trigger.shown(el)).not.toBe('Webinar');
+
+      addValueToGroup(page, el);
+      reportMutations();
+      await page.waitForChanges();
+
+      expect(trigger.shown(el)).toBe('Webinar');
+      expect(el.value).toBe('2');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(changeSpy).not.toHaveBeenCalled();
+    });
+
+    it('stops observing while out of the page, and observes again with the same observer once back', async () => {
+      const { page, el } = await setUp({});
+      const calls = () => RecordingObserver.instances.map(observer => observer.calls);
+      expect(calls()).toEqual([['observe']]);
+
+      el.remove();
+      await page.waitForChanges();
+      expect(calls()).toEqual([['observe', 'disconnect']]);
+
+      page.body.appendChild(el);
+      await page.waitForChanges();
+      expect(calls()).toEqual([['observe', 'disconnect', 'observe']]);
+    });
+
+    it('names a value from an option added inside an optgroup while out of the page', async () => {
+      const { page, el } = await setUp({ value: '2' }, groupWithoutValue);
+
+      el.remove();
+      await page.waitForChanges();
+      addValueToGroup(page, el);
+      page.body.appendChild(el);
+      await page.waitForChanges();
+
+      expect(inputTrigger.shown(el)).toBe('Webinar');
+    });
+
+    it('keeps text being typed when an option added inside an optgroup names the value, until focus leaves', async () => {
+      const { page, el } = await setUp({ value: '2' }, groupWithoutValue);
+      const input = el.shadowRoot!.querySelector('input')!;
+      input.value = 'We';
+      input.dispatchEvent(new Event('input'));
+      await settle(page);
+
+      addValueToGroup(page, el);
+      reportMutations();
+      await page.waitForChanges();
+      expect(input.value).toBe('We');
+      expect(await el.getSelectedValue()).toBe('2');
+
+      el.shadowRoot!.querySelector('.pds-combobox')!.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.createElement('div') }));
+      await page.waitForChanges();
+      expect(input.value).toBe('Webinar');
+    });
   });
 
   it('shows no name without slotted options until a fetch returns the value', async () => {

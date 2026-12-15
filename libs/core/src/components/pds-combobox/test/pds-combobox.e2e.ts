@@ -6704,6 +6704,31 @@ describe('pds-combobox async-url value named by a slotted option', () => {
     expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
   });
 
+  it('drops the rendered name when a script sets a value no option names, and submits that value', async () => {
+    const page = await setUp('value="2"');
+    expect(await inputValue(page)).toBe('Webinar');
+
+    await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).value = '9'));
+    await page.waitForChanges();
+
+    expect(await inputValue(page)).toBe('');
+    expect(await formValue(page)).toBe('9');
+    expect(await page.$eval('pds-combobox', el => (el as HTMLPdsComboboxElement).value)).toBe('9');
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+  });
+
+  it('names the value from an option added inside an optgroup it already has', async () => {
+    const page = await setUp('value="5"', '<optgroup label="Tiers"><option value="4">Gold</option></optgroup>');
+    expect(await inputValue(page)).toBe('');
+
+    await page.$eval('pds-combobox optgroup', group => group.insertAdjacentHTML('beforeend', '<option value="5">VIP</option>'));
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('input')!.value === 'VIP');
+
+    expect(await formValue(page)).toBe('5');
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
   it('names the value from an option a wrapper forwards through its own slot, at load and added later', async () => {
     const page = await newE2EPage();
     await holdOfferFetches(page);
