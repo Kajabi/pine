@@ -2766,16 +2766,28 @@ describe('multiselect async-url values named by slotted options', () => {
     expect(await axeViolations(page)).toBe('');
   });
 
-  it('names a value from an option added while the first fetch is held', async () => {
+  it.each([
+    ['as a child', false],
+    ['inside an existing optgroup', true],
+  ])('names a value from an option added %s while the first fetch is held', async (_where, inGroup) => {
     const page = await setUp(`value='["5"]'`);
+    if (inGroup) {
+      await page.evaluate(async () => {
+        const group = document.createElement('optgroup');
+        group.label = 'Tiers';
+        document.querySelector('pds-multiselect')!.append(group);
+        // Let the group's slotchange pass, so only the observer sees the option added to it.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+    }
     expect(await triggerText(page)).not.toBe('VIP');
 
-    await page.evaluate(() => {
+    await page.evaluate(parentSelector => {
       const option = document.createElement('option');
       option.value = '5';
       option.textContent = 'VIP';
-      document.querySelector('pds-multiselect')!.append(option);
-    });
+      document.querySelector(parentSelector)!.append(option);
+    }, inGroup ? 'pds-multiselect optgroup' : 'pds-multiselect');
     await page.waitForFunction(
       () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__trigger-text')?.textContent === 'VIP',
     );
