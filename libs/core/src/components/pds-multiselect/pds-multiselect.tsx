@@ -901,9 +901,8 @@ export class PdsMultiselect {
         // This handles the case where async data hasn't loaded yet or newly created items
         newSelectedItems.push(existingItemsMap.get(String(val))!);
       } else if (this.asyncUrl) {
-        // async-url doesn't list slotted options, but one still names a selected value. Read from the children,
-        // since the slot doesn't exist before the first render.
-        slottedOptions ??= this.parseSlottedOptions(Array.from(this.el.children));
+        // async-url doesn't list slotted options, but one still names a selected value.
+        slottedOptions ??= this.parseSlottedOptions(this.slottedElements());
         const slottedOption = slottedOptions.find(opt => opt.id === String(val));
         if (slottedOption) {
           this.namedBySlot.add(slottedOption);
@@ -914,6 +913,15 @@ export class PdsMultiselect {
     });
 
     this.selectedItems = newSelectedItems;
+  }
+
+  // Before the first render there's no slot, so read the children, through any slot that forwards options.
+  private slottedElements(): Element[] {
+    const slot = this.el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement | null;
+    if (slot) return slot.assignedElements({ flatten: true });
+    return Array.from(this.el.children).flatMap(el =>
+      el.tagName === 'SLOT' ? (el as HTMLSlotElement).assignedElements({ flatten: true }) : [el],
+    );
   }
 
   // A slotted name doesn't count, so the fetch that looks for the value's option still runs.
