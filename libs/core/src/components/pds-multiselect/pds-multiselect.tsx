@@ -766,6 +766,8 @@ export class PdsMultiselect {
       const trigger = this.slottedTriggerEl;
       if (!trigger || records.some(record => !trigger.contains(record.target))) {
         this.updateOptionsFromSlot();
+        // An option added inside an optgroup fires no slotchange, so async-url names selected values from it here.
+        if (this.asyncUrl) this.syncSelectedItems();
       }
     });
     this.observeChildren();
