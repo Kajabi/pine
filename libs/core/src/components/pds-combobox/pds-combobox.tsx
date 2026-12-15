@@ -82,7 +82,7 @@ function isInScrollView(el: HTMLElement): boolean {
 }
 
 /**
- * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set.
+ * @slot (default) - The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set, except that with `async-url` the `<option>` whose value is `value` names it until a fetch returns it.
  * @slot trigger-content - Custom content for the button trigger when customTriggerContent is true
  * @slot empty - Custom empty state message when no options match
  * @slot loading - Custom loading indicator, shown while options load and the list has none to show yet, or above the listed options when there's no search field
@@ -537,6 +537,7 @@ export class PdsCombobox implements BasePdsProps {
   private panelPositions = new WeakMap<Element, number>();
   /** Each option's source entry, keyed by element because options can share an id. */
   private optionItems = new WeakMap<HTMLOptionElement, ComboboxOption>();
+  private namedBySlot = new WeakSet<HTMLOptionElement>();
   private panelSearchEl?: HTMLInputElement;
   /** With panel search, the options' list, which takes focus while a group is drilled into. */
   private panelTreeEl?: HTMLElement;
@@ -1238,6 +1239,7 @@ export class PdsCombobox implements BasePdsProps {
         }
       }
     }
+    this.nameValueFromSlot();
   }
 
   @Watch('selectedOption')
@@ -1582,13 +1584,46 @@ export class PdsCombobox implements BasePdsProps {
       if (matchingOption) {
         // Relinking a selection keeps the same value, so it keeps any text being typed too, which
         // the selectedOption watcher would otherwise reset to the label.
-        const typed = this.selectedOption ? this.displayText : undefined;
+        const typed = this.selectedOption && !this.showsSlottedName ? this.displayText : undefined;
         this.setSelectedOption(matchingOption);
         if (typed !== undefined) this.displayText = typed;
+      } else {
+        this.nameValueFromSlot();
       }
     }
 
     this.filterOptions();
+  }
+
+  /** With `async-url`, names a `value` no selected option has from a slotted option, until a fetch returns it. */
+  private nameValueFromSlot() {
+    if (!this.asyncUrl || !this.value || this.selectedOption?.value === this.value) return;
+    const option = this.slottedElements()
+      .flatMap(el => (el.tagName === 'OPTGROUP' ? Array.from(el.children) : [el]))
+      .find(el => el.tagName === 'OPTION' && (el as HTMLOptionElement).value === this.value) as HTMLOptionElement | undefined;
+    if (option === undefined) return;
+    this.namedBySlot.add(option);
+    this.setSelectedOption(option);
+    this.displayText = this.getOptionLabel(option);
+  }
+
+  /** The field shows a slotted option's name, not typed text: no search, and a fetched name replaces it. */
+  private get showsSlottedName(): boolean {
+    const option = this.selectedOption;
+    return option !== null && this.namedBySlot.has(option) && this.displayText === this.getOptionLabel(option);
+  }
+
+  // Get all elements from the slot. Before the first render there's no slot yet, so read the
+  // host's own children that it will hold (through any slot passing options on): otherwise a
+  // combobox created with a `value`, such as a form re-rendered after a pick, paints its
+  // placeholder for a frame, until `slotchange` finds the selected option.
+  private slottedElements(): Element[] {
+    const slot = this.el.shadowRoot?.querySelector('slot[name="option"], slot:not([name])') as HTMLSlotElement | null | undefined;
+    return slot
+      ? slot.assignedElements({ flatten: true })
+      : Array.from(this.el.children)
+          .filter(el => !el.getAttribute('slot'))
+          .flatMap(el => (el.tagName === 'SLOT' ? (el as HTMLSlotElement).assignedElements({ flatten: true }) : [el]));
   }
 
   private updateOptions() {
@@ -1598,16 +1633,7 @@ export class PdsCombobox implements BasePdsProps {
       return;
     }
 
-    // Get all elements from the slot. Before the first render there's no slot yet, so read the
-    // host's own children that it will hold (through any slot passing options on): otherwise a
-    // combobox created with a `value`, such as a form re-rendered after a pick, paints its
-    // placeholder for a frame, until `slotchange` finds the selected option.
-    const slot = this.el.shadowRoot?.querySelector('slot[name="option"], slot:not([name])') as HTMLSlotElement | null | undefined;
-    const allElements = slot
-      ? slot.assignedElements({ flatten: true })
-      : Array.from(this.el.children)
-          .filter(el => !el.getAttribute('slot'))
-          .flatMap(el => (el.tagName === 'SLOT' ? (el as HTMLSlotElement).assignedElements({ flatten: true }) : [el]));
+    const allElements = this.slottedElements();
 
     // Separate options from group labels and flatten optgroups
     this.allItems = [];
@@ -3074,7 +3100,7 @@ export class PdsCombobox implements BasePdsProps {
     if (this.usesPanelSearch && (this.internalOptions.length === 0 || this.lastFetchedQuery !== '')) {
       this.debouncedFetchAsyncOptions('', 1);
     } else if (this.internalOptions.length === 0) {
-      this.debouncedFetchAsyncOptions(this.displayText, 1);
+      this.debouncedFetchAsyncOptions(this.showsSlottedName ? '' : this.displayText, 1);
     }
   }
 
