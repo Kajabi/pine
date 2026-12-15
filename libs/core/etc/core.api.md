@@ -39,6 +39,13 @@ export type ChipSizeType = 'sm' | 'md' | 'lg';
 export type ChipVariantType = 'text' | 'tag' | 'dropdown';
 
 // @public (undocumented)
+export interface ComboboxChangeEventDetail {
+    item?: ComboboxOption | null;
+    // (undocumented)
+    value: string;
+}
+
+// @public (undocumented)
 export interface ComboboxLoadOptionsEventDetail {
     // (undocumented)
     page: number;
@@ -1774,7 +1781,7 @@ export namespace LocalJSX {
         "mode"?: 'filter' | 'select-only';
         "name"?: string;
         "noOptionsFoundLabel"?: string;
-        "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<{ value: string }>) => void;
+        "onPdsComboboxChange"?: (event: PdsComboboxCustomEvent<ComboboxChangeEventDetail>) => void;
         "onPdsComboboxLoadOptions"?: (event: PdsComboboxCustomEvent<ComboboxLoadOptionsEventDetail>) => void;
         "onPdsComboboxSearch"?: (event: PdsComboboxCustomEvent<ComboboxSearchEventDetail>) => void;
         "options"?: ComboboxOption[];

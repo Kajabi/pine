@@ -1969,6 +1969,45 @@ export function UserSearch() {
 }
 ```
 
+#### Reading the Picked Option
+
+`pdsComboboxChange` gives back the whole option that was picked, not only its value, so data that came with a result, such as an email address or a price, can be shown once it's picked without keeping your own copy. `event.detail.item` is a shallow copy of the `options` entry, `async-url` result or `formatResult` return, with every field set on it: setting a field on it doesn't change the options listed, but nested objects such as `badge` are shared. A slotted `<option>` gives `{ id, text }`, its `value` and label, and `clear()` gives `null`. Setting `value` from script emits no event, so there's no `item` for it.
+
+On the web component, read it in the event listener:
+
+```javascript
+const combobox = document.querySelector('pds-combobox');
+const email = document.querySelector('#selected-user-email');
+
+combobox.addEventListener('pdsComboboxChange', (event) => {
+  const { item } = event.detail;
+  email.textContent = item ? item.email : '';
+});
+```
+
+In React, keep it in state:
+
+```jsx
+import { useState } from 'react';
+import { PdsCombobox, PdsText } from '@pine-ds/react';
+
+export function UserPicker() {
+  const [user, setUser] = useState(null);
+
+  return (
+    <>
+      <PdsCombobox
+        componentId="user-picker"
+        label="User"
+        asyncUrl="/api/users"
+        onPdsComboboxChange={(event) => setUser(event.detail.item)}
+      />
+      {user && <PdsText>{user.email}</PdsText>}
+    </>
+  );
+}
+```
+
 #### Pagination Support
 
 The combobox automatically handles infinite scroll pagination when the API response includes a `totalCount` property. As users scroll near the bottom of the dropdown, or move the keyboard highlight onto the last loaded option, additional pages are loaded automatically. A list without `max-height` doesn't scroll, so there the keyboard is what loads more.
@@ -2152,7 +2191,7 @@ Customize the message shown when no results are found using the `empty` slot:
 
 ### Programmatic Clear
 
-Call the `clear()` method on the element to return the combobox to its empty state. It resets the selected option, the trigger text, and the value submitted with the form, then emits `pdsComboboxChange` with an empty `value` (only when something was actually selected or typed).
+Call the `clear()` method on the element to return the combobox to its empty state. It resets the selected option, the trigger text, and the value submitted with the form, then emits `pdsComboboxChange` with an empty `value` and a `null` `item` (only when something was actually selected or typed).
 
 Emptying the input text does **not** clear the selection. In `mode="filter"` the text is a filter over the option list, so the committed value persists until an option is chosen, `clear()` is called or the form is reset. Use `clear()` when a "reset" control outside the form needs to genuinely empty the control.
 
@@ -2276,7 +2315,7 @@ In this example, "Open" opens the dropdown; "Close" closes it without picking an
 - The submitted value always matches the option's `value` attribute, even when a custom layout/chip trigger is used.
 - Typed text only filters the list: the form gets the selected option's `value`, or an empty value when none is selected. Leaving the field puts the selected option's label back.
 - `mode="select-only"` works closer to a `<select>`: typing is disabled for button/chip triggers, and only explicit option values can be submitted.
-- Update the `value` prop to control the selection from a parent component (React state, framework store, etc.). The component automatically syncs the input text/trigger label to match the selected option. To follow the user's picks, listen for `pdsComboboxChange` (`onPdsComboboxChange` in React) and read `event.detail.value`; typing alone doesn't emit it.
+- Update the `value` prop to control the selection from a parent component (React state, framework store, etc.). The component automatically syncs the input text/trigger label to match the selected option. To follow the user's picks, listen for `pdsComboboxChange` (`onPdsComboboxChange` in React) and read `event.detail.value`, or `event.detail.item` for the whole option (see [Reading the Picked Option](#reading-the-picked-option)); typing alone doesn't emit it.
 - A native `change` event also fires from the component right after `pdsComboboxChange`, so a `change` listener on the form or the document hears it, as it would a native `<select>`. Like that, it doesn't fire when the user picks the option already selected (`pdsComboboxChange` still does), and `clear()` doesn't fire it.
 - With `required` and an empty value, the combobox is invalid (`valueMissing`), so the form won't submit, and the browser points its message at the trigger. The form reports the message set by `required-message`, which defaults to English. Typed text doesn't change the value until an option is picked, an option whose value is empty counts as no value, and a disabled combobox is always valid. To show your own message below the field instead, call `preventDefault()` on the `invalid` event the combobox fires when a submit fails, and set `error-message`, as in [With error](#with-error).
 - Resetting the form clears the selection, any typed text and the submitted value, not back to the `value` it started with, so a `required` combobox is invalid until an option is picked again. Unlike [`clear()`](#programmatic-clear), it emits no `pdsComboboxChange`. When the last search had text, it emits `pdsComboboxSearch` with an empty `query`, so `options` you filter from that event reset too. The form's `reset` event fires just before the combobox clears.
