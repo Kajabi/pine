@@ -2686,3 +2686,142 @@ describe('multiselect async-url results for the current search', () => {
     expect(await axeViolations(page)).toBe('');
   });
 });
+
+describe('multiselect async-url values named by slotted options', () => {
+  type TestWindow = Window & {
+    offerFetches: number;
+    answerOffers: (results: { id: string; text: string }[]) => void;
+  };
+
+  // Holds every /api/offers fetch until answerOffers() runs. It's in place before the page loads, since the
+  // multiselect fetches as it loads, and Stencil's setContent handler continues every request it intercepts.
+  const holdOfferFetches = (page: Page) =>
+    page.evaluateOnNewDocument(() => {
+      const win = window as unknown as TestWindow;
+      const realFetch = window.fetch.bind(window);
+      const held: ((body: string) => void)[] = [];
+      win.offerFetches = 0;
+      win.answerOffers = results => held.splice(0).forEach(answer => answer(JSON.stringify({ results })));
+      window.fetch = (input, init) => {
+        if (new URL(String(input), location.href).pathname !== '/api/offers') return realFetch(input, init);
+        win.offerFetches++;
+        return new Promise(resolve =>
+          held.push(body => resolve(new Response(body, { headers: { 'Content-Type': 'application/json' } }))),
+        );
+      };
+    });
+
+  const setUp = async (attributes: string) => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
+    await page.setContent(`
+      <form style="width: 360px">
+        <pds-multiselect component-id="offers" label="Offers" name="offers" async-url="/api/offers" ${attributes}>
+          <option value="1" selected>Bestsellers</option>
+          <option value="2" selected>Webinar</option>
+          <option value="3">Course</option>
+        </pds-multiselect>
+      </form>
+    `);
+    await page.waitForSelector('pds-multiselect.hydrated');
+    return page;
+  };
+
+  const pillTexts = (page: Page) =>
+    page.$eval('pds-multiselect', el =>
+      Array.from(el.shadowRoot!.querySelectorAll('pds-chip')).map(chip => chip.textContent!.trim()),
+    );
+
+  const offerFetches = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).offerFetches);
+
+  const triggerText = (page: Page) =>
+    page.$eval('pds-multiselect', el => el.shadowRoot!.querySelector('.pds-multiselect__trigger-text')!.textContent);
+
+  it('names each pill while the first fetch is held, and keeps a name the fetched page lacks', async () => {
+    const page = await setUp(`selected-display="pill" value='["1","2"]'`);
+
+    expect(await offerFetches(page)).toBeGreaterThan(0);
+    expect(await pillTexts(page)).toEqual(['Bestsellers', 'Webinar']);
+    expect(await page.$eval('form', form => new FormData(form as HTMLFormElement).getAll('offers'))).toEqual(['1', '2']);
+    expect(await axeViolations(page)).toBe('');
+
+    await page.evaluate(() =>
+      (window as unknown as TestWindow).answerOffers([
+        { id: '2', text: 'Webinar (live)' },
+        { id: '4', text: 'Coaching' },
+      ]),
+    );
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('pds-chip')).some(
+        chip => chip.textContent?.trim() === 'Webinar (live)',
+      ),
+    );
+
+    expect(await pillTexts(page)).toEqual(['Bestsellers', 'Webinar (live)']);
+    expect(await axeViolations(page)).toBe('');
+  });
+
+  it('names a single selection in the trigger while the first fetch is held', async () => {
+    const page = await setUp(`value='["2"]'`);
+
+    expect(await offerFetches(page)).toBeGreaterThan(0);
+    expect(await triggerText(page)).toBe('Webinar');
+    expect(await axeViolations(page)).toBe('');
+  });
+
+  it.each([
+    ['as a child', false],
+    ['inside an existing optgroup', true],
+  ])('names a value from an option added %s while the first fetch is held', async (_where, inGroup) => {
+    const page = await setUp(`value='["5"]'`);
+    if (inGroup) {
+      await page.evaluate(async () => {
+        const group = document.createElement('optgroup');
+        group.label = 'Tiers';
+        document.querySelector('pds-multiselect')!.append(group);
+        // Let the group's slotchange pass, so only the observer sees the option added to it.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+    }
+    expect(await triggerText(page)).not.toBe('VIP');
+
+    await page.evaluate(parentSelector => {
+      const option = document.createElement('option');
+      option.value = '5';
+      option.textContent = 'VIP';
+      document.querySelector(parentSelector)!.append(option);
+    }, inGroup ? 'pds-multiselect optgroup' : 'pds-multiselect');
+    await page.waitForFunction(
+      () => document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__trigger-text')?.textContent === 'VIP',
+    );
+
+    expect(await offerFetches(page)).toBeGreaterThan(0);
+  });
+
+  it('names a value from an option a wrapper forwards through its own slot while the first fetch is held', async () => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
+    await page.setContent('<offers-picker><option value="5">VIP</option></offers-picker>');
+    await page.evaluate(() => {
+      customElements.define(
+        'offers-picker',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <pds-multiselect component-id="offers" label="Offers" async-url="/api/offers" value='["5"]'><slot></slot></pds-multiselect>`;
+          }
+        },
+      );
+    });
+
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('offers-picker')!
+          .shadowRoot!.querySelector('pds-multiselect')
+          ?.shadowRoot?.querySelector('.pds-multiselect__trigger-text')?.textContent === 'VIP',
+    );
+    expect(await offerFetches(page)).toBeGreaterThan(0);
+  });
+});

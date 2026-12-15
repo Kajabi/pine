@@ -387,6 +387,7 @@ export class PdsMultiselect {
   private pendingUnresolvedFetch: boolean = false;
   // Counts resets and clear() calls, so an option created after one of them doesn't refill the field
   private selectionClears = 0;
+  private namedBySlot = new WeakSet<MultiselectOption>();
 
   /**
    * Emitted when the user selects or deselects an option or removes a pill, when `create-url` adds and selects one,
@@ -590,16 +591,12 @@ export class PdsMultiselect {
 
     // If using asyncUrl and some values couldn't be resolved, fetch options
     // This handles programmatic value changes where the options aren't loaded yet
-    if (this.asyncUrl) {
-      const valueArray = this.ensureValueArray();
-      const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
-      if (hasUnresolvedValues) {
-        if (this.loading) {
-          // Mark that we need to re-check after current fetch completes
-          this.pendingUnresolvedFetch = true;
-        } else {
-          this.fetchOptions('', 1);
-        }
+    if (this.asyncUrl && this.hasUnresolvedValues()) {
+      if (this.loading) {
+        // Mark that we need to re-check after current fetch completes
+        this.pendingUnresolvedFetch = true;
+      } else {
+        this.fetchOptions('', 1);
       }
     }
   }
@@ -769,6 +766,8 @@ export class PdsMultiselect {
       const trigger = this.slottedTriggerEl;
       if (!trigger || records.some(record => !trigger.contains(record.target))) {
         this.updateOptionsFromSlot();
+        // An option added inside an optgroup fires no slotchange, so async-url names selected values from it here.
+        if (this.asyncUrl) this.syncSelectedItems();
       }
     });
     this.observeChildren();
@@ -785,9 +784,24 @@ export class PdsMultiselect {
     const slot = this.el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement;
     if (!slot) return;
 
+    const options = this.parseSlottedOptions(slot.assignedElements({ flatten: true }));
+
+    // Options from createOption live only in internalOptions, so an unchanged slot leaves them in place.
+    const key = JSON.stringify(options);
+    if (onlyIfChanged && key === this.slottedOptionsKey) return;
+
+    // Only update if we actually found options AND we're not using async/external options
+    // Don't clear internalOptions if slot returns empty (might be mid-DOM-update)
+    if (options.length > 0 && !this.asyncUrl && !this.options) {
+      this.internalOptions = options;
+      this.slottedOptionsKey = key;
+    }
+  }
+
+  private parseSlottedOptions(elements: Element[]): MultiselectOption[] {
     const options: MultiselectOption[] = [];
 
-    slot.assignedElements({ flatten: true }).forEach(el => {
+    elements.forEach(el => {
       if (el.tagName === 'OPTGROUP') {
         const optgroup = el as HTMLOptGroupElement;
         const groupLabel = optgroup.label;
@@ -804,16 +818,7 @@ export class PdsMultiselect {
       }
     });
 
-    // Options from createOption live only in internalOptions, so an unchanged slot leaves them in place.
-    const key = JSON.stringify(options);
-    if (onlyIfChanged && key === this.slottedOptionsKey) return;
-
-    // Only update if we actually found options AND we're not using async/external options
-    // Don't clear internalOptions if slot returns empty (might be mid-DOM-update)
-    if (options.length > 0 && !this.asyncUrl && !this.options) {
-      this.internalOptions = options;
-      this.slottedOptionsKey = key;
-    }
+    return options;
   }
 
   private parseSlottedOption(opt: HTMLOptionElement, groupDisabled: boolean): MultiselectOption {
@@ -883,6 +888,7 @@ export class PdsMultiselect {
     // Map values to options, preserving existing selectedItems for values not yet in options
     const newSelectedItems: MultiselectOption[] = [];
     const existingItemsMap = new Map(this.selectedItems.map(item => [String(item.id), item]));
+    let slottedOptions: MultiselectOption[] | undefined;
 
     valueArray.forEach(val => {
       // First try to find in available options
@@ -894,13 +900,33 @@ export class PdsMultiselect {
         // If not in options but exists in current selectedItems, preserve it
         // This handles the case where async data hasn't loaded yet or newly created items
         newSelectedItems.push(existingItemsMap.get(String(val))!);
+      } else if (this.asyncUrl) {
+        // async-url doesn't list slotted options, but one still names a selected value.
+        slottedOptions ??= this.parseSlottedOptions(this.slottedElements());
+        const slottedOption = slottedOptions.find(opt => opt.id === String(val));
+        if (slottedOption) {
+          this.namedBySlot.add(slottedOption);
+          newSelectedItems.push(slottedOption);
+        }
       }
       // Note: We don't create placeholders for values without matching options.
-      // This ensures selectedItems remains empty until options are actually loaded,
-      // which matches the expected behavior for preselected values.
     });
 
     this.selectedItems = newSelectedItems;
+  }
+
+  // Before the first render there's no slot, so read the children, through any slot that forwards options.
+  private slottedElements(): Element[] {
+    const slot = this.el.shadowRoot?.querySelector('slot:not([name])') as HTMLSlotElement | null;
+    if (slot) return slot.assignedElements({ flatten: true });
+    return Array.from(this.el.children).flatMap(el =>
+      el.tagName === 'SLOT' ? (el as HTMLSlotElement).assignedElements({ flatten: true }) : [el],
+    );
+  }
+
+  // A slotted name doesn't count, so the fetch that looks for the value's option still runs.
+  private hasUnresolvedValues(): boolean {
+    return this.ensureValueArray().length > this.selectedItems.filter(item => !this.namedBySlot.has(item)).length;
   }
 
   private ensureValueArray(): string[] {
@@ -1151,11 +1177,7 @@ export class PdsMultiselect {
         // Check if value changed during loading and still has unresolved values
         if (this.pendingUnresolvedFetch) {
           this.pendingUnresolvedFetch = false;
-          const valueArray = this.ensureValueArray();
-          const hasUnresolvedValues = valueArray.length > 0 && this.selectedItems.length < valueArray.length;
-          if (hasUnresolvedValues) {
-            this.fetchOptions('', 1);
-          }
+          if (this.hasUnresolvedValues()) this.fetchOptions('', 1);
         }
       }
     }
