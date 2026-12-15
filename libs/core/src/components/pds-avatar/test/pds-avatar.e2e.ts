@@ -406,8 +406,8 @@ describe('pds-avatar layout', () => {
     expect(offsets).toEqual(Object.keys(variants).map((name) => `${name}: 0`));
   });
 
-  // Making the host or its wrapper a flex container would also fit the host to the avatar,
-  // but a stretched host would then stretch the dropdown button and ignore text-align.
+  // A flex host or a block-level wrapper would also fit the host to the avatar, but once the
+  // host is stretched, both ignore text-align, and a flex host also stretches the dropdown button.
   it('keeps the dropdown button and text-align centering when a row or cell stretches the host', async () => {
     const page = await newE2EPage();
     await page.setContent(`
@@ -425,10 +425,10 @@ describe('pds-avatar layout', () => {
     const offset = await page.$eval('#centered', (avatar) => {
       const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
       const cell = avatar.getBoundingClientRect();
-      return Math.round(graphic.left + graphic.width / 2 - (cell.left + cell.width / 2));
+      return `${Math.round(graphic.left + graphic.width / 2 - (cell.left + cell.width / 2))}`;
     });
 
     expect(button).toBe('32×32');
-    expect(offset).toBe(0);
+    expect(offset).toBe('0');
   });
 });
