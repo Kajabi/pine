@@ -1,6 +1,25 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
+const isSettled = () =>
+  Array.from(document.querySelectorAll('pds-avatar')).every(
+    (avatar) =>
+      avatar.classList.contains('hydrated') &&
+      Array.from(avatar.shadowRoot.querySelectorAll('img')).every((img) => img.complete) &&
+      Array.from(avatar.shadowRoot.querySelectorAll('pds-icon')).every((icon) => icon.classList.contains('hydrated')),
+  );
+
+// Waits for every avatar's image to finish, then for the render a failure triggers and the
+// fallback icon it may add.
+const settle = async (page: E2EPage) => {
+  await page.waitForFunction(isSettled);
+  await page.waitForChanges();
+  await page.waitForFunction(isSettled);
+};
+
+const svg = (attributes: string) =>
+  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="64" height="64" fill="#c58b5a"/></svg>`);
+
 describe('pds-avatar', () => {
   it('renders', async () => {
     const page = await newE2EPage();
@@ -141,27 +160,9 @@ describe('pds-avatar badge label', () => {
 });
 
 describe('pds-avatar image fallback', () => {
-  const svg = (attributes: string) =>
-    'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="64" height="64" fill="#c58b5a"/></svg>`);
   const good = svg('width="64" height="64"');
   // A data URL that is not an image, so it fails to decode without a network request.
   const broken = 'data:image/png;base64,bm90LWFuLWltYWdl';
-
-  const isSettled = () =>
-    Array.from(document.querySelectorAll('pds-avatar')).every(
-      (avatar) =>
-        avatar.classList.contains('hydrated') &&
-        Array.from(avatar.shadowRoot.querySelectorAll('img')).every((img) => img.complete) &&
-        Array.from(avatar.shadowRoot.querySelectorAll('pds-icon')).every((icon) => icon.classList.contains('hydrated')),
-    );
-
-  // Waits for every avatar's image to finish, then for the render a failure triggers and the
-  // fallback icon it may add.
-  const settle = async (page: E2EPage) => {
-    await page.waitForFunction(isSettled);
-    await page.waitForChanges();
-    await page.waitForFunction(isSettled);
-  };
 
   const shownBy = (page: E2EPage, selector: string) =>
     page.$eval(selector, (avatar) => {
@@ -352,5 +353,82 @@ describe('pds-avatar image fallback', () => {
 
     expect(await shownBy(page, 'pds-avatar')).toEqual({ hasImageClass: true, tag: 'img' });
     expect(await page.$eval('pds-avatar', (avatar) => avatar.shadowRoot.querySelector('img').naturalWidth)).toBe(32);
+  });
+});
+
+describe('pds-avatar layout', () => {
+  const variants = {
+    icon: '',
+    image: `image="${svg('width="64" height="64"')}" alt="Jane Doe"`,
+    initials: 'initials="JD"',
+    dropdown: 'dropdown="true"',
+  };
+  const font = 'font: 14px/21px sans-serif';
+  const text = '<div>Jane Doe<br>jane@example.com<br>Member</div>';
+
+  it('sizes the host to the avatar it draws', async () => {
+    const page = await newE2EPage();
+    const avatars = ['sm', 'xl', '12px'].flatMap((size) =>
+      Object.entries(variants).map(([name, attributes]) => `<div><pds-avatar data-name="${name} ${size}" size="${size}" ${attributes}></pds-avatar></div>`),
+    );
+    await page.setContent(`<div style="${font}">${avatars.join('')}</div>`);
+    await settle(page);
+
+    const mismatches = await page.$$eval('pds-avatar', (elements) =>
+      elements.flatMap((avatar: HTMLElement) => {
+        const host = avatar.getBoundingClientRect();
+        const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
+        const same = host.width === graphic.width && host.height === graphic.height;
+        return same ? [] : [`${avatar.dataset.name}: host ${host.width}×${host.height}, graphic ${graphic.width}×${graphic.height}`];
+      }),
+    );
+
+    expect(mismatches).toEqual([]);
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('centers the avatar in a flex row beside taller text', async () => {
+    const page = await newE2EPage();
+    const rows = Object.entries(variants).map(
+      ([name, attributes]) => `<div style="display: flex; align-items: center"><pds-avatar data-name="${name}" size="sm" ${attributes}></pds-avatar>${text}</div>`,
+    );
+    await page.setContent(`<div style="${font}">${rows.join('')}</div>`);
+    await settle(page);
+
+    const offsets = await page.$$eval('pds-avatar', (elements) =>
+      elements.map((avatar: HTMLElement) => {
+        const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
+        const row = avatar.parentElement.getBoundingClientRect();
+        return `${avatar.dataset.name}: ${Math.round(graphic.top + graphic.height / 2 - (row.top + row.height / 2))}`;
+      }),
+    );
+
+    expect(offsets).toEqual(Object.keys(variants).map((name) => `${name}: 0`));
+  });
+
+  // A flex host or a block-level wrapper would also fit the host to the avatar, but once the
+  // host is stretched, both ignore text-align, and a flex host also stretches the dropdown button.
+  it('keeps the dropdown button and text-align centering when a row or cell stretches the host', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div style="${font}">
+        <div style="display: flex"><pds-avatar id="dropdown" size="sm" dropdown="true"></pds-avatar>${text}</div>
+        <div style="display: grid; grid-template-columns: 200px; text-align: center"><pds-avatar id="centered" size="sm" initials="JD"></pds-avatar></div>
+      </div>
+    `);
+    await settle(page);
+
+    const button = await page.$eval('#dropdown', (avatar) => {
+      const { width, height } = avatar.shadowRoot.querySelector('button').getBoundingClientRect();
+      return `${width}×${height}`;
+    });
+    const offset = await page.$eval('#centered', (avatar) => {
+      const graphic = avatar.shadowRoot.querySelector('[part="asset-wrapper"]').getBoundingClientRect();
+      const cell = avatar.getBoundingClientRect();
+      return `${Math.round(graphic.left + graphic.width / 2 - (cell.left + cell.width / 2))}`;
+    });
+
+    expect(button).toBe('32×32');
+    expect(offset).toBe('0');
   });
 });
