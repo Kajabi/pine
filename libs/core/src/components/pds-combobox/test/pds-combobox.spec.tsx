@@ -30,6 +30,9 @@ const hangingFetch = () => {
   return fetchMock;
 };
 
+const listedValues = (component: { filteredItems: Element[] }) =>
+  component.filteredItems.filter(item => item.tagName === 'OPTION').map(item => (item as HTMLOptionElement).value);
+
 afterEach(() => {
   positioning.forEach(stop => stop());
   floatingUI.autoUpdate.mockRestore?.();
@@ -2833,9 +2836,6 @@ describe('pds-combobox', () => {
   // The server may match a search on more than an option's label, such as its id, so its results for the current
   // search aren't filtered by the label again.
   describe('async-url results for the current search', () => {
-    const listedValues = (component: { filteredItems: Element[] }) =>
-      component.filteredItems.filter(item => item.tagName === 'OPTION').map(item => (item as HTMLOptionElement).value);
-
     const setUp = async (attributes = '') => {
       const page = await newSpecPage({
         components: [PdsCombobox],
@@ -7434,4 +7434,228 @@ describe('pds-combobox load-more row', () => {
     const row = page.root!.shadowRoot!.querySelector('.pds-combobox__load-more')!;
     expect(row.getAttribute('aria-hidden')).toBe('true');
   });
+});
+
+describe('pds-combobox async-url value named by a slotted option', () => {
+  type Result = { id: string; text: string };
+  type Page = Awaited<ReturnType<typeof newSpecPage>>;
+
+  let answers: ((results: Result[]) => void)[];
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    answers = [];
+    fetchMock = jest.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise((resolve, reject) => {
+          init.signal!.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+          answers.push(results => resolve({ ok: true, json: () => Promise.resolve({ results }) }));
+        }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  // Mock-doc's parser gives an <option> no `value` property, so tests build options with one, as a browser has.
+  const makeOption = (page: Page, value: string, text: string) => {
+    const option = page.doc.createElement('option') as HTMLOptionElement;
+    option.value = value;
+    option.textContent = text;
+    return option;
+  };
+  const slottedOptions = (page: Page) => [
+    makeOption(page, '1', 'Bestsellers'),
+    makeOption(page, '2', 'Webinar'),
+    makeOption(page, '3', 'Course'),
+  ];
+  const noOptions = () => [];
+
+  const setUp = async (
+    attributes: Record<string, string>,
+    children: (page: Page) => Element[] = slottedOptions,
+    beforeConnect?: (el: HTMLPdsComboboxElement) => void,
+  ) => {
+    const page = await newSpecPage({ components: [PdsCombobox], html: '' });
+    const changeSpy = jest.fn();
+    page.doc.addEventListener('pdsComboboxChange', changeSpy);
+    const el = page.doc.createElement('pds-combobox') as HTMLPdsComboboxElement;
+    Object.entries({ 'component-id': 'offers', label: 'Offer', 'async-url': '/api/offers', debounce: '0', ...attributes }).forEach(
+      ([name, value]) => el.setAttribute(name, value),
+    );
+    children(page).forEach(child => el.appendChild(child));
+    beforeConnect?.(el);
+    page.body.appendChild(el);
+    await page.waitForChanges();
+    return { page, el, component: page.rootInstance, changeSpy };
+  };
+
+  const settle = async (page: Page) => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.waitForChanges();
+  };
+  const answerLatest = async (page: Page, results: Result[]) => {
+    answers[answers.length - 1](results);
+    await settle(page);
+  };
+  const open = async (page: Page) => {
+    page.rootInstance.openDropdown();
+    await settle(page);
+  };
+  const fetchedPages = () =>
+    fetchMock.mock.calls.map(([url]) => {
+      const { searchParams } = new URL(url as string);
+      return `${searchParams.get('search')}:${searchParams.get('page')}`;
+    });
+
+  const inputTrigger = { attributes: {}, shown: (el: HTMLElement) => el.shadowRoot!.querySelector('input')!.value };
+  const buttonTrigger = {
+    attributes: { trigger: 'button', mode: 'select-only', 'panel-search': '', placeholder: 'Pick an offer' },
+    shown: (el: HTMLElement) => el.shadowRoot!.querySelector('.pds-combobox__button-trigger-label')!.textContent,
+  };
+  const triggers: [string, typeof inputTrigger][] = [
+    ['input', inputTrigger],
+    ['button', buttonTrigger],
+  ];
+
+  it.each(triggers)('names a preset value in the %s trigger before any fetch, without a change', async (_name, trigger) => {
+    const { el, changeSpy } = await setUp({ ...trigger.attributes, value: '2' });
+
+    expect(trigger.shown(el)).toBe('Webinar');
+    expect(el.value).toBe('2');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(changeSpy).not.toHaveBeenCalled();
+  });
+
+  it('names a value from an option inside an optgroup', async () => {
+    const { el } = await setUp({ value: '2' }, page => {
+      const group = page.doc.createElement('optgroup');
+      group.setAttribute('label', 'Live');
+      group.appendChild(makeOption(page, '2', 'Webinar'));
+      return [group];
+    });
+
+    expect(inputTrigger.shown(el)).toBe('Webinar');
+  });
+
+  it.each(triggers)(
+    "takes the fetched option's text in the %s trigger once a fetch returns the value, without a change",
+    async (_name, trigger) => {
+      const { page, el, component, changeSpy } = await setUp({ ...trigger.attributes, value: '2' });
+
+      await open(page);
+      expect(trigger.shown(el)).toBe('Webinar');
+      await answerLatest(page, [
+        { id: '2', text: 'Webinar (live)' },
+        { id: '4', text: 'Coaching' },
+      ]);
+
+      expect(component.optionEls).toContain(component.selectedOption);
+      component.isOpen = false;
+      await page.waitForChanges();
+      expect(trigger.shown(el)).toBe('Webinar (live)');
+      expect(el.value).toBe('2');
+      expect(changeSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the slotted name and lists only fetched options when a fetched page lacks the value', async () => {
+    const { page, el, component, changeSpy } = await setUp({ value: '2' });
+    expect(component.optionEls).toEqual([]);
+
+    await open(page);
+    await answerLatest(page, [{ id: '4', text: 'Coaching' }]);
+
+    expect(listedValues(component)).toEqual(['4']);
+    expect(Array.from(el.shadowRoot!.querySelectorAll('[role="option"]')).map(row => row.getAttribute('aria-selected'))).toEqual(['false']);
+    expect(inputTrigger.shown(el)).toBe('Webinar');
+    expect(el.value).toBe('2');
+    expect(changeSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps text being typed when the fetch for it returns the named value', async () => {
+    const { page, el } = await setUp({ value: '2' });
+    const input = el.shadowRoot!.querySelector('input')!;
+
+    input.value = 'Web';
+    input.dispatchEvent(new Event('input'));
+    await settle(page);
+    expect(fetchedPages()).toEqual(['Web:1']);
+    await answerLatest(page, [{ id: '2', text: 'Webinar (live)' }]);
+
+    expect(input.value).toBe('Web');
+  });
+
+  it('names a value set from script', async () => {
+    const { page, el, changeSpy } = await setUp({});
+
+    el.value = '3';
+    await page.waitForChanges();
+
+    expect(inputTrigger.shown(el)).toBe('Course');
+    expect(changeSpy).not.toHaveBeenCalled();
+  });
+
+  it('names a value from slotted options added later', async () => {
+    const { page, el } = await setUp({ value: '2' }, noOptions);
+    expect(inputTrigger.shown(el)).toBe('');
+
+    slottedOptions(page).forEach(option => el.appendChild(option));
+    el.shadowRoot!.querySelector('slot:not([name])')!.dispatchEvent(new Event('slotchange'));
+    await page.waitForChanges();
+
+    expect(inputTrigger.shown(el)).toBe('Webinar');
+  });
+
+  it('shows no name without slotted options until a fetch returns the value', async () => {
+    const { page, el } = await setUp({ value: '2' }, noOptions);
+    expect(inputTrigger.shown(el)).toBe('');
+
+    await open(page);
+    await answerLatest(page, [{ id: '2', text: 'Webinar' }]);
+
+    expect(inputTrigger.shown(el)).toBe('Webinar');
+  });
+
+  it.each(triggers)('fetches the same pages with slotted options as without them, with the %s trigger', async (_name, trigger) => {
+    const fetchesFor = async (children: (page: Page) => Element[]) => {
+      fetchMock.mockClear();
+      answers = [];
+      const { page, component } = await setUp({ ...trigger.attributes, value: '2' }, children);
+      await open(page);
+      await answerLatest(page, [{ id: '4', text: 'Coaching' }]);
+      component.isOpen = false;
+      await settle(page);
+      await open(page);
+      return fetchedPages();
+    };
+
+    const without = await fetchesFor(noOptions);
+    expect(without[0]).toBe(':1');
+    expect(await fetchesFor(slottedOptions)).toEqual(without);
+  });
+
+  it.each(triggers)(
+    'keeps the name, fetches the same pages and emits no change when options are lent before load and taken back, with the %s trigger',
+    async (_name, trigger) => {
+      const lendAndTakeBack = async (children: (page: Page) => Element[]) => {
+        fetchMock.mockClear();
+        answers = [];
+        const { page, el, changeSpy } = await setUp({ ...trigger.attributes, value: '2' }, children, combobox => {
+          combobox.options = [{ id: '2', text: 'Webinar' }];
+        });
+        el.options = [];
+        el.options = undefined;
+        await page.waitForChanges();
+        const lent = trigger.shown(el);
+        await open(page);
+        page.rootInstance.isOpen = false;
+        await page.waitForChanges();
+        return { lent, shown: trigger.shown(el), value: el.value, fetches: fetchedPages(), changes: changeSpy.mock.calls.length };
+      };
+
+      const without = await lendAndTakeBack(noOptions);
+      expect(without).toEqual(expect.objectContaining({ lent: 'Webinar', shown: 'Webinar', value: '2', changes: 0 }));
+      expect(without.fetches).toHaveLength(1);
+      expect(await lendAndTakeBack(slottedOptions)).toEqual(without);
+    },
+  );
 });
