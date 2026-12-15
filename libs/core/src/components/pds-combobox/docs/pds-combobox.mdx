@@ -445,7 +445,7 @@ Preselection also works with input triggers, showing the selected option's text 
 
 Set `value` to the option's `value` attribute (e.g., `value="panda"`), not the display text. The combobox will automatically show the corresponding option's text content (e.g., "Panda").
 
-A combobox created with a `value` and its options already in its markup, such as a form re-rendered after a pick, shows the selected option from its first paint, not its placeholder first. Options added after it connects, or loaded from `async-url`, show once they arrive.
+A combobox created with a `value` and its options already in its markup, such as a form re-rendered after a pick, shows the selected option from its first paint, not its placeholder first. Options added after it connects, or loaded from `async-url`, show once they arrive. With `async-url`, an option in its markup can name the value sooner, as [Async with Preselected Values](#async-with-preselected-values) shows.
 
 Opening the dropdown highlights the selected option and, when it's out of view, scrolls it into view, as a native `<select>` opens on its selection, so a long list with a `max-height` doesn't open at the top with the selection out of sight. A list or a drilled-in group centers it, and only the list scrolls, not the page; a `flyout` group centers its group's row in the list, and the option in its flyout. A list without a `max-height` doesn't scroll on its own, so the page scrolls just far enough to show the selection. Typing a search starts its results at the top. Opening doesn't move focus onto the option: it stays on the trigger, or goes to the panel search field with `panel-search` (to the list, when the selection's group is drilled into), which points at the option with `aria-activedescendant`. Opening the `button` or `chip` trigger from the keyboard works as [Keyboard interactions](#keyboard-interactions) describes.
 
@@ -2188,6 +2188,55 @@ Customize the message shown when no results are found using the `empty` slot:
     </div>
   </pds-combobox>
 </DocCanvas>
+
+### Async with Preselected Values
+
+With `async-url`, a combobox that loads with a `value` has no option to name it until a fetch returns one, so it shows its placeholder until the dropdown opens and the first page lists the value. Render an `<option>` with its text for the value, as a server would for a native `<select>`, and its name shows right away. `value` decides what's selected; the `selected` attribute isn't read, so markup written for a native `<select>` works as it is.
+
+<DocCanvas
+  mdxSource={{
+    webComponent: `<pds-combobox
+  component-id="combobox-async-preselected"
+  label="Product"
+  trigger="button"
+  mode="select-only"
+  panel-search
+  async-url="/api/products"
+  value="12"
+>
+  <option value="12" selected>Starter Course</option>
+</pds-combobox>`,
+    react: `<PdsCombobox
+  componentId="combobox-async-preselected"
+  label="Product"
+  trigger="button"
+  mode="select-only"
+  panelSearch
+  asyncUrl="/api/products"
+  value="12"
+>
+  <option value="12">Starter Course</option>
+</PdsCombobox>`,
+  }}
+>
+  <pds-combobox
+    component-id="combobox-async-preselected"
+    label="Product"
+    trigger="button"
+    mode="select-only"
+    panel-search
+    value="12"
+  >
+    <option value="12">Starter Course</option>
+  </pds-combobox>
+</DocCanvas>
+
+> **Note:** The live preview uses static options. In production, options are fetched from the API endpoint.
+
+- Only the option whose value is `value` is read. It isn't listed in the dropdown, which lists what the endpoint returns, so render just the selected one.
+- An option the endpoint returns for the same value replaces the rendered one, so its text shows from then on. Until then the rendered text stands, and `formatResult` doesn't apply to it. Render the text the endpoint returns, so the name doesn't change when the fetched option replaces it, even in a field someone has just clicked into.
+- A value set later from a script, and options added later as the combobox's children, are named the same way.
+- The name isn't a search: opening the dropdown fetches the first page for an empty search, as without a name.
 
 ### Programmatic Clear
 
