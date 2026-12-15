@@ -1,5 +1,7 @@
 :host {
   display: inline-block;
+  // The graphic sits on a line inside the host, whose inherited line height would otherwise add space below it.
+  line-height: 0;
 }
 
 div {
