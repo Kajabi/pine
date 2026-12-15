@@ -995,6 +995,53 @@ How it talks to the endpoint:
 - The multiselect lists `results` as the endpoint returns them, without filtering them by the search text, so the endpoint does the matching: a result it matched on something else, such as an id, is listed. List only what answers the search; anything to pin above the results, such as selected options, belongs only in the response to an empty search. While a search loads, the last results stay listed and the loader shows beside the search field.
 - A request that fails, or takes longer than `fetch-timeout` (30 seconds by default), leaves the options as they were. A failed search's options are an earlier search's, so they're filtered by the search text. A failure is logged to the console; a timeout isn't.
 
+### Async with Preselected Values
+
+With `async-url`, a multiselect that loads with a `value` has no option to name each selected value until a fetch returns it, and a value missing from the first page would stay unnamed. Render an `<option>` with its text for each value in `value`, as a server would for a native `<select>`, and those names show right away: in the trigger, in pills and in the panel's selected items. `value` decides what's selected; the `selected` attribute isn't read, so markup written for a native `<select>` works as it is.
+
+<DocCanvas
+  mdxSource={{
+    webComponent: `<pds-multiselect
+  component-id="async-preselected"
+  label="Products"
+  selected-display="pill"
+  async-url="/api/products"
+  value='["12", "87"]'
+>
+  <option value="12" selected>Starter Course</option>
+  <option value="87" selected>Live Workshop</option>
+</pds-multiselect>`,
+    react: `<PdsMultiselect
+  componentId="async-preselected"
+  label="Products"
+  selectedDisplay="pill"
+  asyncUrl="/api/products"
+  value={['12', '87']}
+>
+  <option value="12">Starter Course</option>
+  <option value="87">Live Workshop</option>
+</PdsMultiselect>`,
+  }}
+>
+  <pds-multiselect
+    component-id="async-preselected"
+    label="Products"
+    selected-display="pill"
+    value='["12", "87"]'
+  >
+    <option value="12">Starter Course</option>
+    <option value="87">Live Workshop</option>
+  </pds-multiselect>
+</DocCanvas>
+
+> **Note:** The live preview uses static options. In production, options are fetched from the API endpoint.
+
+- Only options whose value is in `value` are read. They aren't listed in the panel, which lists what the endpoint returns, so render just the selected ones.
+- An option the endpoint returns for the same value replaces the rendered one, so its text shows from then on. Until then the rendered text stands: it isn't read again when it changes, and `formatResult` doesn't apply to it.
+- A value with no rendered option isn't named or counted until a fetch returns it.
+- A value set later from a script, and options added later as the multiselect's children, are named the same way.
+- With a `value`, the multiselect still fetches the first page as it loads, whether or not every value has an option.
+
 ### Refreshing Options
 
 Async options are fetched once and kept. After an option changes elsewhere, such as when it's renamed in an edit modal, call `refreshOptions()` to fetch the first page again for the current search. Options and selected items in that page show the new text and color without emitting a change event. Selected items outside it keep the text and color they were last loaded with, because the endpoint is only queried by search and page. Without `async-url`, `refreshOptions()` does nothing.
