@@ -188,6 +188,9 @@ jobs:
         run: |
           git config user.name "DSS Automation Bot"
           git config user.email "dev+github-bot@kajabi.com"
+          # nx release takes the current version from the first tag in git's version
+          # sort, which by default puts v1.2.3-dev.0 above v1.2.3.
+          git config versionsort.suffix -
         shell: bash
 
       # - name: Restore Core built Cache
