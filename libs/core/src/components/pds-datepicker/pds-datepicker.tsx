@@ -71,6 +71,12 @@ const DROPDOWN_YEARS = 100;
 
 type DateError = '' | 'format' | 'min' | 'max';
 
+const VALIDITY_FLAGS: Record<Exclude<DateError, ''>, ValidityStateFlags> = {
+  format: { badInput: true },
+  min: { rangeUnderflow: true },
+  max: { rangeOverflow: true },
+};
+
 /** Swallows the next click anywhere, or none if it doesn't come soon, as after a drag. */
 function swallowNextClick() {
   const swallow = (event: Event) => {
@@ -241,19 +247,23 @@ export class PdsDatepicker {
   @Prop() invalid?: boolean;
 
   /**
-   * The validation message the form reports when the typed text isn't a date that can be picked.
+   * The validation message the form reports when the text in the field isn't a date that can be
+   * picked, also displayed below the field unless `error-message` is set. Pass a translated string
+   * to localize it; defaults to English.
    */
   @Prop() invalidDateMessage = 'Enter a date in the format shown.';
 
   /**
-   * The validation message the form reports for a date after `max`. `{date}` is replaced by the
-   * latest date, in the field's format.
+   * The validation message the form reports for a date after `max`, also displayed below the field
+   * unless `error-message` is set. `{date}` is replaced by the latest date, in the field's format.
+   * Pass a translated string to localize it; defaults to English.
    */
   @Prop() maxDateMessage = 'Choose {date} or earlier.';
 
   /**
-   * The validation message the form reports for a date before `min`. `{date}` is replaced by the
-   * earliest date, in the field's format.
+   * The validation message the form reports for a date before `min`, also displayed below the field
+   * unless `error-message` is set. `{date}` is replaced by the earliest date, in the field's format.
+   * Pass a translated string to localize it; defaults to English.
    */
   @Prop() minDateMessage = 'Choose {date} or later.';
 
@@ -1553,18 +1563,27 @@ export class PdsDatepicker {
     if (!this.internals.setValidity) return;
 
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
-    const error = this.textError || this.valueError();
-    if (error === 'format') {
-      this.internals.setValidity({ badInput: true }, this.invalidDateMessage, anchor);
-    } else if (error === 'min') {
-      this.internals.setValidity({ rangeUnderflow: true }, this.boundMessage(this.minDateMessage, this.minDate), anchor);
-    } else if (error === 'max') {
-      this.internals.setValidity({ rangeOverflow: true }, this.boundMessage(this.maxDateMessage, this.maxDate), anchor);
+    const error = this.dateError();
+    if (error) {
+      this.internals.setValidity(VALIDITY_FLAGS[error], this.errorText(error), anchor);
     } else if (this.required && !this.value) {
       this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.invalidDateMessage, anchor);
     } else {
       this.internals.setValidity({});
     }
+  }
+
+  /** What's wrong with the typed text, or else with the value. */
+  private dateError(): DateError {
+    return this.textError || this.valueError();
+  }
+
+  /** The message for what's wrong, as the form reports it and the field shows it. */
+  private errorText(error: DateError): string | undefined {
+    if (error === 'format') return this.invalidDateMessage;
+    if (error === 'min') return this.boundMessage(this.minDateMessage, this.minDate);
+    if (error === 'max') return this.boundMessage(this.maxDateMessage, this.maxDate);
+    return undefined;
   }
 
   /** A min or max message with its date, in the field's format. */
@@ -2075,6 +2094,7 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
+    const error = this.dateError();
 
     return (
       <Host
@@ -2089,8 +2109,8 @@ export class PdsDatepicker {
           label={this.label}
           hideLabel={this.hideLabel}
           helperMessage={this.helperMessage}
-          errorMessage={this.errorMessage}
-          invalid={this.invalid || !!this.textError || !!this.valueError()}
+          errorMessage={this.errorMessage || this.errorText(error)}
+          invalid={this.invalid || !!error}
           disabled={this.disabled}
           readonly={this.readonly}
           required={this.required}
