@@ -71,12 +71,6 @@ const DROPDOWN_YEARS = 100;
 
 type DateError = '' | 'format' | 'min' | 'max';
 
-const VALIDITY_FLAGS: Record<Exclude<DateError, ''>, ValidityStateFlags> = {
-  format: { badInput: true },
-  min: { rangeUnderflow: true },
-  max: { rangeOverflow: true },
-};
-
 /** Swallows the next click anywhere, or none if it doesn't come soon, as after a drag. */
 function swallowNextClick() {
   const swallow = (event: Event) => {
@@ -1563,9 +1557,13 @@ export class PdsDatepicker {
     if (!this.internals.setValidity) return;
 
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
-    const error = this.dateError();
-    if (error) {
-      this.internals.setValidity(VALIDITY_FLAGS[error], this.errorText(error), anchor);
+    const error = this.textError || this.valueError();
+    if (error === 'format') {
+      this.internals.setValidity({ badInput: true }, this.errorText(error), anchor);
+    } else if (error === 'min') {
+      this.internals.setValidity({ rangeUnderflow: true }, this.errorText(error), anchor);
+    } else if (error === 'max') {
+      this.internals.setValidity({ rangeOverflow: true }, this.errorText(error), anchor);
     } else if (this.required && !this.value) {
       this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.invalidDateMessage, anchor);
     } else {
@@ -1573,17 +1571,10 @@ export class PdsDatepicker {
     }
   }
 
-  /** What's wrong with the typed text, or else with the value. */
-  private dateError(): DateError {
-    return this.textError || this.valueError();
-  }
-
-  /** The message for what's wrong, as the form reports it and the field shows it. */
   private errorText(error: DateError): string | undefined {
     if (error === 'format') return this.invalidDateMessage;
     if (error === 'min') return this.boundMessage(this.minDateMessage, this.minDate);
     if (error === 'max') return this.boundMessage(this.maxDateMessage, this.maxDate);
-    return undefined;
   }
 
   /** A min or max message with its date, in the field's format. */
@@ -2094,7 +2085,7 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
-    const error = this.dateError();
+    const error = this.textError || this.valueError();
 
     return (
       <Host
