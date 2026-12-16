@@ -289,7 +289,7 @@ jobs:
           esac
           VERSION=$(node -p "require('./libs/core/package.json').version")
           if [[ "$VERSION" == *-* && "$TAG_INPUT" == latest ]]; then
-            echo "::error::${VERSION} is a prerelease, so its npm tag must be next or dev, not latest."
+            echo "::error::${VERSION} is a prerelease, so its npm tag must be next or dev, not latest. To release a stable version after a prerelease, choose patch, minor or major."
             exit 1
           fi
           if [[ "$VERSION" != *-* && "$TAG_INPUT" != latest ]]; then
