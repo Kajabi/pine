@@ -65,7 +65,8 @@ export const config: Config = {
       includeDefineCustomElements: false,
       proxiesFile: '../react/src/components/proxies.ts',
       excludeComponents: [
-        'pds-icon'
+        'pds-icon',
+        'pds-modal'
       ]
     }),
   ],
