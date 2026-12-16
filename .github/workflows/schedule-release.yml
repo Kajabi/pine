@@ -281,6 +281,12 @@ jobs:
           TAG_INPUT: ${{ inputs.tag }}
         run: |
           set -uo pipefail
+          # Nx puts the tag unquoted into the shell command it runs for npm, so
+          # only the tags the dispatch form offers get through.
+          case "$TAG_INPUT" in
+            latest|next|dev) ;;
+            *) echo "::error::The npm tag must be latest, next or dev."; exit 1 ;;
+          esac
           npx nx release publish --tag "$TAG_INPUT" 2>&1 | tee "$RUNNER_TEMP/nx-release-publish.log"
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ] && grep -q "Cannot publish over previously staged version" "$RUNNER_TEMP/nx-release-publish.log"; then
