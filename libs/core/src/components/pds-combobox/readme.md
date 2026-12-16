@@ -129,12 +129,12 @@ Type: `Promise<void>`
 
 ## Slots
 
-| Slot                | Description                                                                                                                                                                   |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"(default)"`       | The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set. |
-| `"empty"`           | Custom empty state message when no options match                                                                                                                              |
-| `"loading"`         | Custom loading indicator, shown while options load and the list has none to show yet, or above the listed options when there's no search field                                |
-| `"trigger-content"` | Custom content for the button trigger when customTriggerContent is true                                                                                                       |
+| Slot                | Description                                                                                                                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"(default)"`       | The options: `<option>` and `<optgroup>` elements, and `<pds-text>` group headings. Other elements are ignored, and so are all of them while `options` or `async-url` is set, except that with `async-url` the `<option>` whose value is `value` names it until a fetch returns it. |
+| `"empty"`           | Custom empty state message when no options match                                                                                                                                                                                                                                    |
+| `"loading"`         | Custom loading indicator, shown while options load and the list has none to show yet, or above the listed options when there's no search field                                                                                                                                      |
+| `"trigger-content"` | Custom content for the button trigger when customTriggerContent is true                                                                                                                                                                                                             |
 
 
 ## Shadow Parts

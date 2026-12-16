@@ -6584,3 +6584,181 @@ describe('combobox async-url results for the current search', () => {
     expect(formatViolations(await runAxe(page))).toBe('');
   });
 });
+
+describe('pds-combobox async-url value named by a slotted option', () => {
+  type TestWindow = Window & {
+    offerFetches: string[];
+    comboboxChanges: number;
+    answerOffers: (results: { id: string; text: string }[]) => void;
+  };
+
+  // Holds every /api/offers fetch until answerOffers() runs, recording each one's search and page. Stencil's
+  // setContent handler continues every request it intercepts, so the hold wraps fetch in the page instead.
+  const holdOfferFetches = (page: E2EPage) =>
+    page.evaluateOnNewDocument(() => {
+      const win = window as unknown as TestWindow;
+      const realFetch = window.fetch.bind(window);
+      const held: ((body: string) => void)[] = [];
+      win.offerFetches = [];
+      win.comboboxChanges = 0;
+      document.addEventListener('pdsComboboxChange', () => win.comboboxChanges++);
+      win.answerOffers = results => held.splice(0).forEach(answer => answer(JSON.stringify({ results })));
+      window.fetch = (input, init) => {
+        const url = new URL(String(input), location.href);
+        if (url.pathname !== '/api/offers') return realFetch(input, init);
+        win.offerFetches.push(`${url.searchParams.get('search')}:${url.searchParams.get('page')}`);
+        return new Promise(resolve =>
+          held.push(body => resolve(new Response(body, { headers: { 'Content-Type': 'application/json' } }))),
+        );
+      };
+    });
+
+  const OPTIONS = '<option value="1">Bestsellers</option><option value="2">Webinar</option><option value="3" selected>Course</option>';
+
+  const setUp = async (attributes: string, options = OPTIONS) => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
+    await page.setContent(`
+      <form style="width: 360px">
+        <pds-combobox component-id="offers" label="Offer" name="offer" async-url="/api/offers" debounce="0" ${attributes}>${options}</pds-combobox>
+      </form>
+    `);
+    await page.waitForFunction(() => document.querySelector('pds-combobox')?.classList.contains('hydrated'));
+    await page.waitForChanges();
+    return page;
+  };
+
+  const observed = (page: E2EPage) =>
+    page.evaluate(() => {
+      const win = window as unknown as TestWindow;
+      return { fetches: win.offerFetches, changes: win.comboboxChanges };
+    });
+  const inputValue = (page: E2EPage) => page.$eval('pds-combobox', el => el.shadowRoot!.querySelector('input')!.value);
+  const formValue = (page: E2EPage) => page.$eval('form', form => new FormData(form as HTMLFormElement).get('offer'));
+  const selectedRows = (page: E2EPage) =>
+    page.$eval('pds-combobox', el =>
+      Array.from(el.shadowRoot!.querySelectorAll('[role="option"][aria-selected="true"]')).map(row => row.textContent!.trim()),
+    );
+
+  it('names the value in the input while the fetch is held, then takes the fetched text, without a change', async () => {
+    const page = await setUp('value="2"');
+
+    expect(await inputValue(page)).toBe('Webinar');
+    expect(await formValue(page)).toBe('2');
+    expect(formatViolations(await runAxe(page))).toBe('');
+
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForFunction(() => (window as unknown as TestWindow).offerFetches.length > 0);
+    expect(await inputValue(page)).toBe('Webinar');
+    await page.evaluate(() =>
+      (window as unknown as TestWindow).answerOffers([
+        { id: '2', text: 'Webinar (live)' },
+        { id: '4', text: 'Coaching' },
+      ]),
+    );
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 2);
+    expect(await selectedRows(page)).toEqual(['Webinar (live)']);
+    expect(formatViolations(await runAxe(page))).toBe('');
+    await page.keyboard.press('Escape');
+    await page.waitForChanges();
+
+    expect(await inputValue(page)).toBe('Webinar (live)');
+    expect(await formValue(page)).toBe('2');
+    expect(await observed(page)).toEqual({ fetches: [':1'], changes: 0 });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('names the value in a button trigger with panel search from an option inside an optgroup, and keeps it over a page without it', async () => {
+    const page = await setUp(
+      'value="2" trigger="button" mode="select-only" panel-search placeholder="Pick an offer"',
+      '<optgroup label="Live"><option value="2">Webinar</option></optgroup>',
+    );
+    const buttonLabel = () =>
+      page.$eval('pds-combobox', el => el.shadowRoot!.querySelector('.pds-combobox__button-trigger-label')!.textContent);
+
+    expect(await buttonLabel()).toBe('Webinar');
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+    expect(formatViolations(await runAxe(page))).toBe('');
+
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForFunction(() => (window as unknown as TestWindow).offerFetches.length > 0);
+    await page.evaluate(() => (window as unknown as TestWindow).answerOffers([{ id: '3', text: 'Course' }]));
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelectorAll('[role="option"]').length === 1);
+
+    expect(await buttonLabel()).toBe('Webinar');
+    expect(await selectedRows(page)).toEqual([]);
+    expect(await observed(page)).toEqual({ fetches: [':1'], changes: 0 });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it.each([
+    ['an option', '<option value="5">VIP</option>'],
+    ['an optgroup', '<optgroup label="Tiers"><option value="5">VIP</option></optgroup>'],
+  ])('names the value from %s added after it loads', async (_what, markup) => {
+    const page = await setUp('value="5"');
+    expect(await inputValue(page)).toBe('');
+
+    await page.$eval('pds-combobox', (el, html) => el.insertAdjacentHTML('beforeend', html), markup);
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('input')!.value === 'VIP');
+
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+  });
+
+  it('drops the rendered name when a script sets a value no option names, and submits that value', async () => {
+    const page = await setUp('value="2"');
+    expect(await inputValue(page)).toBe('Webinar');
+
+    await page.$eval('pds-combobox', el => ((el as HTMLPdsComboboxElement).value = '9'));
+    await page.waitForChanges();
+
+    expect(await inputValue(page)).toBe('');
+    expect(await formValue(page)).toBe('9');
+    expect(await page.$eval('pds-combobox', el => (el as HTMLPdsComboboxElement).value)).toBe('9');
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+  });
+
+  it('names the value from an option added inside an optgroup it already has', async () => {
+    const page = await setUp('value="5"', '<optgroup label="Tiers"><option value="4">Gold</option></optgroup>');
+    expect(await inputValue(page)).toBe('');
+
+    await page.$eval('pds-combobox optgroup', group => group.insertAdjacentHTML('beforeend', '<option value="5">VIP</option>'));
+    await page.waitForFunction(() => document.querySelector('pds-combobox')!.shadowRoot!.querySelector('input')!.value === 'VIP');
+
+    expect(await formValue(page)).toBe('5');
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('names the value from an option a wrapper forwards through its own slot, at load and added later', async () => {
+    const page = await newE2EPage();
+    await holdOfferFetches(page);
+    await page.setContent('<offer-picker><option value="5">VIP</option></offer-picker><offer-picker></offer-picker>');
+    await page.evaluate(() => {
+      customElements.define(
+        'offer-picker',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = `
+              <pds-combobox component-id="offers" label="Offer" async-url="/api/offers" value="5"><slot></slot></pds-combobox>`;
+          }
+        },
+      );
+    });
+    const namedAs = (expected: string[]) =>
+      page.waitForFunction(
+        names =>
+          Array.from(document.querySelectorAll('offer-picker'))
+            .map(picker => picker.shadowRoot!.querySelector('pds-combobox')?.shadowRoot?.querySelector('input')?.value ?? null)
+            .join() === names.join(),
+        {},
+        expected,
+      );
+
+    await namedAs(['VIP', '']);
+    await page.$eval('offer-picker:last-of-type', el => el.insertAdjacentHTML('beforeend', '<option value="5">VIP</option>'));
+    await namedAs(['VIP', 'VIP']);
+
+    expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
+  });
+});
