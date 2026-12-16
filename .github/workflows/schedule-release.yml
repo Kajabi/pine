@@ -287,7 +287,7 @@ jobs:
             latest|next|dev) ;;
             *) echo "::error::The npm tag must be latest, next or dev."; exit 1 ;;
           esac
-          VERSION=$(node -p "require('./libs/core/package.json').version")
+          VERSION=$(node -p "require('./libs/core/package.json').version") || { echo "::error::Could not read the version from libs/core/package.json."; exit 1; }
           if [[ "$VERSION" == *-* && "$TAG_INPUT" == latest ]]; then
             echo "::error::${VERSION} is a prerelease, so its npm tag must be next or dev, not latest. To release a stable version after a prerelease, choose patch, minor or major."
             exit 1
