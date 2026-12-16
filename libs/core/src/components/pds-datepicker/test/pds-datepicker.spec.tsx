@@ -825,12 +825,13 @@ describe('pds-datepicker', () => {
       });
     const field = (page: { root?: HTMLElement }) =>
       page.root?.shadowRoot?.querySelector('pds-input') as HTMLPdsInputElement;
-    const shownMessage = (page: { root?: HTMLElement }) =>
-      field(page).shadowRoot?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null;
-    const description = (page: { root?: HTMLElement }) => {
+    const messages = (page: { root?: HTMLElement }) => {
       const root = field(page).shadowRoot as ShadowRoot;
       const id = root.querySelector('input')?.getAttribute('aria-describedby');
-      return id ? (root.getElementById(id)?.textContent?.trim() ?? null) : null;
+      return {
+        shown: root.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
+        description: id ? (root.getElementById(id)?.textContent?.trim() ?? null) : null,
+      };
     };
 
     it.each([
@@ -841,8 +842,7 @@ describe('pds-datepicker', () => {
       const page = await setup(`value="${value}"`);
 
       expect(field(page).invalid).toBe(true);
-      expect(shownMessage(page)).toBe(message);
-      expect(description(page)).toBe(message);
+      expect(messages(page)).toEqual({ shown: message, description: message });
     });
 
     it('shows the message props, with {date} in the field format and locale', async () => {
@@ -850,24 +850,24 @@ describe('pds-datepicker', () => {
         'value="2026-10-01" format="D [de] MMMM [de] YYYY" min-date-message="Elige el {date} o después."',
         'es-ES',
       );
-      expect(shownMessage(page)).toBe('Elige el 5 de octubre de 2026 o después.');
+      const datepicker = page.root as HTMLPdsDatepickerElement;
+      expect(messages(page).shown).toBe('Elige el 5 de octubre de 2026 o después.');
 
-      (page.root as HTMLPdsDatepickerElement).maxDateMessage = 'Elige el {date} o antes.';
-      (page.root as HTMLPdsDatepickerElement).value = '2026-12-01';
+      datepicker.maxDateMessage = 'Elige el {date} o antes.';
+      datepicker.value = '2026-12-01';
       await page.waitForChanges();
-      expect(shownMessage(page)).toBe('Elige el 20 de noviembre de 2026 o antes.');
+      expect(messages(page).shown).toBe('Elige el 20 de noviembre de 2026 o antes.');
 
-      (page.root as HTMLPdsDatepickerElement).invalidDateMessage = 'Escribe una fecha como la del ejemplo.';
-      (page.root as HTMLPdsDatepickerElement).value = 'pronto';
+      datepicker.invalidDateMessage = 'Escribe una fecha como la del ejemplo.';
+      datepicker.value = 'pronto';
       await page.waitForChanges();
-      expect(shownMessage(page)).toBe('Escribe una fecha como la del ejemplo.');
+      expect(messages(page).shown).toBe('Escribe una fecha como la del ejemplo.');
     });
 
     it('shows error-message in place of its own', async () => {
       const page = await setup('value="2026-12-01" error-message="Pick a weekday."');
 
-      expect(shownMessage(page)).toBe('Pick a weekday.');
-      expect(description(page)).toBe('Pick a weekday.');
+      expect(messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
     });
 
     it('removes the message once the value is a date in range, or empty', async () => {
@@ -877,23 +877,22 @@ describe('pds-datepicker', () => {
       datepicker.value = '2026-10-20';
       await page.waitForChanges();
       expect(field(page).invalid).toBe(false);
-      expect(shownMessage(page)).toBeNull();
-      expect(description(page)).toBe('Pick a day in October or November.');
+      expect(messages(page)).toEqual({ shown: null, description: 'Pick a day in October or November.' });
 
       datepicker.value = 'someday';
       await page.waitForChanges();
-      expect(shownMessage(page)).toBe('Enter a date in the format shown.');
+      expect(messages(page).shown).toBe('Enter a date in the format shown.');
 
       datepicker.value = '';
       await page.waitForChanges();
-      expect(shownMessage(page)).toBeNull();
+      expect(messages(page).shown).toBeNull();
     });
 
     it('shows no message for a required datepicker with no date', async () => {
       const page = await setup('required');
 
       expect(field(page).invalid).toBeFalsy();
-      expect(shownMessage(page)).toBeNull();
+      expect(messages(page).shown).toBeNull();
     });
 
     it.each([
@@ -902,8 +901,7 @@ describe('pds-datepicker', () => {
     ])('shows its message for a range that %s', async (_, value, message) => {
       const page = await setup(`range value="${value}"`);
 
-      expect(shownMessage(page)).toBe(message);
-      expect(description(page)).toBe(message);
+      expect(messages(page)).toEqual({ shown: message, description: message });
     });
   });
 });

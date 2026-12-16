@@ -512,25 +512,6 @@ describe('pds-datepicker', () => {
       expect(await messages(page)).toEqual({ shown: null, description: null });
     });
 
-    it('shows error-message in place of its own', async () => {
-      const page = await setup(FIELD.replace('locale="en-US"', 'locale="en-US" error-message="Pick a weekday."'));
-      await typeAndEnter(page, '2026-10-01');
-
-      expect(await messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
-    });
-
-    it('shows its message for a value set in code outside min and max', async () => {
-      const page = await setup();
-
-      await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.value = '2026-12-31'));
-      await page.waitForChanges();
-      expect((await messages(page)).shown).toBe('Choose 2026-11-20 or earlier.');
-
-      await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.value = '2026-10-20'));
-      await page.waitForChanges();
-      expect((await messages(page)).shown).toBeNull();
-    });
-
     it.each([
       ['a start before the minimum', '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
       ['an end after the maximum', '2026-10-20 – 2026-12-01', 'Choose 2026-11-20 or earlier.'],
