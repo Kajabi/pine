@@ -400,6 +400,7 @@ jobs:
           fi
 
       - name: Trigger a pine-mcp rebuild for this stable release
+        if: ${{ inputs.tag == 'latest' }}
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
