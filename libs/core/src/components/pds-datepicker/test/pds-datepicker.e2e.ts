@@ -465,6 +465,98 @@ describe('pds-datepicker', () => {
     expect(blur).toHaveReceivedEventTimes(1);
   });
 
+  describe('its own validation message', () => {
+    /** The error text under the field, and the text of the field's accessible description. */
+    const messages = (page: E2EPage) =>
+      page.$eval('pds-datepicker', (el) => {
+        const root = el.shadowRoot?.querySelector('pds-input')?.shadowRoot;
+        const id = root?.querySelector('input')?.getAttribute('aria-describedby');
+        return {
+          shown: root?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
+          description: id ? (root?.getElementById(id)?.textContent?.trim() ?? null) : null,
+        };
+      });
+    const typeAndEnter = async (page: E2EPage, text: string) => {
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      if (text) await input.type(text);
+      else await input.press('Backspace');
+      await input.press('Enter');
+      await page.waitForChanges();
+    };
+
+    it.each([
+      ['that is not a date', 'soon', 'Enter a date in the format shown.'],
+      ['before the minimum', '2026-10-01', 'Choose 2026-10-05 or later.'],
+      ['after the maximum', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
+    ])('shows its message for a typed date %s, as the field description', async (_, typed, message) => {
+      const page = await setup();
+      await typeAndEnter(page, typed);
+
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      expect(await input.getAttribute('aria-invalid')).toBe('true');
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it('removes the message once the typed text is fixed or cleared', async () => {
+      const page = await setup();
+
+      await typeAndEnter(page, 'soon');
+      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      await typeAndEnter(page, '2026-10-20');
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+
+      await typeAndEnter(page, '2026-12-01');
+      expect((await messages(page)).shown).toBe('Choose 2026-11-20 or earlier.');
+      await typeAndEnter(page, '');
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+    });
+
+    it('shows error-message in place of its own', async () => {
+      const page = await setup(FIELD.replace('locale="en-US"', 'locale="en-US" error-message="Pick a weekday."'));
+      await typeAndEnter(page, '2026-10-01');
+
+      expect(await messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
+    });
+
+    it('shows its message for a value set in code outside min and max', async () => {
+      const page = await setup();
+
+      await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.value = '2026-12-31'));
+      await page.waitForChanges();
+      expect((await messages(page)).shown).toBe('Choose 2026-11-20 or earlier.');
+
+      await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.value = '2026-10-20'));
+      await page.waitForChanges();
+      expect((await messages(page)).shown).toBeNull();
+    });
+
+    it.each([
+      ['a start before the minimum', '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
+      ['an end after the maximum', '2026-10-20 – 2026-12-01', 'Choose 2026-11-20 or earlier.'],
+    ])('shows its message for a typed range with %s', async (_, typed, message) => {
+      const page = await setup(
+        `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`,
+      );
+      await typeAndEnter(page, typed);
+
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it('has no axe violations with the message shown', async () => {
+      const page = await setup(`${FIELD}<button id="after">After</button>`);
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('soon');
+      await page.focus('#after');
+      await page.waitForChanges();
+
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+  });
+
   describe('review fixes', () => {
     /** Records each `ElementInternals.setValidity` call, as the internals aren't reachable from the page. */
     async function setupWithValidity(html: string): Promise<E2EPage> {
