@@ -278,9 +278,10 @@ jobs:
         shell: bash
         env:
           NPM_CONFIG_PROVENANCE: true
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
           set -uo pipefail
-          npx nx release publish 2>&1 | tee "$RUNNER_TEMP/nx-release-publish.log"
+          npx nx release publish --tag "$TAG_INPUT" 2>&1 | tee "$RUNNER_TEMP/nx-release-publish.log"
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ] && grep -q "Cannot publish over previously staged version" "$RUNNER_TEMP/nx-release-publish.log"; then
             echo "::warning::npm already holds this version from an earlier publish and is still processing it (npm/cli#9889). Not retrying; the next step waits for it to appear."
