@@ -57,10 +57,10 @@ const DEFAULT_END_TIME = '23:59';
 const DEFAULT_INVALID_DATE_MESSAGE = 'Enter a date in the format shown.';
 const DEFAULT_MAX_DATE_MESSAGE = 'Choose {date} or earlier.';
 const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
-// setValidity() throws when a flag is set and the message is empty, and turns null into "null".
+// setValidity() throws on an empty message and turns null into "null".
 const messageOr = (message: string | null | undefined, fallback: string) =>
   typeof message === 'string' && message.trim() !== '' ? message : fallback;
-// Safari has ended the composition by the keydown of the Enter that confirms it; only keyCode 229 marks it.
+// Safari sends the confirming Enter with isComposing false, keyCode 229.
 const confirmsComposition = (key: KeyboardEvent) => key.isComposing || key.keyCode === 229;
 /** Ids for datepickers without a `component-id`, so their calendars' ids stay unique. */
 let fallbackIds = 0;
