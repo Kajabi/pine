@@ -60,6 +60,8 @@ const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
 // setValidity() throws when a flag is set and the message is empty, and turns null into "null".
 const messageOr = (message: string | null | undefined, fallback: string) =>
   typeof message === 'string' && message.trim() !== '' ? message : fallback;
+// Safari has ended the composition by the keydown of the Enter that confirms it; only keyCode 229 marks it.
+const confirmsComposition = (key: KeyboardEvent) => key.isComposing || key.keyCode === 229;
 /** Ids for datepickers without a `component-id`, so their calendars' ids stay unique. */
 let fallbackIds = 0;
 
@@ -1334,7 +1336,7 @@ export class PdsDatepicker {
       } else {
         this.openCalendar(true);
       }
-    } else if (key.key === 'Enter' && this.isOpen) {
+    } else if (key.key === 'Enter' && this.isOpen && !confirmsComposition(key)) {
       // Enter commits and closes. With Apply showing it does what Apply does, committing the
       // pending selection, typed or picked in the calendar. Typed text that isn't a date stays,
       // marked invalid.
