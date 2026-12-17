@@ -10,6 +10,17 @@ async function setup(html = FIELD): Promise<E2EPage> {
   return page;
 }
 
+/** The error text under the field, and the text of the field's accessible description. */
+const messages = (page: E2EPage) =>
+  page.$eval('pds-datepicker', (el) => {
+    const root = el.shadowRoot?.querySelector('pds-input')?.shadowRoot;
+    const id = root?.querySelector('input')?.getAttribute('aria-describedby');
+    return {
+      shown: root?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
+      description: id ? (root?.getElementById(id)?.textContent?.trim() ?? null) : null,
+    };
+  });
+
 /**
  * An element in the portaled calendar. The portal is in the body, or inside the dialog or open
  * popover around the datepicker, which may be in a shadow root (pds-filter's), so it's searched for.
@@ -466,16 +477,7 @@ describe('pds-datepicker', () => {
   });
 
   describe('its own validation message', () => {
-    /** The error text under the field, and the text of the field's accessible description. */
-    const messages = (page: E2EPage) =>
-      page.$eval('pds-datepicker', (el) => {
-        const root = el.shadowRoot?.querySelector('pds-input')?.shadowRoot;
-        const id = root?.querySelector('input')?.getAttribute('aria-describedby');
-        return {
-          shown: root?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
-          description: id ? (root?.getElementById(id)?.textContent?.trim() ?? null) : null,
-        };
-      });
+    const BOUNDED_RANGE = `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`;
     const typeAndEnter = async (page: E2EPage, text: string) => {
       const input = await page.find('pds-datepicker >>> pds-input >>> input');
       await input.click({ clickCount: 3 });
@@ -514,8 +516,8 @@ describe('pds-datepicker', () => {
 
     it.each([
       ['text that is not a date', FIELD, 'soon', 'Enter a date in the format shown.'],
-      ['text that is not a range, with Apply showing', `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`, 'soon', 'Enter a date in the format shown.'],
-      ['a range that starts before min, with Apply showing', `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`, '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
+      ['text that is not a range, with Apply showing', BOUNDED_RANGE, 'soon', 'Enter a date in the format shown.'],
+      ['a range that starts before min, with Apply showing', BOUNDED_RANGE, '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
       [
         'text that is not a date and time, with Apply showing',
         `<pds-datepicker component-id="due" time-picker label="Due date" locale="en-US" value="2026-10-13T09:00"></pds-datepicker>`,
@@ -542,9 +544,7 @@ describe('pds-datepicker', () => {
       ['a start before the minimum', '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
       ['an end after the maximum', '2026-10-20 – 2026-12-01', 'Choose 2026-11-20 or earlier.'],
     ])('shows its message for a typed range with %s', async (_, typed, message) => {
-      const page = await setup(
-        `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`,
-      );
+      const page = await setup(BOUNDED_RANGE);
       await typeAndEnter(page, typed);
 
       expect(await messages(page)).toEqual({ shown: message, description: message });
@@ -625,19 +625,11 @@ describe('pds-datepicker', () => {
       const page = await setupWithValidity(
         `<form><pds-datepicker component-id="due" name="due" label="Due date" locale="en-US" min="2026-10-05" max="2026-11-20" value="${value}"></pds-datepicker></form>`,
       );
-      await page.$eval(
-        'pds-datepicker',
-        (el, name: string, text: string) => ((el as unknown as Record<string, string>)[name] = text),
-        prop,
-        template,
-      );
+      (await page.find('pds-datepicker')).setProperty(prop, template);
       await page.waitForChanges();
 
       expect((await lastValidity(page)).message).toBe(message);
-      const shown = await page.$eval('pds-datepicker', (el) =>
-        el.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('.pds-input__error-message')?.textContent?.trim(),
-      );
-      expect(shown).toBe(message);
+      expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
     it('opens the calendar at the placement asked for', async () => {
