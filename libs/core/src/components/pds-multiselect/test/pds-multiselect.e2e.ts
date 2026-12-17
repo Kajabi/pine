@@ -610,6 +610,53 @@ describe('pds-multiselect', () => {
     });
   });
 
+  describe('option descriptions', () => {
+    const pageOptions = [
+      { id: '1', text: 'Offer', description: '/admin/offers/:id/edit' },
+      { id: '2', text: 'Offer Details', description: '/admin/offers/:id/details/edit' },
+    ];
+
+    const layout = (page: Page) =>
+      page.evaluate(() => {
+        const label = document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__option-label')!;
+        const text = label.firstChild!;
+        const description = label.querySelector('.pds-multiselect__option-description')!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const textBox = text instanceof Element ? text.getBoundingClientRect() : range.getBoundingClientRect();
+        return {
+          descriptionBelowText: description.getBoundingClientRect().top >= textBox.bottom,
+          textWidth: textBox.width,
+          labelWidth: label.getBoundingClientRect().width,
+          fontFamily: getComputedStyle(description).fontFamily,
+        };
+      });
+
+    it('shows the description below the text, names the option by its text and passes axe', async () => {
+      const page = await openWith('', pageOptions);
+
+      expect((await layout(page)).descriptionBelowText).toBe(true);
+      expect(await axOptions(page)).toEqual([
+        ['Offer', '/admin/offers/:id/edit'],
+        ['Offer Details', '/admin/offers/:id/details/edit'],
+      ]);
+      expect(await axeViolations(page)).toBe('');
+    });
+
+    it('keeps a chip as wide as its text', async () => {
+      const page = await openWith('option-display="chip"', pageOptions);
+      const { textWidth, labelWidth } = await layout(page);
+
+      expect(textWidth).toBeLessThan(labelWidth);
+    });
+
+    it('shows the description in a monospace font when optionDescriptionDisplay is code', async () => {
+      const page = await openWith('option-description-display="code"', pageOptions);
+
+      expect((await layout(page)).fontFamily).toContain('monospace');
+    });
+  });
+
   describe('option actions', () => {
     const actionIcons = (page: Page) =>
       page.evaluate(() =>

@@ -3388,6 +3388,98 @@ describe('pds-multiselect', () => {
       expect(offer.description).toBe('/admin/offers/:id/edit');
       expect('description' in payouts).toBe(false);
     });
+
+    it('matches a search on the description for options set through the options prop', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+      page.root.options = [
+        { id: '1', text: 'Offer', description: '/admin/offers/:id/edit' },
+        { id: '2', text: 'Payouts' },
+      ];
+      await page.waitForChanges();
+
+      page.rootInstance.searchQuery = '/edit';
+      expect(page.rootInstance.getFilteredOptions().map(option => option.text)).toEqual(['Offer']);
+    });
+
+    it('keeps the create row below options listed because their description matched', async () => {
+      const page = await open(
+        [{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }],
+        'create-url="/api/tags"'
+      );
+      page.rootInstance.searchQuery = 'edit';
+      await page.waitForChanges();
+
+      const filtered = page.rootInstance.getFilteredOptions();
+      expect(filtered.map(option => option.text)).toEqual(['Offer', 'edit']);
+      expect(filtered[1].isCreateOption).toBe(true);
+    });
+
+    it('keeps the description on async results', async () => {
+      global.fetch = jest.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ results: [{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }] }),
+        })
+      ) as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/pages"></pds-multiselect>`,
+      });
+
+      await page.rootInstance['fetchOptions']('', 1);
+
+      expect(page.rootInstance.internalOptions[0].description).toBe('/admin/offers/:id/edit');
+    });
+
+    it('keeps a description set by formatResult on async results', async () => {
+      global.fetch = jest.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ results: [{ key: '1', name: 'Offer', path: '/admin/offers/:id/edit' }] }),
+        })
+      ) as unknown as typeof fetch;
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" async-url="/api/pages"></pds-multiselect>`,
+      });
+      page.root.formatResult = (item: { key: string; name: string; path: string }) => ({
+        id: item.key,
+        text: item.name,
+        description: item.path,
+      });
+
+      await page.rootInstance['fetchOptions']('', 1);
+
+      expect(page.rootInstance.internalOptions[0]).toEqual({ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' });
+    });
+
+    it('names the option by its text and describes it with the description', async () => {
+      const page = await open([
+        { id: '1', text: 'Offer', description: '/admin/offers/:id/edit' },
+        { id: '2', text: 'Payouts' },
+      ]);
+      const [offer, payouts] = Array.from(page.root.shadowRoot.querySelectorAll('.pds-multiselect__option'));
+      const description = offer.querySelector('.pds-multiselect__option-description');
+
+      expect(offer.getAttribute('aria-label')).toBe('Offer');
+      expect(offer.getAttribute('aria-describedby')).toBe(description.id);
+      expect(description.id).toBe(`${offer.id}-description`);
+      expect(payouts.hasAttribute('aria-label')).toBe(false);
+      expect(payouts.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('describes an option with both its description and its action', async () => {
+      const page = await open(
+        [{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit', actionIcon: 'pen' }],
+        'option-actions'
+      );
+      const offer = page.root.shadowRoot.querySelector('.pds-multiselect__option');
+
+      expect(offer.getAttribute('aria-describedby')).toBe(`${offer.id}-description ${offer.id}-action-description`);
+    });
   });
 
   describe('a search replaced while it loads', () => {
