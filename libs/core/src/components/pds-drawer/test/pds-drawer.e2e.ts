@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-drawer', () => {
@@ -651,58 +651,53 @@ describe('pds-drawer', () => {
     });
 
     describe('one event per open and close', () => {
-      type Page = Awaited<ReturnType<typeof newE2EPage>>;
-      type Drawer = Awaited<ReturnType<Page['find']>>;
+      type LogWindow = Window & { drawerEvents?: string[] };
+      type Closing = [string, (page: E2EPage, drawer: E2EElement) => Promise<unknown> | void];
       const afterOpenDelay = () => new Promise((resolve) => setTimeout(resolve, 150));
-      const events = (page: Page) => page.evaluate(() => (window as Window & { drawerEvents?: string[] }).drawerEvents!.splice(0));
+      const firstEvent = (page: E2EPage) => page.waitForFunction(() => (window as LogWindow).drawerEvents!.length > 0);
+      const events = (page: E2EPage) => page.evaluate(() => (window as LogWindow).drawerEvents!.splice(0));
 
       const openDrawer = async (attrs: string) => {
         const page = await newE2EPage();
-        await page.setViewport({ width: 1200, height: 800 });
         await page.setContent(`
-          <button id="trigger" style="position:fixed;top:0;left:0;">Trigger</button>
           <pds-drawer component-id="counted" ${attrs}><pds-drawer-content><button id="inside">Inside</button></pds-drawer-content></pds-drawer>
         `);
         await page.evaluate(() => {
           const log: string[] = [];
-          (window as Window & { drawerEvents?: string[] }).drawerEvents = log;
+          (window as LogWindow).drawerEvents = log;
           for (const name of ['pdsDrawerOpen', 'pdsDrawerClose']) document.addEventListener(name, () => log.push(name));
         });
         const drawer = await page.find('pds-drawer');
         drawer.setProperty('open', true);
         await page.waitForChanges();
-        await afterOpenDelay();
         return { page, drawer };
       };
 
-      const closeRequest = (page: Page) =>
+      const settingOpenToFalse: Closing = ['setting open to false', (_page, drawer) => drawer.setProperty('open', false)];
+      const escape: Closing = ['Escape', (page) => page.keyboard.press('Escape')];
+      const clickOutside = (page: E2EPage) => page.mouse.click(10, 10);
+      const closeRequest = (page: E2EPage) =>
         page.evaluate(() => document.querySelector('pds-drawer dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })));
+      const modes: [string, string, Closing[]][] = [
+        ['non-modal', '', [settingOpenToFalse, escape, ['a pointerdown outside', clickOutside]]],
+        ['modal', 'modal', [settingOpenToFalse, escape, ['a click on its backdrop', clickOutside], ["the browser's close request", closeRequest]]],
+      ];
 
-      for (const [mode, attrs, closings] of [
-        ['non-modal', '', [
-          ['setting open to false', (_page: Page, drawer: Drawer) => drawer.setProperty('open', false)],
-          ['Escape', (page: Page) => page.keyboard.press('Escape')],
-          ['a pointerdown outside', (page: Page) => page.mouse.click(10, 10)],
-        ]],
-        ['modal', 'modal', [
-          ['setting open to false', (_page: Page, drawer: Drawer) => drawer.setProperty('open', false)],
-          ['Escape', (page: Page) => page.keyboard.press('Escape')],
-          ['a click on its backdrop', (page: Page) => page.mouse.click(10, 10)],
-          ["the browser's close request", closeRequest],
-        ]],
-      ] as [string, string, [string, (page: Page, drawer: Drawer) => Promise<unknown> | void][]][]) {
+      for (const [mode, attrs, closings] of modes) {
         it(`emits pdsDrawerOpen once on setting open (${mode})`, async () => {
           const { page } = await openDrawer(attrs);
+          await afterOpenDelay();
           expect(await events(page)).toEqual(['pdsDrawerOpen']);
         });
 
         for (const [path, close] of closings) {
           it(`emits pdsDrawerClose once on ${path} (${mode})`, async () => {
             const { page, drawer } = await openDrawer(attrs);
+            await firstEvent(page);
             await events(page);
+
             await close(page, drawer);
             await page.waitForChanges();
-            await afterOpenDelay();
             expect(await drawer.getProperty('open')).toBe(false);
             expect(await events(page)).toEqual(['pdsDrawerClose']);
           });
