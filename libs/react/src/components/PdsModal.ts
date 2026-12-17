@@ -10,15 +10,19 @@ type PdsModalContainerProps = StencilReactExternalProps<JSX.PdsModal, HTMLPdsMod
   forwardedRef: StencilReactForwardedRef<HTMLPdsModalElement>;
 };
 
+type PdsModalEventHandler = NonNullable<JSX.PdsModal['onPdsModalClose']>;
+
+// pdsModalOpen and pdsModalClose bubble, so a nested modal's events also reach the handlers of the modal around it.
+// They're filtered here rather than stopped, so listeners further up still hear every open and close.
+const ownEventsOnly = (handler: PdsModalEventHandler): PdsModalEventHandler =>
+  function (this: HTMLPdsModalElement, event) {
+    if (event.target === event.currentTarget) handler.call(this, event);
+  };
+
 const PdsModalContainer = ({ forwardedRef, ...props }: PdsModalContainerProps) => {
-  const { onPdsModalClose } = props;
-  if (onPdsModalClose) {
-    // pdsModalClose bubbles, so a modal nested in this one's content would reach this handler too.
-    // It's filtered here rather than stopped, so listeners further up still hear every close.
-    props.onPdsModalClose = function (this: HTMLPdsModalElement, event) {
-      if (event.target === event.currentTarget) onPdsModalClose.call(this, event);
-    };
-  }
+  const { onPdsModalOpen, onPdsModalClose } = props;
+  if (onPdsModalOpen) props.onPdsModalOpen = ownEventsOnly(onPdsModalOpen);
+  if (onPdsModalClose) props.onPdsModalClose = ownEventsOnly(onPdsModalClose);
 
   return createElement(PdsModalInner, { ...props, ref: forwardedRef });
 };
