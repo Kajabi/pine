@@ -23,7 +23,8 @@ export interface MultiselectOption {
   actionLabel?: string;
   /**
    * Secondary text shown under the option's text in the dropdown panel, such as a path or an email address. Search
-   * matches it as well as the text. Selected items show only the text.
+   * matches it as well as the text, except with `asyncUrl`, where the server decides what matches. Selected items show
+   * only the text.
    */
   description?: string;
   isCreateOption?: boolean;
