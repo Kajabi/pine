@@ -1335,7 +1335,7 @@ export namespace Components {
          */
         "invalid"?: boolean;
         /**
-          * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Enter a date in the format shown.'
          */
         "invalidDateMessage": string;
@@ -1352,7 +1352,7 @@ export namespace Components {
          */
         "max"?: string;
         /**
-          * The validation message the form reports for a date after `max`, also displayed below the field unless `error-message` is set. `{date}` is replaced by the latest date, in the field's format. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports for a date after `max`, also displayed below the field unless `error-message` is set, with `{date}` replaced by the latest date in the field's format. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Choose {date} or earlier.'
          */
         "maxDateMessage": string;
@@ -1361,7 +1361,7 @@ export namespace Components {
          */
         "min"?: string;
         /**
-          * The validation message the form reports for a date before `min`, also displayed below the field unless `error-message` is set. `{date}` is replaced by the earliest date, in the field's format. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports for a date before `min`, also displayed below the field unless `error-message` is set, with `{date}` replaced by the earliest date in the field's format. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Choose {date} or later.'
          */
         "minDateMessage": string;
@@ -5399,7 +5399,7 @@ declare namespace LocalJSX {
          */
         "invalid"?: boolean;
         /**
-          * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Enter a date in the format shown.'
          */
         "invalidDateMessage"?: string;
@@ -5416,7 +5416,7 @@ declare namespace LocalJSX {
          */
         "max"?: string;
         /**
-          * The validation message the form reports for a date after `max`, also displayed below the field unless `error-message` is set. `{date}` is replaced by the latest date, in the field's format. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports for a date after `max`, also displayed below the field unless `error-message` is set, with `{date}` replaced by the latest date in the field's format. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Choose {date} or earlier.'
          */
         "maxDateMessage"?: string;
@@ -5425,7 +5425,7 @@ declare namespace LocalJSX {
          */
         "min"?: string;
         /**
-          * The validation message the form reports for a date before `min`, also displayed below the field unless `error-message` is set. `{date}` is replaced by the earliest date, in the field's format. Pass a translated string to localize it; defaults to English.
+          * The validation message the form reports for a date before `min`, also displayed below the field unless `error-message` is set, with `{date}` replaced by the earliest date in the field's format. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
           * @default 'Choose {date} or later.'
          */
         "minDateMessage"?: string;

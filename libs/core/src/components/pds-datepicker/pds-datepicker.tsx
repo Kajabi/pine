@@ -54,6 +54,12 @@ const FULL_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric'
 const MONTH_AND_DAY: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' };
 const DEFAULT_START_TIME = '00:00';
 const DEFAULT_END_TIME = '23:59';
+const DEFAULT_INVALID_DATE_MESSAGE = 'Enter a date in the format shown.';
+const DEFAULT_MAX_DATE_MESSAGE = 'Choose {date} or earlier.';
+const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
+// setValidity() throws when a flag is set and the message is empty, and turns null into "null".
+const messageOr = (message: string | null | undefined, fallback: string) =>
+  typeof message === 'string' && message.trim() !== '' ? message : fallback;
 /** Ids for datepickers without a `component-id`, so their calendars' ids stay unique. */
 let fallbackIds = 0;
 
@@ -243,21 +249,23 @@ export class PdsDatepicker {
   /**
    * The validation message the form reports when the text in the field isn't a date that can be
    * picked, also displayed below the field unless `error-message` is set. Pass a translated string
-   * to localize it; defaults to English.
+   * to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
    */
   @Prop() invalidDateMessage = 'Enter a date in the format shown.';
 
   /**
    * The validation message the form reports for a date after `max`, also displayed below the field
-   * unless `error-message` is set. `{date}` is replaced by the latest date, in the field's format.
-   * Pass a translated string to localize it; defaults to English.
+   * unless `error-message` is set, with `{date}` replaced by the latest date in the field's format.
+   * Pass a translated string to localize it; defaults to English. An empty or whitespace-only value
+   * falls back to the default.
    */
   @Prop() maxDateMessage = 'Choose {date} or earlier.';
 
   /**
    * The validation message the form reports for a date before `min`, also displayed below the field
-   * unless `error-message` is set. `{date}` is replaced by the earliest date, in the field's format.
-   * Pass a translated string to localize it; defaults to English.
+   * unless `error-message` is set, with `{date}` replaced by the earliest date in the field's format.
+   * Pass a translated string to localize it; defaults to English. An empty or whitespace-only value
+   * falls back to the default.
    */
   @Prop() minDateMessage = 'Choose {date} or later.';
 
@@ -1568,16 +1576,16 @@ export class PdsDatepicker {
     } else if (error === 'max') {
       this.internals.setValidity({ rangeOverflow: true }, this.errorText(error), anchor);
     } else if (this.required && !this.value) {
-      this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.invalidDateMessage, anchor);
+      this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.errorText('format'), anchor);
     } else {
       this.internals.setValidity({});
     }
   }
 
   private errorText(error: DateError): string | undefined {
-    if (error === 'format') return this.invalidDateMessage;
-    if (error === 'min') return this.boundMessage(this.minDateMessage, this.minDate);
-    if (error === 'max') return this.boundMessage(this.maxDateMessage, this.maxDate);
+    if (error === 'format') return messageOr(this.invalidDateMessage, DEFAULT_INVALID_DATE_MESSAGE);
+    if (error === 'min') return this.boundMessage(messageOr(this.minDateMessage, DEFAULT_MIN_DATE_MESSAGE), this.minDate);
+    if (error === 'max') return this.boundMessage(messageOr(this.maxDateMessage, DEFAULT_MAX_DATE_MESSAGE), this.maxDate);
   }
 
   /** A min or max message with its date, in the field's format. */
