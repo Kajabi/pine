@@ -306,6 +306,55 @@ describe('pds-modal', () => {
     });
   });
 
+  describe('opening and closing through the methods', () => {
+    const openPage = async () => {
+      const page = await newSpecPage({
+        components: [PdsModal],
+        html: `<pds-modal></pds-modal>`,
+      });
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      (page.rootInstance as any).modalRef = {
+        show: jest.fn(),
+        showModal: jest.fn(),
+        close: jest.fn(),
+        children: [],
+        contains: () => true,
+      };
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+      return page;
+    };
+    const afterOpenDelay = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+    it('sets initial focus and emits pdsModalOpen once on showModal()', async () => {
+      const page = await openPage();
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const setInitialFocus = jest.spyOn(page.rootInstance as any, 'setInitialFocus');
+      const opened = jest.fn();
+      page.root?.addEventListener('pdsModalOpen', opened);
+
+      await page.rootInstance.showModal();
+      await afterOpenDelay();
+
+      expect(setInitialFocus).toHaveBeenCalledTimes(1);
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores focus and emits pdsModalClose once on hideModal()', async () => {
+      const page = await openPage();
+      page.rootInstance.open = true;
+      await afterOpenDelay();
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const focusTopModal = jest.spyOn(page.rootInstance as any, 'focusTopModal');
+      const closed = jest.fn();
+      page.root?.addEventListener('pdsModalClose', closed);
+
+      await page.rootInstance.hideModal();
+
+      expect(focusTopModal).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('reconnecting over an already-hydrated snapshot', () => {
     // A page-cache restore (Turbo, bfcache) can reconnect this element with its own
     // prior render already in its light DOM, nesting a stale dialog inside the fresh one.
