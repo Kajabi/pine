@@ -947,6 +947,53 @@ Call the `clear()` method to programmatically reset all selections, clear the se
   </pds-multiselect>
 </DocCanvas>
 
+## Option Descriptions
+
+To show secondary text under an option, such as a path or an email address, set `description` on an option object or `data-description` on an `<option>`.
+
+- Search matches the description as well as the text.
+- Selected items show only the text, so the description is for telling similar options apart in the panel.
+- `option-description-display` sets how descriptions appear. `text`, the default, shows them as body text. `code` shows them in a monospace font, for values such as paths or IDs.
+
+<DocCanvas
+  mdxSource={{
+    webComponent: `<pds-multiselect
+  component-id="option-descriptions"
+  label="Pages"
+  option-description-display="code"
+  selected-display="pill"
+  pill-position="below"
+>
+  <option value="1" data-description="/admin/offers">Offers</option>
+  <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
+  <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+</pds-multiselect>`,
+    react: `<PdsMultiselect
+  componentId="option-descriptions"
+  label="Pages"
+  optionDescriptionDisplay="code"
+  selectedDisplay="pill"
+  pillPosition="below"
+>
+  <option value="1" data-description="/admin/offers">Offers</option>
+  <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
+  <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+</PdsMultiselect>`,
+  }}
+>
+  <pds-multiselect
+    component-id="option-descriptions-example"
+    label="Pages"
+    option-description-display="code"
+    selected-display="pill"
+    pill-position="below"
+  >
+    <option value="1" data-description="/admin/offers">Offers</option>
+    <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
+    <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+  </pds-multiselect>
+</DocCanvas>
+
 ## Async data
 
 Load options from an endpoint with `async-url`, or load them yourself and pass them in `options`.
