@@ -1137,6 +1137,36 @@ describe('pds-datepicker', () => {
       expect(popoverClose).not.toHaveReceivedEvent();
     });
 
+    it.each([
+      ['pds-modal', 'showModal', `<pds-modal component-id="m"><div>${FIELD}</div></pds-modal>`],
+      [
+        'pds-popover',
+        'show',
+        `<pds-popover component-id="p" popover-target-action="toggle"><button slot="trigger">Open</button><div>${FIELD}</div></pds-popover>`,
+      ],
+    ])('keeps the calendar and the %s around it open on an Escape that cancels an IME composition', async (overlay, show, html) => {
+      const page = await setup(html);
+      const modalClose = await page.spyOnEvent('pdsModalClose');
+      const popoverClose = await page.spyOnEvent('pdsPopoverClose');
+      await (await page.find(overlay)).callMethod(show);
+      await page.waitForChanges();
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('2026');
+      await page.$eval('pds-datepicker', (el) =>
+        el.shadowRoot
+          ?.querySelector('pds-input')
+          ?.shadowRoot?.querySelector('input')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true })),
+      );
+      await page.waitForChanges();
+
+      expect(await (await inCalendar(page, '[role="dialog"]')).evaluate((dialog) => dialog !== null)).toBe(true);
+      expect(await input.getProperty('value')).toBe('2026');
+      expect(modalClose).not.toHaveReceivedEvent();
+      expect(popoverClose).not.toHaveReceivedEvent();
+    });
+
     it('closes only the calendar on Escape in the field, inside pds-filter', async () => {
       const page = await setup(`<pds-filter component-id="f" text="Due">${FIELD}</pds-filter>`);
       const filterClose = await page.spyOnEvent('pdsFilterClose');
