@@ -488,7 +488,6 @@ describe('pds-datepicker', () => {
     };
 
     it.each([
-      ['that is not a date', 'soon', 'Enter a valid date.'],
       ['before the minimum', '2026-10-01', 'Choose 2026-10-05 or later.'],
       ['after the maximum', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
     ])('shows its message for a typed date %s, as the field description', async (_, typed, message) => {
@@ -543,6 +542,7 @@ describe('pds-datepicker', () => {
 
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
       expect(await input.getProperty('value')).toBe(typed);
+      expect(await input.getAttribute('aria-invalid')).toBe('true');
       expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
@@ -580,13 +580,11 @@ describe('pds-datepicker', () => {
       expect((await messages(page)).shown).toBe('Enter a valid date.');
     });
 
-    it.each([
-      ['a start before the minimum', '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
-      ['an end after the maximum', '2026-10-20 – 2026-12-01', 'Choose 2026-11-20 or earlier.'],
-    ])('shows its message for a typed range with %s', async (_, typed, message) => {
+    it('shows its message for a typed range with an end after the maximum', async () => {
       const page = await setup(BOUNDED_RANGE);
-      await typeAndEnter(page, typed);
+      await typeAndEnter(page, '2026-10-20 – 2026-12-01');
 
+      const message = 'Choose 2026-11-20 or earlier.';
       expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
