@@ -1333,7 +1333,7 @@ export class PdsDatepicker {
         const parts = this.draftParts();
         if (parts) this.commitParts(parts);
       }
-      if (!this.textError) this.closeCalendar(false);
+      this.closeCalendar(false);
     } else if (key.key === 'Escape' && this.isOpen) {
       // Stop the field's own keydown, or a modal, popover or filter around the datepicker closes
       // too. pdsKeyDown is emitted during that keydown, so it can still be stopped here.
