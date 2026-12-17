@@ -10,7 +10,7 @@ type PdsModalContainerProps = StencilReactExternalProps<JSX.PdsModal, HTMLPdsMod
   forwardedRef: StencilReactForwardedRef<HTMLPdsModalElement>;
 };
 
-type PdsModalEventHandler = NonNullable<JSX.PdsModal['onPdsModalClose']>;
+type PdsModalEventHandler = NonNullable<JSX.PdsModal['onPdsModalOpen' | 'onPdsModalClose']>;
 
 // pdsModalOpen and pdsModalClose bubble, so a nested modal's events also reach the handlers of the modal around it.
 // They're filtered here rather than stopped, so listeners further up still hear every open and close.
