@@ -286,7 +286,7 @@ describe('pds-modal', () => {
       await page.rootInstance.showModal();
       await new Promise((resolve) => setTimeout(resolve, 150));
 
-      expect(setInitialFocus).toHaveBeenCalled();
+      expect(setInitialFocus).toHaveBeenCalledTimes(1);
     });
 
     it('skips moving initial focus when set', async () => {
@@ -306,8 +306,8 @@ describe('pds-modal', () => {
     });
   });
 
-  describe('opening and closing through the methods', () => {
-    const openPage = async () => {
+  describe('hideModal()', () => {
+    it('restores focus and emits pdsModalClose once', async () => {
       const page = await newSpecPage({
         components: [PdsModal],
         html: `<pds-modal></pds-modal>`,
@@ -321,28 +321,8 @@ describe('pds-modal', () => {
         contains: () => true,
       };
       /* eslint-enable @typescript-eslint/no-explicit-any */
-      return page;
-    };
-    const afterOpenDelay = () => new Promise((resolve) => setTimeout(resolve, 150));
-
-    it('sets initial focus and emits pdsModalOpen once on showModal()', async () => {
-      const page = await openPage();
-      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-      const setInitialFocus = jest.spyOn(page.rootInstance as any, 'setInitialFocus');
-      const opened = jest.fn();
-      page.root?.addEventListener('pdsModalOpen', opened);
-
-      await page.rootInstance.showModal();
-      await afterOpenDelay();
-
-      expect(setInitialFocus).toHaveBeenCalledTimes(1);
-      expect(opened).toHaveBeenCalledTimes(1);
-    });
-
-    it('restores focus and emits pdsModalClose once on hideModal()', async () => {
-      const page = await openPage();
       page.rootInstance.open = true;
-      await afterOpenDelay();
+      await new Promise((resolve) => setTimeout(resolve, 150));
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
       const focusTopModal = jest.spyOn(page.rootInstance as any, 'focusTopModal').mockImplementation(() => undefined);
       const closed = jest.fn();

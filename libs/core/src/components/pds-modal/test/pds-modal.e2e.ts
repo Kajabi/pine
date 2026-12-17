@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
@@ -72,11 +72,17 @@ describe('pds-modal', () => {
   });
 
   describe('one event per open and close', () => {
-    type Page = Awaited<ReturnType<typeof newE2EPage>>;
-    type Modal = Awaited<ReturnType<Page['find']>>;
+    type LogWindow = Window & { modalEvents?: string[] };
     const afterOpenDelay = () => new Promise((resolve) => setTimeout(resolve, 150));
-    const events = (page: Page) => page.evaluate(() => (window as Window & { modalEvents?: string[] }).modalEvents!.splice(0));
-    const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id);
+    const logEvents = (page: E2EPage) =>
+      page.evaluate(() => {
+        const log: string[] = [];
+        (window as LogWindow).modalEvents = log;
+        for (const name of ['pdsModalOpen', 'pdsModalClose']) document.addEventListener(name, () => log.push(name));
+      });
+    const firstEvent = (page: E2EPage) => page.waitForFunction(() => (window as LogWindow).modalEvents!.length > 0);
+    const events = (page: E2EPage) => page.evaluate(() => (window as LogWindow).modalEvents!.splice(0));
+    const activeId = (page: E2EPage) => page.evaluate(() => document.activeElement?.id);
 
     const setup = async (attrs = '') => {
       const page = await newE2EPage();
@@ -84,20 +90,16 @@ describe('pds-modal', () => {
         <button id="trigger">Trigger</button>
         <pds-modal component-id="counted" ${attrs}><pds-modal-content><button id="inside">Inside</button></pds-modal-content></pds-modal>
       `);
-      await page.evaluate(() => {
-        const log: string[] = [];
-        (window as Window & { modalEvents?: string[] }).modalEvents = log;
-        for (const name of ['pdsModalOpen', 'pdsModalClose']) document.addEventListener(name, () => log.push(name));
-        (document.getElementById('trigger') as HTMLElement).focus();
-      });
+      await logEvents(page);
+      await page.evaluate(() => (document.getElementById('trigger') as HTMLElement).focus());
       return { page, modal: await page.find('pds-modal') };
     };
 
-    const openings: [string, (modal: Modal) => Promise<unknown> | void][] = [
+    const openings: [string, (modal: E2EElement) => Promise<unknown> | void][] = [
       ['showModal()', (modal) => modal.callMethod('showModal')],
       ['setting open', (modal) => modal.setProperty('open', true)],
     ];
-    const closings: [string, (page: Page, modal: Modal) => Promise<unknown> | void][] = [
+    const closings: [string, (page: E2EPage, modal: E2EElement) => Promise<unknown> | void][] = [
       ['hideModal()', (_page, modal) => modal.callMethod('hideModal')],
       ['setting open to false', (_page, modal) => modal.setProperty('open', false)],
       ['Escape', (page) => page.keyboard.press('Escape')],
@@ -126,12 +128,11 @@ describe('pds-modal', () => {
           const { page, modal } = await setup(attrs);
           modal.setProperty('open', true);
           await page.waitForChanges();
-          await afterOpenDelay();
+          await firstEvent(page);
           await events(page);
 
           await close(page, modal);
           await page.waitForChanges();
-          await afterOpenDelay();
           expect(await modal.getProperty('open')).toBe(false);
           expect(await events(page)).toEqual(['pdsModalClose']);
           expect(await activeId(page)).toBe('trigger');
@@ -142,10 +143,8 @@ describe('pds-modal', () => {
     it('emits pdsModalOpen once when open is set from the start', async () => {
       const page = await newE2EPage();
       await page.setContent('<div id="container"></div>');
+      await logEvents(page);
       await page.evaluate(() => {
-        const log: string[] = [];
-        (window as Window & { modalEvents?: string[] }).modalEvents = log;
-        document.addEventListener('pdsModalOpen', () => log.push('pdsModalOpen'));
         document.getElementById('container')!.innerHTML =
           '<pds-modal component-id="counted" open><pds-modal-content><button>Inside</button></pds-modal-content></pds-modal>';
       });
@@ -167,7 +166,7 @@ describe('pds-modal', () => {
       const { page, modal } = await setup();
       modal.setProperty('open', true);
       await page.waitForChanges();
-      await afterOpenDelay();
+      await firstEvent(page);
       await modal.callMethod('showModal');
       await afterOpenDelay();
       expect(await events(page)).toEqual(['pdsModalOpen', 'pdsModalOpen']);
