@@ -815,6 +815,7 @@ export const OptionDescriptions = {
     componentId: 'multiselect-option-descriptions',
     label: 'Pages',
     optionDescriptionDisplay: 'code',
+    optionDisplay: 'text',
     value: ['2'],
   },
   render: (args, { updateArgs } = {}) => html`
@@ -822,14 +823,17 @@ export const OptionDescriptions = {
       component-id="${args.componentId}"
       label="${args.label}"
       option-description-display="${args.optionDescriptionDisplay}"
+      option-display="${args.optionDisplay}"
       selected-display="pill"
       pill-position="below"
       .value=${args.value}
       @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
     >
-      <option value="1" data-description="/admin/offers">Offers</option>
-      <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
-      <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+      <option value="1" data-description="/projects">Projects</option>
+      <option value="2" data-description="/projects/:id">Project</option>
+      <option value="3" data-description="/projects/:id/settings">Project Settings</option>
+      <option value="4" data-description="/projects/:id/integrations/:integration_id/webhooks/:webhook_id/deliveries">Webhook Deliveries</option>
+      <option value="5" data-description="/projects/:id/archive" disabled>Archive</option>
     </pds-multiselect>
   `,
 };

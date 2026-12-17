@@ -34,6 +34,7 @@ Multiselects let users pick several options from a searchable dropdown list. The
 - Translate the multiselect's own text, which defaults to English; see [Localization](#localization)
 - With `prefers-reduced-motion: reduce`, the list jumps to the highlighted option instead of scrolling smoothly as `↑` and `↓` move the highlight
 - Checkboxes in dropdown provide clear selection state
+- An option with a `description` is named by its text, as its selected item is, and the description is announced as the option's description
 
 ## Keyboard interactions
 
@@ -951,7 +952,7 @@ Call the `clear()` method to programmatically reset all selections, clear the se
 
 To show secondary text under an option, such as a path or an email address, set `description` on an option object or `data-description` on an `<option>`.
 
-- Search matches the description as well as the text.
+- Search matches the description as well as the text. With `async-url`, the server decides what a search matches; its results, or `formatResult`, can include a `description`.
 - Selected items show only the text, so the description is for telling similar options apart in the panel.
 - `option-description-display` sets how descriptions appear. `text`, the default, shows them as body text. `code` shows them in a monospace font, for values such as paths or IDs.
 
@@ -964,9 +965,9 @@ To show secondary text under an option, such as a path or an email address, set 
   selected-display="pill"
   pill-position="below"
 >
-  <option value="1" data-description="/admin/offers">Offers</option>
-  <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
-  <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+  <option value="1" data-description="/projects">Projects</option>
+  <option value="2" data-description="/projects/:id">Project</option>
+  <option value="3" data-description="/projects/:id/settings">Project Settings</option>
 </pds-multiselect>`,
     react: `<PdsMultiselect
   componentId="option-descriptions"
@@ -975,9 +976,9 @@ To show secondary text under an option, such as a path or an email address, set 
   selectedDisplay="pill"
   pillPosition="below"
 >
-  <option value="1" data-description="/admin/offers">Offers</option>
-  <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
-  <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+  <option value="1" data-description="/projects">Projects</option>
+  <option value="2" data-description="/projects/:id">Project</option>
+  <option value="3" data-description="/projects/:id/settings">Project Settings</option>
 </PdsMultiselect>`,
   }}
 >
@@ -988,9 +989,9 @@ To show secondary text under an option, such as a path or an email address, set 
     selected-display="pill"
     pill-position="below"
   >
-    <option value="1" data-description="/admin/offers">Offers</option>
-    <option value="2" data-description="/admin/offers/:id/edit">Offer</option>
-    <option value="3" data-description="/admin/offers/:id/details/edit">Offer Details</option>
+    <option value="1" data-description="/projects">Projects</option>
+    <option value="2" data-description="/projects/:id">Project</option>
+    <option value="3" data-description="/projects/:id/settings">Project Settings</option>
   </pds-multiselect>
 </DocCanvas>
 
