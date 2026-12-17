@@ -344,7 +344,7 @@ describe('pds-modal', () => {
       page.rootInstance.open = true;
       await afterOpenDelay();
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-      const focusTopModal = jest.spyOn(page.rootInstance as any, 'focusTopModal');
+      const focusTopModal = jest.spyOn(page.rootInstance as any, 'focusTopModal').mockImplementation(() => undefined);
       const closed = jest.fn();
       page.root?.addEventListener('pdsModalClose', closed);
 
