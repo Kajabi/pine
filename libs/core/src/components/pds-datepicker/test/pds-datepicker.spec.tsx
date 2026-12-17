@@ -816,6 +816,94 @@ describe('pds-datepicker', () => {
       expect((root?.shadowRoot?.querySelector('pds-input') as HTMLPdsInputElement).value).toBe('someday');
     });
   });
+
+  describe('its own validation message', () => {
+    const setup = (attrs: string, locale = 'en-US') =>
+      newSpecPage({
+        components: [PdsDatepicker, PdsInput],
+        html: `<pds-datepicker component-id="due" label="Due date" locale="${locale}" min="2026-10-05" max="2026-11-20" ${attrs}></pds-datepicker>`,
+      });
+    const field = (page: { root?: HTMLElement }) =>
+      page.root?.shadowRoot?.querySelector('pds-input') as HTMLPdsInputElement;
+    const messages = (page: { root?: HTMLElement }) => {
+      const root = field(page).shadowRoot as ShadowRoot;
+      const id = root.querySelector('input')?.getAttribute('aria-describedby');
+      return {
+        shown: root.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
+        description: id ? (root.getElementById(id)?.textContent?.trim() ?? null) : null,
+      };
+    };
+
+    it.each([
+      ['before min', '2026-10-01', 'Choose 2026-10-05 or later.'],
+      ['after max', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
+      ['that is not a date', 'someday', 'Enter a valid date.'],
+    ])('shows its message under the field, as its description, for a value %s', async (_, value, message) => {
+      const page = await setup(`value="${value}"`);
+
+      expect(field(page).invalid).toBe(true);
+      expect(messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it('shows the message props, with {date} in the field format and locale', async () => {
+      const page = await setup(
+        'value="2026-10-01" format="D [de] MMMM [de] YYYY" min-date-message="Elige el {date} o después."',
+        'es-ES',
+      );
+      const datepicker = page.root as HTMLPdsDatepickerElement;
+      expect(messages(page).shown).toBe('Elige el 5 de octubre de 2026 o después.');
+
+      datepicker.maxDateMessage = 'Elige el {date} o antes.';
+      datepicker.value = '2026-12-01';
+      await page.waitForChanges();
+      expect(messages(page).shown).toBe('Elige el 20 de noviembre de 2026 o antes.');
+
+      datepicker.invalidDateMessage = 'Escribe una fecha como la del ejemplo.';
+      datepicker.value = 'pronto';
+      await page.waitForChanges();
+      expect(messages(page).shown).toBe('Escribe una fecha como la del ejemplo.');
+    });
+
+    it('shows error-message in place of its own', async () => {
+      const page = await setup('value="2026-12-01" error-message="Pick a weekday."');
+
+      expect(messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
+    });
+
+    it('removes the message once the value is a date in range, or empty', async () => {
+      const page = await setup('value="2026-12-01" helper-message="Pick a day in October or November."');
+      const datepicker = page.root as HTMLPdsDatepickerElement;
+
+      datepicker.value = '2026-10-20';
+      await page.waitForChanges();
+      expect(field(page).invalid).toBe(false);
+      expect(messages(page)).toEqual({ shown: null, description: 'Pick a day in October or November.' });
+
+      datepicker.value = 'someday';
+      await page.waitForChanges();
+      expect(messages(page).shown).toBe('Enter a valid date.');
+
+      datepicker.value = '';
+      await page.waitForChanges();
+      expect(messages(page).shown).toBeNull();
+    });
+
+    it('shows no message for a required datepicker with no date', async () => {
+      const page = await setup('required');
+
+      expect(field(page).invalid).toBeFalsy();
+      expect(messages(page).shown).toBeNull();
+    });
+
+    it.each([
+      ['starts before min', '2026-10-01/2026-10-20', 'Choose 2026-10-05 or later.'],
+      ['ends after max', '2026-10-20/2026-12-01', 'Choose 2026-11-20 or earlier.'],
+    ])('shows its message for a range that %s', async (_, value, message) => {
+      const page = await setup(`range value="${value}"`);
+
+      expect(messages(page)).toEqual({ shown: message, description: message });
+    });
+  });
 });
 
 describe('native change event', () => {
