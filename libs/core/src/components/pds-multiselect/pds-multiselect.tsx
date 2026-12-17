@@ -969,8 +969,9 @@ export class PdsMultiselect {
     // async-url's results for the search are listed as the server sent them, since it may match a search on more
     // than the text shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside
     // the search, until the new ones arrive: narrowing them by text would empty the list of anything matched
-    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text,
-    // unless they arrived while a typed search waited on its debounce: they stand in for the earlier results then.
+    // otherwise. Results for another query, such as a first page that resolved a value or earlier results kept after
+    // a failed search, are filtered by text and description, unless they arrived while a typed search waited on its
+    // debounce: they stand in for the earlier results then.
     const fromServer =
       !!this.asyncUrl &&
       !this.options &&
@@ -1858,41 +1859,49 @@ export class PdsMultiselect {
             <pds-text>{formatMessage(this.createOptionLabel, { text: option.text })}</pds-text>
           </pds-box>
         ) : (
-          <pds-checkbox
-            componentId={`${this.componentId}-checkbox-${index}`}
-            checked={isSelected}
-            label={option.text}
-            disabled={isDisabled}
-            style={{ pointerEvents: 'none' }}
-          >
-            {this.renderOptionLabel(option, descriptionId)}
-          </pds-checkbox>
+          this.renderOptionContent(option, index, isSelected, hasDescription, descriptionId)
         )}
         {hasAction && this.renderOptionAction(option, optionId, isHighlighted)}
       </li>
     );
   }
 
-  private renderOptionLabel(option: MultiselectOption, descriptionId: string) {
-    const description = this.optionDescription(option);
-    const hasDescription = description !== '';
-    const chip = this.optionDisplay === 'chip' && (
-      <pds-chip
-        slot={hasDescription ? undefined : 'label'}
-        sentiment="subtle"
-        dot={!!option.dotColor}
-        dot-color={option.dotColor}
-        max-width="100%"
+  private renderOptionContent(
+    option: MultiselectOption,
+    index: number,
+    isSelected: boolean,
+    hasDescription: boolean,
+    descriptionId: string
+  ) {
+    const checkbox = (
+      <pds-checkbox
+        componentId={`${this.componentId}-checkbox-${index}`}
+        checked={isSelected}
+        label={option.text}
+        disabled={option.disabled}
+        style={{ pointerEvents: 'none' }}
       >
-        {option.text}
-      </pds-chip>
+        {this.optionDisplay === 'chip' && (
+          <pds-chip
+            slot="label"
+            sentiment="subtle"
+            dot={!!option.dotColor}
+            dot-color={option.dotColor}
+            max-width="100%"
+          >
+            {option.text}
+          </pds-chip>
+        )}
+      </pds-checkbox>
     );
 
-    if (!hasDescription) return chip;
+    if (!hasDescription) return checkbox;
 
+    // The description sits under the checkbox, not in its label slot, so the box lines up with the text or chip
+    // rather than centering on both lines.
     return (
-      <span slot="label" class="pds-multiselect__option-label">
-        {chip || option.text}
+      <div class="pds-multiselect__option-content">
+        {checkbox}
         <span
           id={descriptionId}
           class={{
@@ -1900,9 +1909,9 @@ export class PdsMultiselect {
             'pds-multiselect__option-description--code': this.optionDescriptionDisplay === 'code',
           }}
         >
-          {description}
+          {this.optionDescription(option)}
         </span>
-      </span>
+      </div>
     );
   }
 
