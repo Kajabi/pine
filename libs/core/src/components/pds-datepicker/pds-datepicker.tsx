@@ -60,8 +60,8 @@ const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
 // setValidity() throws on an empty message and turns null into "null".
 const messageOr = (message: string | null | undefined, fallback: string) =>
   typeof message === 'string' && message.trim() !== '' ? message : fallback;
-// Safari sends the confirming Enter with isComposing false, keyCode 229.
-const confirmsComposition = (key: KeyboardEvent) => key.isComposing || key.keyCode === 229;
+// Safari sends the Enter that confirms a composition with isComposing false, keyCode 229.
+const isImeKey = (key: KeyboardEvent) => key.isComposing || key.keyCode === 229;
 /** Ids for datepickers without a `component-id`, so their calendars' ids stay unique. */
 let fallbackIds = 0;
 
@@ -1328,6 +1328,7 @@ export class PdsDatepicker {
   private onTextKeyDown = (event: CustomEvent<KeyboardEvent>) => {
     event.stopPropagation();
     const key = event.detail;
+    if (isImeKey(key)) return;
     if (key.altKey && key.key === 'ArrowDown') {
       key.preventDefault();
       if (this.isOpen) {
@@ -1336,7 +1337,7 @@ export class PdsDatepicker {
       } else {
         this.openCalendar(true);
       }
-    } else if (key.key === 'Enter' && this.isOpen && !confirmsComposition(key)) {
+    } else if (key.key === 'Enter' && this.isOpen) {
       // Enter commits and closes. With Apply showing it does what Apply does, committing the
       // pending selection, typed or picked in the calendar. Typed text that isn't a date stays,
       // marked invalid.
