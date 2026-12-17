@@ -540,6 +540,29 @@ describe('pds-datepicker', () => {
       expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
+    it.each([
+      ['isComposing', { key: 'Enter', isComposing: true }],
+      ['keyCode 229', { key: 'Enter', keyCode: 229 }],
+    ])('leaves the calendar open and the text unchecked on an Enter that ends an IME composition (%s)', async (_, init) => {
+      const page = await setup();
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('2026');
+      await page.$eval(
+        'pds-datepicker',
+        (el, eventInit) =>
+          el.shadowRoot
+            ?.querySelector('pds-input')
+            ?.shadowRoot?.querySelector('input')
+            ?.dispatchEvent(new KeyboardEvent('keydown', { ...(eventInit as KeyboardEventInit), bubbles: true, composed: true })),
+        init,
+      );
+      await page.waitForChanges();
+
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).not.toBeNull();
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+    });
+
     it('closes the calendar on Enter and shows the default message when invalid-date-message is empty', async () => {
       const page = await setup(FIELD.replace('locale="en-US"', 'locale="en-US" invalid-date-message=""'));
       const errors: string[] = [];
