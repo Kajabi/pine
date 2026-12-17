@@ -1336,7 +1336,7 @@ export namespace Components {
         "invalid"?: boolean;
         /**
           * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
-          * @default 'Enter a date in the format shown.'
+          * @default 'Enter a valid date.'
          */
         "invalidDateMessage": string;
         /**
@@ -5400,7 +5400,7 @@ declare namespace LocalJSX {
         "invalid"?: boolean;
         /**
           * The validation message the form reports when the text in the field isn't a date that can be picked, also displayed below the field unless `error-message` is set. Pass a translated string to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
-          * @default 'Enter a date in the format shown.'
+          * @default 'Enter a valid date.'
          */
         "invalidDateMessage"?: string;
         /**

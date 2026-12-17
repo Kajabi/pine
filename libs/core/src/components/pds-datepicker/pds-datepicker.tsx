@@ -54,7 +54,7 @@ const FULL_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric'
 const MONTH_AND_DAY: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' };
 const DEFAULT_START_TIME = '00:00';
 const DEFAULT_END_TIME = '23:59';
-const DEFAULT_INVALID_DATE_MESSAGE = 'Enter a date in the format shown.';
+const DEFAULT_INVALID_DATE_MESSAGE = 'Enter a valid date.';
 const DEFAULT_MAX_DATE_MESSAGE = 'Choose {date} or earlier.';
 const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
 // setValidity() throws on an empty message and turns null into "null".
@@ -253,7 +253,7 @@ export class PdsDatepicker {
    * picked, also displayed below the field unless `error-message` is set. Pass a translated string
    * to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
    */
-  @Prop() invalidDateMessage = 'Enter a date in the format shown.';
+  @Prop() invalidDateMessage = 'Enter a valid date.';
 
   /**
    * The validation message the form reports for a date after `max`, also displayed below the field
