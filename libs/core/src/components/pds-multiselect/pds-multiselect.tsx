@@ -282,6 +282,13 @@ export class PdsMultiselect {
   @Prop() optionDisplay: 'text' | 'chip' = 'text';
 
   /**
+   * Display mode for each option's `description` in the dropdown panel.
+   * `'text'` shows it as body text (default). `'code'` shows it in a monospace font, for values such as paths or IDs.
+   * @defaultValue 'text'
+   */
+  @Prop() optionDescriptionDisplay: 'text' | 'code' = 'text';
+
+  /**
    * Displays an error message below the multiselect and marks the multiselect as invalid, with or without `invalid`.
    */
   @Prop() errorMessage?: string;
@@ -839,6 +846,10 @@ export class PdsMultiselect {
     if (actionLabel) {
       option.actionLabel = actionLabel;
     }
+    const description = opt.getAttribute('data-description');
+    if (description) {
+      option.description = description;
+    }
     return option;
   }
 
@@ -969,7 +980,10 @@ export class PdsMultiselect {
     const filtered = allOptions.filter(opt => {
       // Filter by search query only - don't filter out selected items
       if (query) {
-        return opt.text.toLowerCase().includes(query);
+        return (
+          opt.text.toLowerCase().includes(query) ||
+          (typeof opt.description === 'string' && opt.description.toLowerCase().includes(query))
+        );
       }
       return true;
     });
@@ -1838,15 +1852,43 @@ export class PdsMultiselect {
             disabled={isDisabled}
             style={{ pointerEvents: 'none' }}
           >
-            {this.optionDisplay === 'chip' && (
-              <pds-chip slot="label" sentiment="subtle" dot={!!option.dotColor} dot-color={option.dotColor} max-width="100%">
-                {option.text}
-              </pds-chip>
-            )}
+            {this.renderOptionLabel(option)}
           </pds-checkbox>
         )}
         {hasAction && this.renderOptionAction(option, optionId, isHighlighted)}
       </li>
+    );
+  }
+
+  private renderOptionLabel(option: MultiselectOption) {
+    const description = typeof option.description === 'string' ? option.description : '';
+    const hasDescription = description !== '';
+    const chip = this.optionDisplay === 'chip' && (
+      <pds-chip
+        slot={hasDescription ? undefined : 'label'}
+        sentiment="subtle"
+        dot={!!option.dotColor}
+        dot-color={option.dotColor}
+        max-width="100%"
+      >
+        {option.text}
+      </pds-chip>
+    );
+
+    if (!hasDescription) return chip;
+
+    return (
+      <span slot="label" class="pds-multiselect__option-label">
+        {chip || option.text}
+        <span
+          class={{
+            'pds-multiselect__option-description': true,
+            'pds-multiselect__option-description--code': this.optionDescriptionDisplay === 'code',
+          }}
+        >
+          {description}
+        </span>
+      </span>
     );
   }
 

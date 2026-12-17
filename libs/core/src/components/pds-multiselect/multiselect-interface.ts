@@ -21,6 +21,11 @@ export interface MultiselectOption {
   actionIcon?: string;
   /** Overrides the multiselect's `optionActionLabel` for this option; `{text}` is interpolated. */
   actionLabel?: string;
+  /**
+   * Secondary text shown under the option's text in the dropdown panel, such as a path or an email address. Search
+   * matches it as well as the text. Selected items show only the text.
+   */
+  description?: string;
   isCreateOption?: boolean;
   [key: string]: unknown;
 }
