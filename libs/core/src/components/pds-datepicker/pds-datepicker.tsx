@@ -1328,7 +1328,12 @@ export class PdsDatepicker {
   private onTextKeyDown = (event: CustomEvent<KeyboardEvent>) => {
     event.stopPropagation();
     const key = event.detail;
-    if (isImeKey(key)) return;
+    if (isImeKey(key)) {
+      // The IME's Escape only cancels its composition, but a modal or popover around the open
+      // calendar would close on it, so it's stopped as the calendar's own Escape is.
+      if (key.key === 'Escape' && this.isOpen) key.stopPropagation();
+      return;
+    }
     if (key.altKey && key.key === 'ArrowDown') {
       key.preventDefault();
       if (this.isOpen) {
