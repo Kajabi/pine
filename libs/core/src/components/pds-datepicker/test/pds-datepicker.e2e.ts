@@ -17,7 +17,7 @@ const messages = (page: E2EPage) =>
     const id = root?.querySelector('input')?.getAttribute('aria-describedby');
     return {
       shown: root?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
-      description: id ? (root?.getElementById(id)?.textContent?.trim() ?? null) : null,
+      description: root?.getElementById(id ?? '')?.textContent?.trim() ?? null,
     };
   });
 
@@ -481,7 +481,7 @@ describe('pds-datepicker', () => {
     const typeAndEnter = async (page: E2EPage, text: string) => {
       const input = await page.find('pds-datepicker >>> pds-input >>> input');
       await input.click({ clickCount: 3 });
-      if (text) await input.type(text);
+      if (text !== '') await input.type(text);
       else await input.press('Backspace');
       await input.press('Enter');
       await page.waitForChanges();
