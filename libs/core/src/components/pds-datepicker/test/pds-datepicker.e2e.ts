@@ -1153,14 +1153,16 @@ describe('pds-datepicker', () => {
       const input = await page.find('pds-datepicker >>> pds-input >>> input');
       await input.click({ clickCount: 3 });
       await input.type('2026');
-      await page.$eval('pds-datepicker', (el) =>
+      const notPrevented = await page.$eval('pds-datepicker', (el) =>
         el.shadowRoot
           ?.querySelector('pds-input')
           ?.shadowRoot?.querySelector('input')
-          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true })),
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true, composed: true })),
       );
       await page.waitForChanges();
 
+      // A real Escape's default action is the overlay's own close request, which a synthetic one lacks.
+      expect(notPrevented).toBe(false);
       expect(await (await inCalendar(page, '[role="dialog"]')).evaluate((dialog) => dialog !== null)).toBe(true);
       expect(await input.getProperty('value')).toBe('2026');
       expect(modalClose).not.toHaveReceivedEvent();
