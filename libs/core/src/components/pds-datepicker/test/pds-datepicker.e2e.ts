@@ -540,6 +540,21 @@ describe('pds-datepicker', () => {
       expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
+    it('closes the calendar on Enter and shows the default message when invalid-date-message is empty', async () => {
+      const page = await setup(FIELD.replace('locale="en-US"', 'locale="en-US" invalid-date-message=""'));
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('soon');
+      await input.press('Enter');
+      await page.waitForChanges();
+
+      expect(errors).toEqual([]);
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+    });
+
     it.each([
       ['a start before the minimum', '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
       ['an end after the maximum', '2026-10-20 – 2026-12-01', 'Choose 2026-11-20 or earlier.'],
@@ -628,6 +643,24 @@ describe('pds-datepicker', () => {
       (await page.find('pds-datepicker')).setProperty(prop, template);
       await page.waitForChanges();
 
+      expect((await lastValidity(page)).message).toBe(message);
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it.each([
+      ['invalidDateMessage', '', 'someday', 'Enter a date in the format shown.'],
+      ['minDateMessage', '  ', '2026-10-01', 'Choose 2026-10-05 or later.'],
+      ['maxDateMessage', '', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
+    ])('falls back to the default when %s is empty or whitespace', async (prop, empty, value, message) => {
+      const page = await setupWithValidity(
+        `<form><pds-datepicker component-id="due" name="due" label="Due date" locale="en-US" min="2026-10-05" max="2026-11-20" value="${value}"></pds-datepicker></form>`,
+      );
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      (await page.find('pds-datepicker')).setProperty(prop, empty);
+      await page.waitForChanges();
+
+      expect(errors).toEqual([]);
       expect((await lastValidity(page)).message).toBe(message);
       expect(await messages(page)).toEqual({ shown: message, description: message });
     });
