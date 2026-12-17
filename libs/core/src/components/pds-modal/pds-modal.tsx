@@ -190,7 +190,7 @@ export class PdsModal {
 
   @Watch('open')
   handleOpenChange(newValue: boolean) {
-    // showModal() and hideModal() set `open` themselves; running them again would repeat their event.
+    // showModal() and hideModal() set `open` themselves; running them again would move focus and emit a second time.
     if (this.settingOpen) return;
     if (newValue) {
       this.showModal();
