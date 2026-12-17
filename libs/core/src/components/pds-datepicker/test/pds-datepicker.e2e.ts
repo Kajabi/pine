@@ -547,26 +547,37 @@ describe('pds-datepicker', () => {
     });
 
     it.each([
-      ['isComposing', { key: 'Enter', isComposing: true }],
-      ['keyCode 229', { key: 'Enter', keyCode: 229 }],
-    ])('leaves the calendar open and the text unchecked on an Enter that ends an IME composition (%s)', async (_, init) => {
+      ['an Enter (isComposing)', { key: 'Enter', isComposing: true }],
+      ['an Enter (keyCode 229)', { key: 'Enter', keyCode: 229 }],
+      ['Escape', { key: 'Escape', isComposing: true }],
+      ['Alt+ArrowDown', { key: 'ArrowDown', altKey: true, isComposing: true }],
+    ])('leaves %s during an IME composition to the IME, then commits on a plain Enter', async (_, init) => {
       const page = await setup();
       const input = await page.find('pds-datepicker >>> pds-input >>> input');
       await input.click({ clickCount: 3 });
       await input.type('2026');
-      await page.$eval(
-        'pds-datepicker',
-        (el, eventInit) =>
-          el.shadowRoot
-            ?.querySelector('pds-input')
-            ?.shadowRoot?.querySelector('input')
-            ?.dispatchEvent(new KeyboardEvent('keydown', { ...(eventInit as KeyboardEventInit), bubbles: true, composed: true })),
-        init,
-      );
-      await page.waitForChanges();
+      const keyDown = async (eventInit: KeyboardEventInit) => {
+        await page.$eval(
+          'pds-datepicker',
+          (el, keyInit) =>
+            el.shadowRoot
+              ?.querySelector('pds-input')
+              ?.shadowRoot?.querySelector('input')
+              ?.dispatchEvent(new KeyboardEvent('keydown', { ...(keyInit as KeyboardEventInit), bubbles: true, composed: true })),
+          eventInit,
+        );
+        await page.waitForChanges();
+      };
 
+      await keyDown(init);
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).not.toBeNull();
+      expect(await input.getProperty('value')).toBe('2026');
+      expect(await page.evaluate(() => document.activeElement?.localName)).toBe('pds-datepicker');
       expect(await messages(page)).toEqual({ shown: null, description: null });
+
+      await keyDown({ key: 'Enter' });
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
     });
 
     it.each([
