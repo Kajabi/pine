@@ -512,20 +512,30 @@ describe('pds-datepicker', () => {
       expect(await messages(page)).toEqual({ shown: null, description: null });
     });
 
-    it('closes the calendar on Enter so the message shows, for text that is not a date', async () => {
-      const page = await setup();
+    it.each([
+      ['text that is not a date', FIELD, 'soon', 'Enter a date in the format shown.'],
+      ['text that is not a range, with Apply showing', `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`, 'soon', 'Enter a date in the format shown.'],
+      ['a range that starts before min, with Apply showing', `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`, '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
+      [
+        'text that is not a date and time, with Apply showing',
+        `<pds-datepicker component-id="due" time-picker label="Due date" locale="en-US" value="2026-10-13T09:00"></pds-datepicker>`,
+        'soon',
+        'Enter a date in the format shown.',
+      ],
+    ])('closes the calendar on Enter so the message shows, for %s', async (_, html, typed, message) => {
+      const page = await setup(html);
       const input = await page.find('pds-datepicker >>> pds-input >>> input');
       await input.click({ clickCount: 3 });
       await page.waitForChanges();
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).not.toBeNull();
 
-      await input.type('soon');
+      await input.type(typed);
       await input.press('Enter');
       await page.waitForChanges();
 
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
-      expect(await input.getProperty('value')).toBe('soon');
-      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      expect(await input.getProperty('value')).toBe(typed);
+      expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
     it.each([
