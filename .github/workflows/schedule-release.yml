@@ -281,7 +281,7 @@ jobs:
         shell: bash
         env:
           NPM_CONFIG_PROVENANCE: true
-          TAG_INPUT: ${{ inputs.tag }}
+          TAG_INPUT: ${{ inputs.tag || 'latest' }}
         run: |
           set -uo pipefail
           # Nx puts the tag unquoted into the shell command it runs for npm, so
@@ -414,7 +414,7 @@ jobs:
           fi
 
       - name: Trigger a pine-mcp rebuild for this stable release
-        if: ${{ inputs.tag == 'latest' }}
+        if: ${{ (inputs.tag || 'latest') == 'latest' }}
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
