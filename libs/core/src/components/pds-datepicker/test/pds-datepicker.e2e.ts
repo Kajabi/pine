@@ -617,6 +617,29 @@ describe('pds-datepicker', () => {
       expect((await lastValidity(missing)).flags).toEqual({ valueMissing: true });
     });
 
+    it.each([
+      ['invalidDateMessage', 'someday', "That isn't a date.", "That isn't a date."],
+      ['minDateMessage', '2026-10-01', 'Not before {date}.', 'Not before 2026-10-05.'],
+      ['maxDateMessage', '2026-12-01', 'Not after {date}.', 'Not after 2026-11-20.'],
+    ])('reports a changed %s to the form, the same text the field shows', async (prop, value, template, message) => {
+      const page = await setupWithValidity(
+        `<form><pds-datepicker component-id="due" name="due" label="Due date" locale="en-US" min="2026-10-05" max="2026-11-20" value="${value}"></pds-datepicker></form>`,
+      );
+      await page.$eval(
+        'pds-datepicker',
+        (el, name: string, text: string) => ((el as unknown as Record<string, string>)[name] = text),
+        prop,
+        template,
+      );
+      await page.waitForChanges();
+
+      expect((await lastValidity(page)).message).toBe(message);
+      const shown = await page.$eval('pds-datepicker', (el) =>
+        el.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('.pds-input__error-message')?.textContent?.trim(),
+      );
+      expect(shown).toBe(message);
+    });
+
     it('opens the calendar at the placement asked for', async () => {
       const page = await setup(
         `<div style="margin-top:500px">${FIELD.replace('locale="en-US"', 'locale="en-US" placement="top-start"')}</div>`,
