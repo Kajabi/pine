@@ -579,6 +579,9 @@ export class PdsDatepicker {
   }
 
   @Watch('required')
+  @Watch('invalidDateMessage')
+  @Watch('minDateMessage')
+  @Watch('maxDateMessage')
   protected requiredChanged() {
     this.updateFormValue();
   }
