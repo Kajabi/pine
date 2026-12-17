@@ -488,7 +488,7 @@ describe('pds-datepicker', () => {
     };
 
     it.each([
-      ['that is not a date', 'soon', 'Enter a date in the format shown.'],
+      ['that is not a date', 'soon', 'Enter a valid date.'],
       ['before the minimum', '2026-10-01', 'Choose 2026-10-05 or later.'],
       ['after the maximum', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
     ])('shows its message for a typed date %s, as the field description', async (_, typed, message) => {
@@ -504,7 +504,7 @@ describe('pds-datepicker', () => {
       const page = await setup();
 
       await typeAndEnter(page, 'soon');
-      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
       await typeAndEnter(page, '2026-10-20');
       expect(await messages(page)).toEqual({ shown: null, description: null });
 
@@ -515,20 +515,20 @@ describe('pds-datepicker', () => {
     });
 
     it.each([
-      ['text that is not a date', FIELD, 'soon', 'Enter a date in the format shown.'],
-      ['text that is not a range, with Apply showing', BOUNDED_RANGE, 'soon', 'Enter a date in the format shown.'],
+      ['text that is not a date', FIELD, 'soon', 'Enter a valid date.'],
+      ['text that is not a range, with Apply showing', BOUNDED_RANGE, 'soon', 'Enter a valid date.'],
       ['a range that starts before min, with Apply showing', BOUNDED_RANGE, '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
       [
         'text that is not a date and time, with Apply showing',
         `<pds-datepicker component-id="due" time-picker label="Due date" locale="en-US" value="2026-10-13T09:00"></pds-datepicker>`,
         'soon',
-        'Enter a date in the format shown.',
+        'Enter a valid date.',
       ],
       [
         'text that is not a date, with an empty invalid-date-message',
         FIELD.replace('locale="en-US"', 'locale="en-US" invalid-date-message=""'),
         'soon',
-        'Enter a date in the format shown.',
+        'Enter a valid date.',
       ],
     ])('closes the calendar on Enter so the message shows, for %s', async (_, html, typed, message) => {
       const page = await setup(html);
@@ -577,7 +577,7 @@ describe('pds-datepicker', () => {
 
       await keyDown({ key: 'Enter' });
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
-      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
     });
 
     it.each([
@@ -599,7 +599,7 @@ describe('pds-datepicker', () => {
       await page.waitForChanges();
 
       expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
-      expect((await messages(page)).shown).toBe('Enter a date in the format shown.');
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
       expect(formatViolations(await runAxe(page))).toBe('');
     });
   });
@@ -661,7 +661,7 @@ describe('pds-datepicker', () => {
       ['invalidDateMessage', 'someday', "That isn't a date.", "That isn't a date."],
       ['minDateMessage', '2026-10-01', 'Not before {date}.', 'Not before 2026-10-05.'],
       ['maxDateMessage', '2026-12-01', 'Not after {date}.', 'Not after 2026-11-20.'],
-      ['invalidDateMessage', 'someday', '', 'Enter a date in the format shown.'],
+      ['invalidDateMessage', 'someday', '', 'Enter a valid date.'],
       ['minDateMessage', '2026-10-01', '  ', 'Choose 2026-10-05 or later.'],
       ['maxDateMessage', '2026-12-01', '', 'Choose 2026-11-20 or earlier.'],
     ])('reports a changed %s to the form, the same text the field shows (value %s, set to %p)', async (prop, value, template, message) => {

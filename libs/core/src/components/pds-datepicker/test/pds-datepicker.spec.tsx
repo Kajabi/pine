@@ -837,7 +837,7 @@ describe('pds-datepicker', () => {
     it.each([
       ['before min', '2026-10-01', 'Choose 2026-10-05 or later.'],
       ['after max', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
-      ['that is not a date', 'someday', 'Enter a date in the format shown.'],
+      ['that is not a date', 'someday', 'Enter a valid date.'],
     ])('shows its message under the field, as its description, for a value %s', async (_, value, message) => {
       const page = await setup(`value="${value}"`);
 
@@ -881,7 +881,7 @@ describe('pds-datepicker', () => {
 
       datepicker.value = 'someday';
       await page.waitForChanges();
-      expect(messages(page).shown).toBe('Enter a date in the format shown.');
+      expect(messages(page).shown).toBe('Enter a valid date.');
 
       datepicker.value = '';
       await page.waitForChanges();
