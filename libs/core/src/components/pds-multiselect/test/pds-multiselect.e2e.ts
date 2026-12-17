@@ -618,16 +618,20 @@ describe('pds-multiselect', () => {
 
     const layout = (page: Page) =>
       page.evaluate(() => {
-        const label = document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__option-label')!;
-        const text = label.firstChild!;
-        const description = label.querySelector('.pds-multiselect__option-description')!;
-        const range = document.createRange();
-        range.selectNodeContents(text);
-        const textBox = text instanceof Element ? text.getBoundingClientRect() : range.getBoundingClientRect();
+        const content = document.querySelector('pds-multiselect')!.shadowRoot!.querySelector('.pds-multiselect__option-content')!;
+        const checkbox = content.querySelector('pds-checkbox')!;
+        const label = checkbox.shadowRoot!.querySelector('label > span')!;
+        const text = checkbox.querySelector('pds-chip') ?? label;
+        const box = checkbox.shadowRoot!.querySelector('input')!.getBoundingClientRect();
+        const textBox = text.getBoundingClientRect();
+        const description = content.querySelector('.pds-multiselect__option-description')!;
+        const descriptionBox = description.getBoundingClientRect();
         return {
-          descriptionBelowText: description.getBoundingClientRect().top >= textBox.bottom,
+          descriptionBelowText: descriptionBox.top >= textBox.bottom,
+          boxAboveDescription: box.bottom <= descriptionBox.top,
+          descriptionAlignedWithText: Math.abs(descriptionBox.left - label.getBoundingClientRect().left) < 1,
           textWidth: textBox.width,
-          labelWidth: label.getBoundingClientRect().width,
+          labelWidth: content.getBoundingClientRect().width,
           fontFamily: getComputedStyle(description).fontFamily,
         };
       });
@@ -635,7 +639,9 @@ describe('pds-multiselect', () => {
     it('shows the description below the text, names the option by its text and passes axe', async () => {
       const page = await openWith('', pageOptions);
 
-      expect((await layout(page)).descriptionBelowText).toBe(true);
+      expect(await layout(page)).toEqual(
+        expect.objectContaining({ descriptionBelowText: true, boxAboveDescription: true, descriptionAlignedWithText: true })
+      );
       expect(await axOptions(page)).toEqual([
         ['Offer', '/admin/offers/:id/edit'],
         ['Offer Details', '/admin/offers/:id/details/edit'],
@@ -645,9 +651,10 @@ describe('pds-multiselect', () => {
 
     it('keeps a chip as wide as its text', async () => {
       const page = await openWith('option-display="chip"', pageOptions);
-      const { textWidth, labelWidth } = await layout(page);
+      const { textWidth, labelWidth, boxAboveDescription } = await layout(page);
 
       expect(textWidth).toBeLessThan(labelWidth);
+      expect(boxAboveDescription).toBe(true);
     });
 
     it('shows the description in a monospace font when optionDescriptionDisplay is code', async () => {

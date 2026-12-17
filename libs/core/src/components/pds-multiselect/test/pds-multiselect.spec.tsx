@@ -3300,13 +3300,14 @@ describe('pds-multiselect', () => {
       return page;
     };
 
-    it('shows the description under the text', async () => {
+    it('shows the description under the checkbox, outside its label', async () => {
       const page = await open([{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }]);
-      const label = page.root.shadowRoot.querySelector('.pds-multiselect__option pds-checkbox .pds-multiselect__option-label');
+      const content = page.root.shadowRoot.querySelector('.pds-multiselect__option .pds-multiselect__option-content');
+      const checkbox = content.querySelector('pds-checkbox');
 
-      expect(label.getAttribute('slot')).toBe('label');
-      expect(label.firstChild.textContent).toBe('Offer');
-      const description = label.querySelector('.pds-multiselect__option-description');
+      expect(checkbox.getAttribute('label')).toBe('Offer');
+      expect(checkbox.children.length).toBe(0);
+      const description = content.querySelector('pds-checkbox + .pds-multiselect__option-description');
       expect(description.textContent).toBe('/admin/offers/:id/edit');
       expect(description.classList.contains('pds-multiselect__option-description--code')).toBe(false);
     });
@@ -3327,11 +3328,12 @@ describe('pds-multiselect', () => {
         [{ id: '1', text: 'Bestsellers', description: 'Top 10 products' }],
         'option-display="chip"'
       );
-      const label = page.root.shadowRoot.querySelector('.pds-multiselect__option-label');
+      const content = page.root.shadowRoot.querySelector('.pds-multiselect__option-content');
+      const chip = content.querySelector('pds-checkbox > pds-chip');
 
-      expect(label.querySelector('pds-chip').textContent).toBe('Bestsellers');
-      expect(label.querySelector('pds-chip').hasAttribute('slot')).toBe(false);
-      expect(label.querySelector('.pds-multiselect__option-description').textContent).toBe('Top 10 products');
+      expect(chip.textContent).toBe('Bestsellers');
+      expect(chip.getAttribute('slot')).toBe('label');
+      expect(content.querySelector('pds-checkbox + .pds-multiselect__option-description').textContent).toBe('Top 10 products');
     });
 
     it('leaves an option without a description as it was', async () => {
