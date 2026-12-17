@@ -188,6 +188,9 @@ jobs:
         run: |
           git config user.name "DSS Automation Bot"
           git config user.email "dev+github-bot@kajabi.com"
+          # nx release takes the current version from the first tag in git's version
+          # sort, which by default puts v1.2.3-dev.0 above v1.2.3.
+          git config versionsort.suffix -
         shell: bash
 
       # - name: Restore Core built Cache
@@ -278,9 +281,25 @@ jobs:
         shell: bash
         env:
           NPM_CONFIG_PROVENANCE: true
+          TAG_INPUT: ${{ inputs.tag || 'latest' }}
         run: |
           set -uo pipefail
-          npx nx release publish 2>&1 | tee "$RUNNER_TEMP/nx-release-publish.log"
+          # Nx puts the tag unquoted into the shell command it runs for npm, so
+          # only the tags the dispatch form offers get through.
+          case "$TAG_INPUT" in
+            latest|next|dev) ;;
+            *) echo "::error::The npm tag must be latest, next or dev."; exit 1 ;;
+          esac
+          VERSION=$(node -p "require('./libs/core/package.json').version") || { echo "::error::Could not read the version from libs/core/package.json."; exit 1; }
+          if [[ "$VERSION" == *-* && "$TAG_INPUT" == latest ]]; then
+            echo "::error::${VERSION} is a prerelease, so its npm tag must be next or dev, not latest. To release a stable version after a prerelease, choose patch, minor or major."
+            exit 1
+          fi
+          if [[ "$VERSION" != *-* && "$TAG_INPUT" != latest ]]; then
+            echo "::error::${VERSION} is a stable version, so its npm tag must be latest, not ${TAG_INPUT}. To publish a prerelease, choose a pre* version."
+            exit 1
+          fi
+          npx nx release publish --tag "$TAG_INPUT" 2>&1 | tee "$RUNNER_TEMP/nx-release-publish.log"
           STATUS=${PIPESTATUS[0]}
           if [ "$STATUS" -ne 0 ] && grep -q "Cannot publish over previously staged version" "$RUNNER_TEMP/nx-release-publish.log"; then
             echo "::warning::npm already holds this version from an earlier publish and is still processing it (npm/cli#9889). Not retrying; the next step waits for it to appear."
@@ -379,6 +398,8 @@ jobs:
           NOTES_FILE=$(mktemp)
           trap 'rm -f "$NOTES_FILE"' EXIT
           awk -v ver="$VERSION" '/^## / { if (found) exit; if ($2 == ver) found=1; next } found { print }' CHANGELOG.md > "$NOTES_FILE"
+          IS_PRERELEASE=false
+          if [[ "$VERSION" == *-* ]]; then IS_PRERELEASE=true; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [[ -s "$NOTES_FILE" ]]; then
               gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES_FILE"
@@ -386,13 +407,14 @@ jobs:
               echo "::warning::No changelog section found for ${VERSION}; leaving existing release notes."
             fi
           elif [[ -s "$NOTES_FILE" ]]; then
-            gh release create "$TAG" --title "$TAG" --notes-file "$NOTES_FILE"
+            gh release create "$TAG" --title "$TAG" --notes-file "$NOTES_FILE" --prerelease="$IS_PRERELEASE"
           else
             echo "::warning::No changelog section found for ${VERSION}; using generated notes."
-            gh release create "$TAG" --title "$TAG" --generate-notes
+            gh release create "$TAG" --title "$TAG" --generate-notes --prerelease="$IS_PRERELEASE"
           fi
 
       - name: Trigger a pine-mcp rebuild for this stable release
+        if: ${{ (inputs.tag || 'latest') == 'latest' }}
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
