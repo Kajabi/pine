@@ -328,6 +328,24 @@
   }
 }
 
+.pds-multiselect__option-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pine-dimension-025);
+  min-width: var(--pine-dimension-none);
+}
+
+// Matches pds-checkbox's helper message.
+.pds-multiselect__option-description {
+  color: var(--pine-color-text-message);
+  font: var(--pine-typography-body-sm-medium);
+  overflow-wrap: anywhere;
+}
+
+.pds-multiselect__option-description--code {
+  font-family: monospace;
+}
+
 .pds-multiselect__option-action {
   align-items: center;
   block-size: var(--pine-dimension-md);
