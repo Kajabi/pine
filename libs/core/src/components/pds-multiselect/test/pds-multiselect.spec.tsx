@@ -3288,6 +3288,108 @@ describe('pds-multiselect', () => {
     });
   });
 
+  describe('option description', () => {
+    const open = async (options: Array<Record<string, unknown>>, attributes = '') => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" ${attributes}></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = options;
+      page.rootInstance.isOpen = true;
+      await page.waitForChanges();
+      return page;
+    };
+
+    it('shows the description under the text', async () => {
+      const page = await open([{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }]);
+      const label = page.root.shadowRoot.querySelector('.pds-multiselect__option pds-checkbox .pds-multiselect__option-label');
+
+      expect(label.getAttribute('slot')).toBe('label');
+      expect(label.firstChild.textContent).toBe('Offer');
+      const description = label.querySelector('.pds-multiselect__option-description');
+      expect(description.textContent).toBe('/admin/offers/:id/edit');
+      expect(description.classList.contains('pds-multiselect__option-description--code')).toBe(false);
+    });
+
+    it('shows the description in a monospace font when optionDescriptionDisplay is code', async () => {
+      const page = await open(
+        [{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }],
+        'option-description-display="code"'
+      );
+
+      expect(
+        page.root.shadowRoot.querySelector('.pds-multiselect__option-description--code').textContent
+      ).toBe('/admin/offers/:id/edit');
+    });
+
+    it('shows the description under the chip in chip display', async () => {
+      const page = await open(
+        [{ id: '1', text: 'Bestsellers', description: 'Top 10 products' }],
+        'option-display="chip"'
+      );
+      const label = page.root.shadowRoot.querySelector('.pds-multiselect__option-label');
+
+      expect(label.querySelector('pds-chip').textContent).toBe('Bestsellers');
+      expect(label.querySelector('pds-chip').hasAttribute('slot')).toBe(false);
+      expect(label.querySelector('.pds-multiselect__option-description').textContent).toBe('Top 10 products');
+    });
+
+    it('leaves an option without a description as it was', async () => {
+      const page = await open([{ id: '1', text: 'Offer' }]);
+      const checkbox = page.root.shadowRoot.querySelector('.pds-multiselect__option pds-checkbox');
+
+      expect(checkbox.getAttribute('label')).toBe('Offer');
+      expect(checkbox.children.length).toBe(0);
+    });
+
+    it('matches a search on the description as well as the text', async () => {
+      const page = await open([
+        { id: '1', text: 'Offer', description: '/admin/offers/:id/edit' },
+        { id: '2', text: 'Offers', description: '/admin/sites/:site_id/offers' },
+        { id: '3', text: 'Payouts' },
+      ]);
+
+      page.rootInstance.searchQuery = '/admin/offers';
+      expect(page.rootInstance.getFilteredOptions().map(option => option.text)).toEqual(['Offer']);
+
+      page.rootInstance.searchQuery = 'payouts';
+      expect(page.rootInstance.getFilteredOptions().map(option => option.text)).toEqual(['Payouts']);
+    });
+
+    it('shows only the text on a selected item', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test" selected-display="pill" pill-position="below"></pds-multiselect>`,
+      });
+      page.rootInstance.internalOptions = [{ id: '1', text: 'Offer', description: '/admin/offers/:id/edit' }];
+      page.root.value = ['1'];
+      await page.waitForChanges();
+
+      const pill = page.root.shadowRoot.querySelector('.pds-multiselect__pill-list pds-chip');
+      expect(pill.textContent).toBe('Offer');
+    });
+
+    it('reads description from data-description on slotted options', async () => {
+      const page = await newSpecPage({
+        components: [PdsMultiselect],
+        html: `<pds-multiselect component-id="test"></pds-multiselect>`,
+      });
+      const mockSlot = {
+        assignedElements: () => [
+          makeSlottedOption('offer', 'Offer', { 'data-description': '/admin/offers/:id/edit' }),
+          makeSlottedOption('payouts', 'Payouts'),
+        ],
+      };
+
+      jest.spyOn(page.rootInstance.el.shadowRoot!, 'querySelector').mockReturnValue(mockSlot as any);
+      page.rootInstance.updateOptionsFromSlot();
+
+      const [offer, payouts] = page.rootInstance.internalOptions;
+      expect(offer.description).toBe('/admin/offers/:id/edit');
+      expect('description' in payouts).toBe(false);
+    });
+  });
+
   describe('a search replaced while it loads', () => {
     // A newer search aborts the older one. The older one's cleanup must not end the newer one's loading state.
     it('stays loading until the newest request settles', async () => {
