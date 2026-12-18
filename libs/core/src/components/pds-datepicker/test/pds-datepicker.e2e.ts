@@ -682,6 +682,19 @@ describe('pds-datepicker', () => {
           expect((await messages(page)).shown).toBe('Enter a valid date.');
           expect((await fieldState(page)).valid).toBe(false);
         });
+
+        it('reports a required field with no date as missing, in the browser\'s words, once editable again', async () => {
+          const page = await setupWithInternals(`<fieldset>${FIELD.replace('value="2026-10-13"', 'required')}</fieldset>`);
+          await setState(page, true);
+          await setState(page, false);
+
+          expect(
+            await page.$eval('pds-datepicker', (el: WithInternals) => ({
+              missing: el.testInternals?.validity.valueMissing,
+              matchesNative: el.testInternals?.validationMessage === Object.assign(document.createElement('input'), { required: true }).validationMessage,
+            })),
+          ).toEqual({ missing: true, matchesNative: true });
+        });
       });
 
       it.each(['readonly', 'disabled'])('doesn\'t block its form when %s is set as a property, with no attribute', async (prop) => {
