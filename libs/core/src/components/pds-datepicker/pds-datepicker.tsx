@@ -143,7 +143,7 @@ export class PdsDatepicker {
   private commitFromScript = false;
   /** Whether focus is in the datepicker or its calendar, for pdsFocus and pdsBlur. */
   private hasFocus = false;
-  /** Set when the field becomes editable: its inner input only does on the next render, and until then gives no `required` message. */
+  /** Set on becoming editable: validity reads the inner input, which only follows on the next render. */
   private recheckValidity = false;
 
   @Element() el!: HTMLPdsDatepickerElement;
