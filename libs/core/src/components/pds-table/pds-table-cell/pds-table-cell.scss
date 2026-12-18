@@ -28,9 +28,9 @@
   z-index: var(--pine-z-index-raised);
 }
 
-// A panel opened in a fixed cell can only stack inside the cell's own sticky stacking context, so the
-// cell rises above the other fixed cells while focus is inside it (not on it, as on a truncated cell).
-:host(.is-fixed:focus-within:not(:focus)) {
+// A panel opened in a fixed cell can only stack inside the cell's own sticky stacking context,
+// so the cell rises above the other fixed cells while focus is in it.
+:host(.is-fixed:not(.is-truncated):focus-within) {
   z-index: var(--pine-z-index-alert);
 }
 
@@ -45,9 +45,9 @@
   box-shadow: var(--box-shadow-fixed);
 }
 
-// Raised, the cell's shadow would fall on the next row's fixed cell, so it moves to a layer clipped
-// out of the area right below the cell.
-:host(.has-scrolled.is-fixed:focus-within:not(:focus)) {
+// Raised, the cell's shadow would fall on the next row's fixed cell, so it moves to a layer clipped out of
+// the area right below the cell. A truncated cell never rises: its overflow would hide that layer.
+:host(.has-scrolled.is-fixed:not(.is-truncated):focus-within) {
   box-shadow: none;
 
   &::after {
