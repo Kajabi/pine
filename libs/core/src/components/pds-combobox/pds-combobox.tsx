@@ -113,6 +113,7 @@ export class PdsCombobox implements BasePdsProps {
 
   /**
    * Enable custom layout content for options. Options with data-layout attribute will render their HTML content.
+   * That HTML is copied, so only attributes carry over: a value set only as a property is lost.
    * ⚠️ Security Warning: Only use with trusted content. Basic XSS protection is applied, but avoid user-generated content.
    * @default false
    */
