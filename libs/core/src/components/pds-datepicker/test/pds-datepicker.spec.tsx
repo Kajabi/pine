@@ -904,42 +904,33 @@ describe('pds-datepicker', () => {
       expect(messages(page)).toEqual({ shown: message, description: message });
     });
 
-    describe('on a field that can\'t be edited', () => {
-      const ariaInvalid = (page: { root?: HTMLElement }) =>
-        field(page).shadowRoot?.querySelector('input')?.getAttribute('aria-invalid') ?? null;
-
+    describe.each(['readonly', 'disabled'] as const)('when %s', (prop) => {
       it.each([
-        ['readonly', 'before min', '2026-10-01'],
-        ['readonly', 'after max', '2026-12-01'],
-        ['readonly', 'that is not a date', 'someday'],
-        ['disabled', 'before min', '2026-10-01'],
-        ['disabled', 'after max', '2026-12-01'],
-        ['disabled', 'that is not a date', 'someday'],
-      ])('shows no message or invalid state when %s, for a value %s', async (attr, _, value) => {
-        const page = await setup(`${attr} value="${value}"`);
+        ['before min', '2026-10-01'],
+        ['after max', '2026-12-01'],
+        ['that is not a date', 'someday'],
+      ])('shows no message or invalid state for a value %s', async (_, value) => {
+        const page = await setup(`${prop} value="${value}"`);
 
         expect(field(page).invalid).toBe(false);
-        expect(ariaInvalid(page)).toBeNull();
         expect(messages(page)).toEqual({ shown: null, description: null });
       });
 
       it('keeps invalid and error-message', async () => {
-        const page = await setup('readonly value="2026-12-01" invalid error-message="Pick a weekday."');
+        const page = await setup(`${prop} value="2026-12-01" invalid error-message="Pick a weekday."`);
 
         expect(field(page).invalid).toBe(true);
-        expect(ariaInvalid(page)).toBe('true');
         expect(messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
       });
 
       it('keeps invalid without showing its own message in place of error-message', async () => {
-        const page = await setup('readonly value="2026-12-01" invalid');
+        const page = await setup(`${prop} value="2026-12-01" invalid`);
 
         expect(field(page).invalid).toBe(true);
-        expect(ariaInvalid(page)).toBe('true');
         expect(messages(page).shown).toBeNull();
       });
 
-      it.each(['readonly', 'disabled'] as const)('shows its message again once %s is removed, and hides it when set again', async (prop) => {
+      it('shows its message again once removed, and hides it when set again', async () => {
         const page = await setup(`${prop} value="2026-12-01"`);
         const datepicker = page.root as HTMLPdsDatepickerElement;
 

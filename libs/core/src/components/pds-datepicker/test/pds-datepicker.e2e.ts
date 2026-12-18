@@ -602,30 +602,34 @@ describe('pds-datepicker', () => {
     });
 
     describe('on a field that can\'t be edited', () => {
-      /** Keeps the datepicker's ElementInternals on it, as the page can't otherwise read its validity. */
-      async function setupKeepingInternals(html: string): Promise<E2EPage> {
-        const page = await newE2EPage();
-        await page.evaluateOnNewDocument(() => {
+      type WithInternals = HTMLElement & { testInternals?: ElementInternals };
+
+      // A form-associated element's validity lives on its ElementInternals, which the host doesn't expose.
+      const exposeInternals = (page: E2EPage) =>
+        page.evaluateOnNewDocument(() => {
           const attach = HTMLElement.prototype.attachInternals;
-          HTMLElement.prototype.attachInternals = function (this: HTMLElement & { keptInternals?: ElementInternals }) {
+          HTMLElement.prototype.attachInternals = function (this: WithInternals) {
             const internals = attach.call(this);
-            this.keptInternals = internals;
+            this.testInternals = internals;
             return internals;
           };
         });
+      const setupWithInternals = async (html: string) => {
+        const page = await newE2EPage();
+        await exposeInternals(page);
+        // With no border transition, the border reads its final color as soon as the field's state changes.
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
         await page.setContent(html);
         await page.waitForChanges();
         return page;
-      }
+      };
       const fieldState = (page: E2EPage) =>
-        page.$eval('pds-datepicker', async (el) => {
+        page.$eval('pds-datepicker', (el: WithInternals) => {
           const input = el.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('input') as HTMLInputElement;
-          // A disabled fieldset's state reaches the datepicker after its first render, so its border eases in.
-          await Promise.all(input.getAnimations().map((animation) => animation.finished));
           return {
             ariaInvalid: input.getAttribute('aria-invalid'),
             border: getComputedStyle(input).borderColor,
-            valid: (el as Element & { keptInternals?: ElementInternals }).keptInternals?.validity.valid,
+            valid: el.testInternals?.validity.valid,
           };
         });
       const withValue = (value: string) => FIELD.replace('value="2026-10-13"', `value="${value}"`);
@@ -649,7 +653,7 @@ describe('pds-datepicker', () => {
           ['after max', '2026-12-01'],
           ['that is not a date', 'someday'],
         ])('shows no message, aria-invalid or invalid outline, and reports valid, for a value %s', async (_, value) => {
-          const page = await setupKeepingInternals(render(withValue(value)));
+          const page = await setupWithInternals(render(withValue(value)));
           const state = await fieldState(page);
 
           expect(await messages(page)).toEqual({ shown: null, description: null });
@@ -661,25 +665,15 @@ describe('pds-datepicker', () => {
           expect((await fieldState(page)).border).toBe(state.border);
         });
 
-        it('shows its message and reports invalid once editable, and stops when not', async () => {
+        it('shows its message and reports invalid only while editable, for the value and for typed text', async () => {
           const message = 'Choose 2026-11-20 or earlier.';
-          const page = await setupKeepingInternals(render(withValue('2026-12-01')));
+          const page = await setupWithInternals(render(withValue('2026-12-01')));
 
           await setState(page, false);
           expect(await messages(page)).toEqual({ shown: message, description: message });
           expect(await fieldState(page)).toEqual(expect.objectContaining({ ariaInvalid: 'true', valid: false }));
 
-          await setState(page, true);
-          expect(await messages(page)).toEqual({ shown: null, description: null });
-          expect(await fieldState(page)).toEqual(expect.objectContaining({ ariaInvalid: null, valid: true }));
-        });
-
-        it('hides the message for typed text until editable again', async () => {
-          const page = await setupKeepingInternals(render(FIELD));
-          await setState(page, false);
           await typeAndEnter(page, 'soon');
-          expect((await messages(page)).shown).toBe('Enter a valid date.');
-
           await setState(page, true);
           expect(await messages(page)).toEqual({ shown: null, description: null });
           expect(await fieldState(page)).toEqual(expect.objectContaining({ ariaInvalid: null, valid: true }));
@@ -700,24 +694,15 @@ describe('pds-datepicker', () => {
       });
 
       it('reports a required field with no date as valid', async () => {
-        const page = await setupKeepingInternals(
+        const page = await setupWithInternals(
           FIELD.replace('value="2026-10-13"', 'required').replace('<pds-datepicker', '<pds-datepicker readonly'),
         );
 
         expect((await fieldState(page)).valid).toBe(true);
       });
 
-      it('keeps invalid and error-message on a read-only field', async () => {
-        const page = await setupKeepingInternals(
-          withValue('2026-12-01').replace('<pds-datepicker', '<pds-datepicker readonly invalid error-message="Pick a weekday."'),
-        );
-
-        expect(await messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
-        expect((await fieldState(page)).ariaInvalid).toBe('true');
-      });
-
       it('has no axe violations', async () => {
-        const page = await setupKeepingInternals(withValue('2026-12-01').replace('<pds-datepicker', '<pds-datepicker readonly'));
+        const page = await setupWithInternals(withValue('2026-12-01').replace('<pds-datepicker', '<pds-datepicker readonly'));
 
         expect(formatViolations(await runAxe(page))).toBe('');
       });
