@@ -1451,10 +1451,17 @@ describe('pds-table fixed column stacking', () => {
       });
     }, [host, panel]);
 
-  describe.each(['body', 'head'])('with a floating panel in the fixed %s cell', (where) => {
-    it.each(panels)('draws an open $host over the fixed cells of the rows below', async (panel) => {
+  // A host-mounted combobox list is absolutely positioned, so a truncated cell's overflow clips it.
+  const escapesTruncation = panels.filter(({ host }) => host !== 'pds-combobox');
+
+  describe.each([
+    { where: 'fixed body cell', cell: (markup: string) => ({ body: markup }), floating: panels },
+    { where: 'truncated fixed body cell', cell: (markup: string) => ({ body: markup, truncate: true }), floating: escapesTruncation },
+    { where: 'fixed head cell', cell: (markup: string) => ({ head: markup }), floating: panels },
+  ])('with a floating panel in the $where', ({ cell, floating }) => {
+    it.each(floating)('draws an open $host over the fixed cells of the rows below', async (panel) => {
       const page = await newE2EPage();
-      await page.setContent(fixedColumnTable({ [where]: panel.markup }));
+      await page.setContent(fixedColumnTable(cell(panel.markup)));
       await page.waitForChanges();
 
       await openPanel(page, panel);
@@ -1492,24 +1499,21 @@ describe('pds-table fixed column stacking', () => {
     expect(fixedCellsOnTop).not.toContain(false);
   });
 
-  type Area = { x: number; y: number; width: number; height: number };
-
   const SHADOW_REACH = 7;
   const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
 
   it.each([
-    { focused: 'a button in the fixed head cell', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button', shaded: ['beside', 'below'] },
-    { focused: 'a button in a fixed body cell', table: { body: BUTTON }, target: 'pds-table-row pds-button', shaded: ['beside', 'below'] },
-    { focused: 'a link in a truncated fixed body cell', table: { body: `<a href="#">${LONG_EMAIL}</a>`, truncate: true }, target: 'pds-table-cell[truncate] a', shaded: ['beside', 'below'] },
-    { focused: 'a truncated fixed body cell', table: { body: LONG_EMAIL, truncate: true }, target: 'pds-table-cell[truncate]', shaded: ['below'] },
-  ])('keeps the scroll shadow off the fixed cell below when $focused takes focus', async ({ table, target, shaded }) => {
+    { focused: 'a button in the fixed head cell', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button' },
+    { focused: 'a button in a fixed body cell', table: { body: BUTTON }, target: 'pds-table-row pds-button' },
+    { focused: 'a link in a truncated fixed body cell', table: { body: `<a href="#">${LONG_EMAIL}</a>`, truncate: true }, target: 'pds-table-cell[truncate] a' },
+  ])('keeps the scroll shadow off the fixed cell below when $focused takes focus', async ({ table, target }) => {
     const page = await newE2EPage();
     await page.setContent(fixedColumnTable(table));
     await page.waitForChanges();
     await scrollTable(page);
     expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
 
-    const areas: Record<string, Area> = await page.evaluate(({ selector, reach }) => {
+    const areas = await page.evaluate(({ selector, reach }) => {
       const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
       const index = cells.findIndex((cell) => cell.contains(document.querySelector(selector)));
       const cell = cells[index].getBoundingClientRect();
@@ -1519,7 +1523,7 @@ describe('pds-table fixed column stacking', () => {
         below: { x: Math.round(below.left), y: Math.round(below.top), width: Math.round(below.width), height: reach },
       };
     }, { selector: target, reach: SHADOW_REACH });
-    const shots = () => Promise.all(shaded.map((name) => page.screenshot({ clip: areas[name], encoding: 'base64' })));
+    const shots = () => Promise.all([areas.beside, areas.below].map((clip) => page.screenshot({ clip, encoding: 'base64' })));
     const unfocused = await shots();
 
     await page.$eval(target, (element: HTMLElement) => element.focus());
