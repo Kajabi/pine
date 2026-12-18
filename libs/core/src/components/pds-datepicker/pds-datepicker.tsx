@@ -743,7 +743,7 @@ export class PdsDatepicker {
   /** What the field shows for the committed value. */
   private fieldText(): string {
     const parsed = this.parsedValue();
-    // A value that isn't a date (or range) shows as it is, and the form reports it invalid.
+    // A value that isn't a date (or range) shows as it is, and is invalid while the field can be edited.
     if (!parsed) return this.value ?? '';
     return parsed
       .map((part) => toFieldText(this.withTimePicker(part), this.resolvedFormat, this.resolvedLocale))
@@ -1308,11 +1308,6 @@ export class PdsDatepicker {
     return parts ? this.rangeError(parts) : 'format';
   }
 
-  /** What's wrong with the typed text or the value; nothing while the field can't be edited, as the user couldn't fix it. */
-  private dateError(): DateError {
-    return this.isInteractive ? this.textError || this.valueError() : '';
-  }
-
   private commitText() {
     const text = this.text.trim();
     if (text === '') {
@@ -1588,7 +1583,7 @@ export class PdsDatepicker {
     }
 
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
-    const error = this.dateError();
+    const error = this.textError || this.valueError();
     if (error === 'format') {
       this.internals.setValidity({ badInput: true }, this.errorText(error), anchor);
     } else if (error === 'min') {
@@ -2117,7 +2112,8 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
-    const error = this.dateError();
+    // A field that can't be edited shows no date error of its own: the user couldn't fix it.
+    const error = this.isInteractive ? this.textError || this.valueError() : '';
 
     return (
       <Host
