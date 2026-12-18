@@ -1,3 +1,36 @@
+## 5.7.0 (2026-12-18)
+
+### Features 🚀
+
+- **pds-combobox:** add the picked option to pdsComboboxChange as item ([#1092](https://github.com/Kajabi/pine/pull/1092))
+- **pds-datepicker:** change one end of a range from the footer ([#1090](https://github.com/Kajabi/pine/pull/1090))
+- **pds-multiselect:** add option descriptions, matched by search and shown in code font on request ([8f582635](https://github.com/Kajabi/pine/commit/8f582635))
+
+### Bug Fixes 🐛
+
+- **pds-avatar:** size the host to its graphic without a line of text below it ([#1093](https://github.com/Kajabi/pine/pull/1093))
+- **pds-combobox:** name an async-url value from a slotted option before a fetch finds it ([#1095](https://github.com/Kajabi/pine/pull/1095))
+- **pds-datepicker:** show its invalid, min and max date messages below the field ([#1098](https://github.com/Kajabi/pine/pull/1098))
+- **pds-multiselect:** name async-url values from slotted options before a fetch finds them ([#1094](https://github.com/Kajabi/pine/pull/1094))
+- **pds-multiselect:** name described options by their text and keep the create row and chip width ([e71cbc6b](https://github.com/Kajabi/pine/commit/e71cbc6b))
+- **pds-multiselect:** line the checkbox up with the option text, not its description ([ddaa71c1](https://github.com/Kajabi/pine/commit/ddaa71c1))
+- **pds-progress:** respect reduced motion and end the animated bar at its full width ([#1091](https://github.com/Kajabi/pine/pull/1091))
+
+### Documentation 📄
+
+- **pds-multiselect:** document option descriptions ([8b62b068](https://github.com/Kajabi/pine/commit/8b62b068))
+- **pds-multiselect:** neutral description examples, async search and accessibility notes ([ed1d45b0](https://github.com/Kajabi/pine/commit/ed1d45b0))
+- **pds-multiselect:** scope the async-url search exception to current-search results ([e83950d1](https://github.com/Kajabi/pine/commit/e83950d1))
+
+### Styles 🎨
+
+- **pds-multiselect:** style option descriptions under the option text ([0958cc3e](https://github.com/Kajabi/pine/commit/0958cc3e))
+
+### ❤️ Thank You
+
+- Michelle Child @michellechild
+- Phillip Lovelace
+
 ## 5.6.4 (2026-12-11)
 
 ### Bug Fixes 🐛
