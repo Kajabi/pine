@@ -1457,7 +1457,10 @@ describe('pds-table fixed column stacking', () => {
           if (!inner || inner === hit) break;
           hit = inner;
         }
-        for (let node: Node = hit; node; node = node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode) {
+        // Up the flat tree, so a slotted menu item counts as inside the panel that renders its slot.
+        const parentOf = (node: Node) =>
+          (node as Element).assignedSlot ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode);
+        for (let node: Node = hit; node; node = parentOf(node)) {
           if (node === panelEl) return ['panel'];
           if (node === cell) return [cell.localName];
         }
