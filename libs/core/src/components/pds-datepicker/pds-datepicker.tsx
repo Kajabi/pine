@@ -1308,6 +1308,11 @@ export class PdsDatepicker {
     return parts ? this.rangeError(parts) : 'format';
   }
 
+  /** What's wrong with the typed text or the value; nothing while the field can't be edited, as the user couldn't fix it. */
+  private dateError(): DateError {
+    return this.isInteractive ? this.textError || this.valueError() : '';
+  }
+
   private commitText() {
     const text = this.text.trim();
     if (text === '') {
@@ -1577,9 +1582,13 @@ export class PdsDatepicker {
     if (isSpecTest() || !this.internals?.setFormValue) return;
     this.internals.setFormValue(this.value || null);
     if (!this.internals.setValidity) return;
+    if (!this.isInteractive) {
+      this.internals.setValidity({});
+      return;
+    }
 
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
-    const error = this.textError || this.valueError();
+    const error = this.dateError();
     if (error === 'format') {
       this.internals.setValidity({ badInput: true }, this.errorText(error), anchor);
     } else if (error === 'min') {
@@ -1619,6 +1628,7 @@ export class PdsDatepicker {
   @Watch('readonly')
   protected interactivityChanged() {
     if (!this.isInteractive) this.closeCalendar(false, { fromScript: true });
+    this.updateFormValue();
   }
 
   formDisabledCallback(disabled: boolean) {
@@ -2107,7 +2117,7 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
-    const error = this.textError || this.valueError();
+    const error = this.dateError();
 
     return (
       <Host
