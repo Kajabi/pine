@@ -28,6 +28,12 @@
   z-index: var(--pine-z-index-raised);
 }
 
+// A panel opened in a fixed cell can only stack inside the cell's own sticky stacking context,
+// so the cell rises above the other fixed cells while focus is in it.
+:host(.is-fixed:focus-within) {
+  z-index: var(--pine-z-index-alert);
+}
+
 // Flip shadow toward scrollable content when fixed column is on the inline-end edge.
 :host-context([dir='rtl']) {
   /* stylelint-disable-next-line pine-design-system/no-hardcoded-colors */
