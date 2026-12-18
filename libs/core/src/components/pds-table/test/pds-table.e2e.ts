@@ -1368,7 +1368,7 @@ describe('pds-table accessibility', () => {
 describe('pds-table fixed column stacking', () => {
   const LONG_EMAIL = 'someone.with.a.long.address@example.com';
 
-  const fixedColumnTable = ({ head = 'Name', body = 'Row 1' } = {}) => `
+  const fixedColumnTable = ({ head = 'Name', body = 'Row 1', truncate = false } = {}) => `
     <div style="width: 360px;">
       <pds-table responsive fixed-column component-id="people">
         <pds-table-head>
@@ -1376,9 +1376,9 @@ describe('pds-table fixed column stacking', () => {
           <pds-table-head-cell>Email</pds-table-head-cell>
         </pds-table-head>
         <pds-table-body>
-          ${[body, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first) => `
+          ${[body, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first, row) => `
             <pds-table-row>
-              <pds-table-cell>${first}</pds-table-cell>
+              <pds-table-cell ${truncate && row === 0 ? 'truncate' : ''}>${first}</pds-table-cell>
               <pds-table-cell>${LONG_EMAIL}</pds-table-cell>
             </pds-table-row>
           `).join('')}
@@ -1465,15 +1465,19 @@ describe('pds-table fixed column stacking', () => {
     });
   });
 
+  const scrollTable = async (page: E2EPage) => {
+    await page.$eval('pds-table', (table) => {
+      (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
+    });
+    await page.waitForChanges();
+  };
+
   it('keeps every fixed cell over the column scrolled under it when nothing is open', async () => {
     const page = await newE2EPage();
     await page.setContent(fixedColumnTable());
     await page.waitForChanges();
 
-    await page.$eval('pds-table', (table) => {
-      (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
-    });
-    await page.waitForChanges();
+    await scrollTable(page);
 
     const fixedCellsOnTop = await page.evaluate(() =>
       [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')].map((cell) => {
@@ -1486,5 +1490,59 @@ describe('pds-table fixed column stacking', () => {
     );
     expect(fixedCellsOnTop.length).toBeGreaterThan(1);
     expect(fixedCellsOnTop).not.toContain(false);
+  });
+
+  type Area = { x: number; y: number; width: number; height: number };
+
+  const shadeOf = async (page: E2EPage, area: Area) => {
+    const png = Buffer.from(await page.screenshot({ clip: area })).toString('base64');
+    return page.evaluate(async (source) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${source}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      return Array.from({ length: image.height }, (_, row) => {
+        const channels = data.slice(row * image.width * 4, (row + 1) * image.width * 4).filter((_, index) => index % 4 !== 3);
+        return Math.round(channels.reduce((sum, value) => sum + value, 0) / channels.length);
+      });
+    }, png);
+  };
+
+  const SHADOW_REACH = 7;
+  const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
+
+  it.each([
+    { focused: 'a button in the fixed head cell', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button', fixedCell: 0, shaded: ['beside', 'below'] },
+    { focused: 'a button in a fixed body cell', table: { body: BUTTON }, target: 'pds-table-row pds-button', fixedCell: 1, shaded: ['beside', 'below'] },
+    { focused: 'a truncated fixed body cell', table: { body: LONG_EMAIL, truncate: true }, target: 'pds-table-cell[truncate]', fixedCell: 1, shaded: ['below'] },
+  ])('keeps the scroll shadow off the fixed cell below when $focused takes focus', async ({ table, target, fixedCell, shaded }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable(table));
+    await page.waitForChanges();
+    await scrollTable(page);
+    expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
+
+    const areas: Record<string, Area> = await page.evaluate(([index, reach]) => {
+      const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
+      const cell = cells[index].getBoundingClientRect();
+      const below = cells[index + 1].getBoundingClientRect();
+      return {
+        beside: { x: Math.round(cell.right), y: Math.round(cell.top), width: reach, height: Math.round(cell.height) },
+        below: { x: Math.round(below.left), y: Math.round(below.top), width: Math.round(below.width), height: reach },
+      };
+    }, [fixedCell, SHADOW_REACH]);
+    const shades = async () => Promise.all(shaded.map((name) => shadeOf(page, areas[name])));
+    const unfocused = await shades();
+
+    await page.$eval(target, (element: HTMLElement) => element.focus());
+    await page.waitForChanges();
+
+    expect(await page.$eval(target, (element) => document.activeElement === element)).toBe(true);
+    expect(await shades()).toEqual(unfocused);
   });
 });
