@@ -37,5 +37,5 @@ Stencil.js web component library in an Nx monorepo. Core components live in `lib
 ## Boundaries
 
 - **Always:** follow existing patterns, run lint/tests before committing, use conventional commits with component scope
-- **Ask first:** adding dependencies, creating files outside component dirs, breaking API changes, modifying CI/build config
+- **Ask first:** adding dependencies, breaking API changes, modifying CI/build config
 - **Never:** skip lefthook hooks, edit auto-generated files (`readme.md`, `components.d.ts`), commit secrets or `.env`
