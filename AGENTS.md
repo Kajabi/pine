@@ -24,7 +24,7 @@ Stencil.js web component library in an Nx monorepo. Core components live in `lib
 
 ## Documentation
 
-- JSDoc descriptions on `@Prop`, `@Event`, and `@Method` use the same terminology across components: before writing one, find similar props or events on other components and match their wording
+- Before writing a JSDoc description on a `@Prop`, `@Event` or `@Method`, find similar ones on other components and match their wording
 - Keep each `@Prop`, `@Event` and `@Method` description to 1–3 sentences and put behavior details in the component's MDX, as CONTRIBUTING.md § Writing component docs describes; `npm run docs.check` fails a description over 700 characters
 - MDX docs live in the component's `docs/` folder and follow CONTRIBUTING.md § Writing component docs, because the Pine MCP parses the same file. Write each example as ``<DocCanvas mdxSource={{ react: `...`, webComponent: `...` }}>``: the MCP serves those two strings as the example code and strips `<Canvas>` and `<Story>`. Use `<Canvas of={stories.Default} />` only in the last section, `## Playground`
 - Headings in a component's MDX are a contract, because agents read Pine's docs section by section and find sections by heading. Keep this order: `<StatusBadge>`; `# Title` and a one-paragraph summary; `## Guidelines` with exactly `### When to use`, `### When not to use` and `### Accessibility`, a blank line after `### Accessibility` and no other heading at any depth (give other guidance its own `##` section after Guidelines); `## Properties`; `## Examples` with one `###` per example; then `## Playground` last. Other `##` sections, such as `## Keyboard interactions`, can sit anywhere between Guidelines and Playground. `npm run docs.check` enforces the status badge, the title and summary, the Guidelines headings and blank line, `## Properties` after Guidelines and `## Playground` last
@@ -46,7 +46,8 @@ Stencil.js web component library in an Nx monorepo. Core components live in `lib
   - `refactor(component):` — code restructuring with no behavior change
   - `chore:` — tooling, config, dependencies
 - PR titles: `type(scope): description` — always use the template at `.github/pull_request_template.md` for the PR body
-- If your branch is behind `main`, fetch the latest `main` and rebase onto it before pushing (`git fetch origin && git rebase origin/main`, or `upstream` in a fork) — requires at least one approved review before merging
+- If your branch is behind `main`, rebase onto the latest `main` before pushing (`git fetch origin && git rebase origin/main`; in a fork, use `upstream` instead of `origin`)
+- Merging needs at least one approved review
 - See `CONTRIBUTING.md` for full contributor guidelines
 
 ## Testing
@@ -75,5 +76,5 @@ Stencil.js web component library in an Nx monorepo. Core components live in `lib
 ## Boundaries
 
 - **Always:** follow existing component patterns, run lint and tests before committing, use conventional commits with component scope, match JSDoc terminology from similar components
-- **Ask first:** adding a dependency, because every install picks it up and runtime dependencies ship to consumers; a breaking API change such as removing a prop or event (see VERSIONING.md § Deprecation); changing CI/CD or build config, because every PR's checks, and the jobs that hold secrets, run on it
+- **Ask first:** adding a dependency (every contributor and CI job installs it, and runtime dependencies ship to consumers); a breaking API change such as removing a prop or event (see VERSIONING.md § Deprecation); changing CI/CD or build config (every PR's checks and the jobs that hold secrets run on it)
 - **Never:** skip lefthook hooks, edit auto-generated files (`readme.md`, `components.d.ts`, `libs/*/etc/*.api.md` — refresh the API reports with `npm run api.update`) manually, commit secrets or `.env` files, modify `node_modules/` or `dist/`
