@@ -1494,55 +1494,38 @@ describe('pds-table fixed column stacking', () => {
 
   type Area = { x: number; y: number; width: number; height: number };
 
-  const shadeOf = async (page: E2EPage, area: Area) => {
-    const png = Buffer.from(await page.screenshot({ clip: area })).toString('base64');
-    return page.evaluate(async (source) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${source}`;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const context = canvas.getContext('2d');
-      context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(0, 0, image.width, image.height);
-      return Array.from({ length: image.height }, (_, row) => {
-        const channels = data.slice(row * image.width * 4, (row + 1) * image.width * 4).filter((_, index) => index % 4 !== 3);
-        return Math.round(channels.reduce((sum, value) => sum + value, 0) / channels.length);
-      });
-    }, png);
-  };
-
   const SHADOW_REACH = 7;
   const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
 
   it.each([
-    { focused: 'a button in the fixed head cell', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button', fixedCell: 0, shaded: ['beside', 'below'] },
-    { focused: 'a button in a fixed body cell', table: { body: BUTTON }, target: 'pds-table-row pds-button', fixedCell: 1, shaded: ['beside', 'below'] },
-    { focused: 'a truncated fixed body cell', table: { body: LONG_EMAIL, truncate: true }, target: 'pds-table-cell[truncate]', fixedCell: 1, shaded: ['below'] },
-  ])('keeps the scroll shadow off the fixed cell below when $focused takes focus', async ({ table, target, fixedCell, shaded }) => {
+    { focused: 'a button in the fixed head cell', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button', shaded: ['beside', 'below'] },
+    { focused: 'a button in a fixed body cell', table: { body: BUTTON }, target: 'pds-table-row pds-button', shaded: ['beside', 'below'] },
+    { focused: 'a link in a truncated fixed body cell', table: { body: `<a href="#">${LONG_EMAIL}</a>`, truncate: true }, target: 'pds-table-cell[truncate] a', shaded: ['beside', 'below'] },
+    { focused: 'a truncated fixed body cell', table: { body: LONG_EMAIL, truncate: true }, target: 'pds-table-cell[truncate]', shaded: ['below'] },
+  ])('keeps the scroll shadow off the fixed cell below when $focused takes focus', async ({ table, target, shaded }) => {
     const page = await newE2EPage();
     await page.setContent(fixedColumnTable(table));
     await page.waitForChanges();
     await scrollTable(page);
     expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
 
-    const areas: Record<string, Area> = await page.evaluate(([index, reach]) => {
+    const areas: Record<string, Area> = await page.evaluate(({ selector, reach }) => {
       const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
+      const index = cells.findIndex((cell) => cell.contains(document.querySelector(selector)));
       const cell = cells[index].getBoundingClientRect();
       const below = cells[index + 1].getBoundingClientRect();
       return {
         beside: { x: Math.round(cell.right), y: Math.round(cell.top), width: reach, height: Math.round(cell.height) },
         below: { x: Math.round(below.left), y: Math.round(below.top), width: Math.round(below.width), height: reach },
       };
-    }, [fixedCell, SHADOW_REACH]);
-    const shades = async () => Promise.all(shaded.map((name) => shadeOf(page, areas[name])));
-    const unfocused = await shades();
+    }, { selector: target, reach: SHADOW_REACH });
+    const shots = () => Promise.all(shaded.map((name) => page.screenshot({ clip: areas[name], encoding: 'base64' })));
+    const unfocused = await shots();
 
     await page.$eval(target, (element: HTMLElement) => element.focus());
     await page.waitForChanges();
 
     expect(await page.$eval(target, (element) => document.activeElement === element)).toBe(true);
-    expect(await shades()).toEqual(unfocused);
+    expect(await shots()).toEqual(unfocused);
   });
 });
