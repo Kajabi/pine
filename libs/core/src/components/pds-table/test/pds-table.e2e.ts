@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-table', () => {
@@ -1366,11 +1366,9 @@ describe('pds-table accessibility', () => {
 });
 
 describe('pds-table fixed column stacking', () => {
-  type Page = Awaited<ReturnType<typeof newE2EPage>>;
-
   const LONG_EMAIL = 'someone.with.a.long.address@example.com';
 
-  const fixedColumnTable = ({ head = 'Name', firstCell = 'Row 1' } = {}) => `
+  const fixedColumnTable = ({ head = 'Name', body = 'Row 1' } = {}) => `
     <div style="width: 360px;">
       <pds-table responsive fixed-column component-id="people">
         <pds-table-head>
@@ -1378,7 +1376,7 @@ describe('pds-table fixed column stacking', () => {
           <pds-table-head-cell>Email</pds-table-head-cell>
         </pds-table-head>
         <pds-table-body>
-          ${[firstCell, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first) => `
+          ${[body, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first) => `
             <pds-table-row>
               <pds-table-cell>${first}</pds-table-cell>
               <pds-table-cell>${LONG_EMAIL}</pds-table-cell>
@@ -1422,9 +1420,8 @@ describe('pds-table fixed column stacking', () => {
     },
   ];
 
-  const openPanel = async (page: Page, { host, trigger, panel }: (typeof panels)[number]) => {
+  const openPanel = async (page: E2EPage, { host, trigger, panel }: (typeof panels)[number]) => {
     await (await page.find(trigger)).click();
-    if (host === 'pds-combobox') await page.keyboard.press('ArrowDown');
     await page.waitForFunction(([hostSelector, panelSelector]) => {
       const hostEl = document.querySelector(hostSelector);
       const box = hostEl?.shadowRoot?.querySelector(panelSelector)?.getBoundingClientRect();
@@ -1432,12 +1429,12 @@ describe('pds-table fixed column stacking', () => {
     }, {}, [host, panel]);
   };
 
-  // What paints at the middle of each part of the panel that lies over another fixed cell.
-  const whatPaintsOverOtherFixedCells = (page: Page, { host, panel }: (typeof panels)[number]) =>
+  // What paints at the middle of each part of the panel that lies over another fixed cell. A hit in
+  // the panel retargets to its component's host, or to a slotted item of it.
+  const whatPaintsOverOtherFixedCells = (page: E2EPage, { host, panel }: (typeof panels)[number]) =>
     page.evaluate(([hostSelector, panelSelector]) => {
       const hostEl = document.querySelector(hostSelector);
-      const panelEl = hostEl.shadowRoot.querySelector(panelSelector);
-      const panelBox = panelEl.getBoundingClientRect();
+      const panelBox = hostEl.shadowRoot.querySelector(panelSelector).getBoundingClientRect();
       const otherFixedCells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')]
         .filter((cell) => !cell.contains(hostEl));
 
@@ -1449,32 +1446,15 @@ describe('pds-table fixed column stacking', () => {
         const bottom = Math.min(box.bottom, panelBox.bottom);
         if (right - left < 2 || bottom - top < 2) return [];
 
-        const x = (left + right) / 2;
-        const y = (top + bottom) / 2;
-        let hit = document.elementFromPoint(x, y);
-        while (hit?.shadowRoot) {
-          const inner = hit.shadowRoot.elementFromPoint(x, y);
-          if (!inner || inner === hit) break;
-          hit = inner;
-        }
-        // Up the flat tree, so a slotted menu item counts as inside the panel that renders its slot.
-        const parentOf = (node: Node) =>
-          (node as Element).assignedSlot ?? (node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode);
-        for (let node: Node = hit; node; node = parentOf(node)) {
-          if (node === panelEl) return ['panel'];
-          if (node === cell) return [cell.localName];
-        }
-        return [hit?.localName ?? 'nothing'];
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        return [hostEl.contains(hit) ? 'panel' : hit?.localName ?? 'nothing'];
       });
     }, [host, panel]);
 
-  describe.each([
-    ['body', (markup: string) => fixedColumnTable({ firstCell: markup })],
-    ['head', (markup: string) => fixedColumnTable({ head: markup })],
-  ])('with a floating panel in the fixed %s cell', (_, tableWith) => {
-    it.each(panels.map((panel) => [panel.host, panel]))('draws an open %s over the fixed cells of the rows below', async (_, panel) => {
+  describe.each(['body', 'head'])('with a floating panel in the fixed %s cell', (where) => {
+    it.each(panels)('draws an open $host over the fixed cells of the rows below', async (panel) => {
       const page = await newE2EPage();
-      await page.setContent(tableWith(panel.markup));
+      await page.setContent(fixedColumnTable({ [where]: panel.markup }));
       await page.waitForChanges();
 
       await openPanel(page, panel);
