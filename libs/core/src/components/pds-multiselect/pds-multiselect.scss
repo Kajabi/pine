@@ -328,6 +328,26 @@
   }
 }
 
+.pds-multiselect__option-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--pine-dimension-025);
+  min-width: var(--pine-dimension-none);
+}
+
+// Matches pds-checkbox's helper message, indented to line up with the option's text.
+.pds-multiselect__option-description {
+  color: var(--pine-color-text-message);
+  font: var(--pine-typography-body-sm-medium);
+  margin-inline-start: var(--pine-dimension-md);
+  overflow-wrap: anywhere;
+}
+
+.pds-multiselect__option-description--code {
+  font: var(--pine-typography-body-sm-mono);
+}
+
 .pds-multiselect__option-action {
   align-items: center;
   block-size: var(--pine-dimension-md);

@@ -2156,6 +2156,11 @@ export namespace Components {
          */
         "optionActions": boolean;
         /**
+          * Display mode for each option's `description` in the dropdown panel. `'text'` shows it as body text (default). `'code'` shows it in a monospace font, for values such as paths or IDs.
+          * @defaultValue 'text'
+         */
+        "optionDescriptionDisplay": 'text' | 'code';
+        /**
           * Display mode for options in the dropdown panel. `'text'` shows each option's text (default). `'chip'` shows each option as a pds-chip, with a dot when the option has a `dotColor`.
           * @defaultValue 'text'
          */
@@ -6296,6 +6301,11 @@ declare namespace LocalJSX {
          */
         "optionActions"?: boolean;
         /**
+          * Display mode for each option's `description` in the dropdown panel. `'text'` shows it as body text (default). `'code'` shows it in a monospace font, for values such as paths or IDs.
+          * @defaultValue 'text'
+         */
+        "optionDescriptionDisplay"?: 'text' | 'code';
+        /**
           * Display mode for options in the dropdown panel. `'text'` shows each option's text (default). `'chip'` shows each option as a pds-chip, with a dot when the option has a `dotColor`.
           * @defaultValue 'text'
          */
@@ -7800,6 +7810,7 @@ declare namespace LocalJSX {
         "pillPosition": 'inline' | 'below';
         "maxInlinePills": number;
         "optionDisplay": 'text' | 'chip';
+        "optionDescriptionDisplay": 'text' | 'code';
         "errorMessage": string;
         "helperMessage": string;
         "invalid": boolean;

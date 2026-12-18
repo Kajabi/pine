@@ -282,6 +282,13 @@ export class PdsMultiselect {
   @Prop() optionDisplay: 'text' | 'chip' = 'text';
 
   /**
+   * Display mode for each option's `description` in the dropdown panel.
+   * `'text'` shows it as body text (default). `'code'` shows it in a monospace font, for values such as paths or IDs.
+   * @defaultValue 'text'
+   */
+  @Prop() optionDescriptionDisplay: 'text' | 'code' = 'text';
+
+  /**
    * Displays an error message below the multiselect and marks the multiselect as invalid, with or without `invalid`.
    */
   @Prop() errorMessage?: string;
@@ -839,6 +846,10 @@ export class PdsMultiselect {
     if (actionLabel) {
       option.actionLabel = actionLabel;
     }
+    const description = opt.getAttribute('data-description');
+    if (description) {
+      option.description = description;
+    }
     return option;
   }
 
@@ -958,8 +969,9 @@ export class PdsMultiselect {
     // async-url's results for the search are listed as the server sent them, since it may match a search on more
     // than the text shown, such as an id. Typed ahead of them, the last results stay listed, with the loader beside
     // the search, until the new ones arrive: narrowing them by text would empty the list of anything matched
-    // otherwise. Results for another query, such as a first page that resolved a value, are filtered by text,
-    // unless they arrived while a typed search waited on its debounce: they stand in for the earlier results then.
+    // otherwise. Results for another query, such as a first page that resolved a value or earlier results kept after
+    // a failed search, are filtered by text and description, unless they arrived while a typed search waited on its
+    // debounce: they stand in for the earlier results then.
     const fromServer =
       !!this.asyncUrl &&
       !this.options &&
@@ -969,12 +981,16 @@ export class PdsMultiselect {
     const filtered = allOptions.filter(opt => {
       // Filter by search query only - don't filter out selected items
       if (query) {
-        return opt.text.toLowerCase().includes(query);
+        return (
+          opt.text.toLowerCase().includes(query) ||
+          (typeof opt.description === 'string' && opt.description.toLowerCase().includes(query))
+        );
       }
       return true;
     });
 
-    // Offer to create the search when no listed option's text contains it.
+    // Offer to create the search when no listed option's text contains it. Options listed only because their
+    // description matched, such as a path, keep it below them.
     const search = this.searchQuery.trim();
     if (!this.createUrl || !search || filtered.some(opt => opt.text.toLowerCase().includes(search.toLowerCase()))) {
       return filtered;
@@ -988,7 +1004,7 @@ export class PdsMultiselect {
     if (fromServer && this.lastFetchedQuery === this.searchQuery) return [...filtered, createRow];
     // Typed ahead of its results, it leads the earlier search's still listed, so the arrow keys reach it first and
     // Enter creates it right away, as when nothing is listed.
-    return this.awaitingSearch ? [createRow, ...filtered] : filtered;
+    return this.awaitingSearch ? [createRow, ...filtered] : [...filtered, createRow];
   }
 
   /**
@@ -1802,6 +1818,18 @@ export class PdsMultiselect {
     const optionId = `${this.componentId}-option-${index}`;
     const isCreateDisabled = isCreateOption && this.creating;
     const hasAction = this.hasOptionAction(option);
+    const hasDescription = !isCreateOption && this.optionDescription(option) !== '';
+    const descriptionId = `${optionId}-description`;
+    // The description is read as the option's description, not its name, so the name matches its pill.
+    let optionLabel: string | undefined;
+    if (isCreateOption) {
+      optionLabel = formatMessage(this.createOptionAriaLabel, { text: option.text });
+    } else if (hasDescription) {
+      optionLabel = option.text;
+    }
+    const describedBy = [hasDescription ? descriptionId : '', hasAction ? `${optionId}-action-description` : '']
+      .filter(id => id !== '')
+      .join(' ');
 
     return (
       <li
@@ -1817,8 +1845,8 @@ export class PdsMultiselect {
         role="option"
         aria-selected={isSelected ? 'true' : 'false'}
         aria-disabled={isDisabled || isCreateDisabled ? 'true' : undefined}
-        aria-label={isCreateOption ? formatMessage(this.createOptionAriaLabel, { text: option.text }) : undefined}
-        aria-describedby={hasAction ? `${optionId}-action-description` : undefined}
+        aria-label={optionLabel}
+        aria-describedby={describedBy !== '' ? describedBy : undefined}
         data-index={index}
         onMouseDown={this.handleOptionMouseDown(option)}
         onClick={this.handleOptionClick}
@@ -1831,23 +1859,64 @@ export class PdsMultiselect {
             <pds-text>{formatMessage(this.createOptionLabel, { text: option.text })}</pds-text>
           </pds-box>
         ) : (
-          <pds-checkbox
-            componentId={`${this.componentId}-checkbox-${index}`}
-            checked={isSelected}
-            label={option.text}
-            disabled={isDisabled}
-            style={{ pointerEvents: 'none' }}
-          >
-            {this.optionDisplay === 'chip' && (
-              <pds-chip slot="label" sentiment="subtle" dot={!!option.dotColor} dot-color={option.dotColor} max-width="100%">
-                {option.text}
-              </pds-chip>
-            )}
-          </pds-checkbox>
+          this.renderOptionContent(option, index, isSelected, hasDescription, descriptionId)
         )}
         {hasAction && this.renderOptionAction(option, optionId, isHighlighted)}
       </li>
     );
+  }
+
+  private renderOptionContent(
+    option: MultiselectOption,
+    index: number,
+    isSelected: boolean,
+    hasDescription: boolean,
+    descriptionId: string
+  ) {
+    const checkbox = (
+      <pds-checkbox
+        componentId={`${this.componentId}-checkbox-${index}`}
+        checked={isSelected}
+        label={option.text}
+        disabled={option.disabled}
+        style={{ pointerEvents: 'none' }}
+      >
+        {this.optionDisplay === 'chip' && (
+          <pds-chip
+            slot="label"
+            sentiment="subtle"
+            dot={!!option.dotColor}
+            dot-color={option.dotColor}
+            max-width="100%"
+          >
+            {option.text}
+          </pds-chip>
+        )}
+      </pds-checkbox>
+    );
+
+    if (!hasDescription) return checkbox;
+
+    // The description sits under the checkbox, not in its label slot, so the box lines up with the text or chip
+    // rather than centering on both lines.
+    return (
+      <div class="pds-multiselect__option-content">
+        {checkbox}
+        <span
+          id={descriptionId}
+          class={{
+            'pds-multiselect__option-description': true,
+            'pds-multiselect__option-description--code': this.optionDescriptionDisplay === 'code',
+          }}
+        >
+          {this.optionDescription(option)}
+        </span>
+      </div>
+    );
+  }
+
+  private optionDescription(option: MultiselectOption): string {
+    return typeof option.description === 'string' ? option.description : '';
   }
 
   private renderOptionAction(option: MultiselectOption, optionId: string, isHighlighted: boolean) {

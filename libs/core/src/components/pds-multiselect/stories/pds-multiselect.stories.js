@@ -96,6 +96,11 @@ export default {
       options: ['text', 'chip'],
       description: 'Controls how options are displayed in the dropdown panel.',
     },
+    optionDescriptionDisplay: {
+      control: 'select',
+      options: ['text', 'code'],
+      description: "Controls how each option's description is displayed in the dropdown panel.",
+    },
     optionActions: {
       control: 'boolean',
       description: 'Shows an action icon on each option that has an actionIcon.',
@@ -801,6 +806,34 @@ export const OptionDisplay = {
       <option value="1" data-dot-color="--pine-color-purple-600">Featured</option>
       <option value="2" data-dot-color="--pine-color-green-600">On sale</option>
       <option value="3" data-dot-color="--pine-color-grey-600">Archived</option>
+    </pds-multiselect>
+  `,
+};
+
+export const OptionDescriptions = {
+  args: {
+    componentId: 'multiselect-option-descriptions',
+    label: 'Pages',
+    optionDescriptionDisplay: 'code',
+    optionDisplay: 'text',
+    value: ['2'],
+  },
+  render: (args, { updateArgs } = {}) => html`
+    <pds-multiselect
+      component-id="${args.componentId}"
+      label="${args.label}"
+      option-description-display="${args.optionDescriptionDisplay}"
+      option-display="${args.optionDisplay}"
+      selected-display="pill"
+      pill-position="below"
+      .value=${args.value}
+      @pdsMultiselectChange=${(e) => updateArgs?.({ value: e.detail.values })}
+    >
+      <option value="1" data-description="/projects">Projects</option>
+      <option value="2" data-description="/projects/:id">Project</option>
+      <option value="3" data-description="/projects/:id/settings">Project Settings</option>
+      <option value="4" data-description="/projects/:id/integrations/:integration_id/webhooks/:webhook_id/deliveries">Webhook Deliveries</option>
+      <option value="5" data-description="/projects/:id/archive" disabled>Archive</option>
     </pds-multiselect>
   `,
 };

@@ -612,6 +612,7 @@ export namespace Components {
         "optionActionDescription": string;
         "optionActionLabel": string;
         "optionActions": boolean;
+        "optionDescriptionDisplay": 'text' | 'code';
         "optionDisplay": 'text' | 'chip';
         "options"?: MultiselectOption[];
         "optionsLabel": string;
@@ -2548,6 +2549,7 @@ export namespace LocalJSX {
         "optionActionDescription"?: string;
         "optionActionLabel"?: string;
         "optionActions"?: boolean;
+        "optionDescriptionDisplay"?: 'text' | 'code';
         "optionDisplay"?: 'text' | 'chip';
         "options"?: MultiselectOption[];
         "optionsLabel"?: string;
@@ -2628,6 +2630,8 @@ export namespace LocalJSX {
         "optionActionLabel": string;
         // (undocumented)
         "optionActions": boolean;
+        // (undocumented)
+        "optionDescriptionDisplay": 'text' | 'code';
         // (undocumented)
         "optionDisplay": 'text' | 'chip';
         // (undocumented)
@@ -3428,6 +3432,7 @@ export interface MultiselectOption {
     [key: string]: unknown;
     actionIcon?: string;
     actionLabel?: string;
+    description?: string;
     disabled?: boolean;
     dotColor?: string;
     group?: string;
