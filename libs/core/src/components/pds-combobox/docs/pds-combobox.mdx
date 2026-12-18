@@ -729,7 +729,7 @@ The combobox supports custom layouts for both the button trigger and dropdown op
 
 > **🔒 Security Warning**: Only use custom layouts with trusted, developer-controlled content. While basic XSS protection is applied (script tags, event handlers, and dangerous protocols are removed), you should never use this feature with user-generated content.
 
-Each layout option's row, and its layout in the trigger once picked, is built from a copy of the `<option>`'s HTML, so only attributes carry over. A value set only as a property, as React 19 does on custom elements, is lost in the copy, and an icon set that way renders blank. Set every value a layout needs as an attribute. In React, the `@pine-ds/react` components also set string values as attributes; in React 19, a boolean or number value, or a value on a raw `pds-*` tag, can be set only as a property and lost. The `trigger-content` slot isn't copied, so its content keeps every value.
+Layout options are rendered, in the list and in the trigger once picked, from a copy of each `<option>`'s HTML, so only attributes carry over and a value set only as a property is lost. Set every value a layout needs as an attribute. React 19 sets values on custom elements as properties: the `@pine-ds/react` components also set string values as attributes, but a boolean or number value, or a value on a raw `pds-*` tag, can be lost. The `trigger-content` slot isn't copied, so its content keeps every value.
 
 #### Combined Custom Trigger and Option Layouts
 
