@@ -143,6 +143,8 @@ export class PdsDatepicker {
   private commitFromScript = false;
   /** Whether focus is in the datepicker or its calendar, for pdsFocus and pdsBlur. */
   private hasFocus = false;
+  /** Set when the field becomes editable: its inner input only does on the next render, and until then gives no `required` message. */
+  private recheckValidity = false;
 
   @Element() el!: HTMLPdsDatepickerElement;
 
@@ -618,6 +620,11 @@ export class PdsDatepicker {
   }
 
   componentDidRender() {
+    if (this.recheckValidity) {
+      this.recheckValidity = false;
+      this.updateFormValue();
+    }
+
     if (!this.isOpen || !this.dialogEl) {
       this.portal?.remove();
       return;
@@ -1624,6 +1631,7 @@ export class PdsDatepicker {
   protected interactivityChanged() {
     if (!this.isInteractive) this.closeCalendar(false, { fromScript: true });
     this.updateFormValue();
+    this.recheckValidity = this.isInteractive;
   }
 
   formDisabledCallback(disabled: boolean) {
