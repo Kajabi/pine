@@ -1364,3 +1364,145 @@ describe('pds-table accessibility', () => {
     });
   });
 });
+
+describe('pds-table fixed column stacking', () => {
+  type Page = Awaited<ReturnType<typeof newE2EPage>>;
+
+  const LONG_EMAIL = 'someone.with.a.long.address@example.com';
+
+  const fixedColumnTable = ({ head = 'Name', firstCell = 'Row 1' } = {}) => `
+    <div style="width: 360px;">
+      <pds-table responsive fixed-column component-id="people">
+        <pds-table-head>
+          <pds-table-head-cell>${head}</pds-table-head-cell>
+          <pds-table-head-cell>Email</pds-table-head-cell>
+        </pds-table-head>
+        <pds-table-body>
+          ${[firstCell, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first) => `
+            <pds-table-row>
+              <pds-table-cell>${first}</pds-table-cell>
+              <pds-table-cell>${LONG_EMAIL}</pds-table-cell>
+            </pds-table-row>
+          `).join('')}
+        </pds-table-body>
+      </pds-table>
+    </div>
+  `;
+
+  const OPTIONS = ['Marketing', 'Sales', 'Support', 'Engineering', 'VIP', 'Archived']
+    .map((label, index) => `<option value="${index + 1}">${label}</option>`)
+    .join('');
+
+  const panels = [
+    {
+      host: 'pds-multiselect',
+      markup: `<pds-multiselect component-id="tags" label="Tags" hide-label>${OPTIONS}</pds-multiselect>`,
+      trigger: 'pds-multiselect >>> .pds-multiselect__trigger',
+      panel: '.pds-multiselect__panel',
+    },
+    {
+      host: 'pds-dropdown-menu',
+      markup: `
+        <pds-dropdown-menu component-id="actions">
+          <pds-button slot="trigger" size="small" variant="secondary">Actions</pds-button>
+          <pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>
+          <pds-dropdown-menu-item>Duplicate</pds-dropdown-menu-item>
+          <pds-dropdown-menu-item>Archive</pds-dropdown-menu-item>
+          <pds-dropdown-menu-item>Delete</pds-dropdown-menu-item>
+        </pds-dropdown-menu>
+      `,
+      trigger: 'pds-dropdown-menu pds-button',
+      panel: '.pds-dropdown-menu--panel',
+    },
+    {
+      host: 'pds-combobox',
+      markup: `<pds-combobox component-id="team" label="Team" hide-label>${OPTIONS}</pds-combobox>`,
+      trigger: 'pds-combobox >>> .pds-combobox__input',
+      panel: '.pds-combobox__listbox',
+    },
+  ];
+
+  const openPanel = async (page: Page, { host, trigger, panel }: (typeof panels)[number]) => {
+    await (await page.find(trigger)).click();
+    if (host === 'pds-combobox') await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(([hostSelector, panelSelector]) => {
+      const hostEl = document.querySelector(hostSelector);
+      const box = hostEl?.shadowRoot?.querySelector(panelSelector)?.getBoundingClientRect();
+      return !!box && box.height > 0 && box.top >= hostEl.getBoundingClientRect().bottom - 1;
+    }, {}, [host, panel]);
+  };
+
+  // What paints at the middle of each part of the panel that lies over another fixed cell.
+  const whatPaintsOverOtherFixedCells = (page: Page, { host, panel }: (typeof panels)[number]) =>
+    page.evaluate(([hostSelector, panelSelector]) => {
+      const hostEl = document.querySelector(hostSelector);
+      const panelEl = hostEl.shadowRoot.querySelector(panelSelector);
+      const panelBox = panelEl.getBoundingClientRect();
+      const otherFixedCells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')]
+        .filter((cell) => !cell.contains(hostEl));
+
+      return otherFixedCells.flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        const left = Math.max(box.left, panelBox.left);
+        const right = Math.min(box.right, panelBox.right);
+        const top = Math.max(box.top, panelBox.top);
+        const bottom = Math.min(box.bottom, panelBox.bottom);
+        if (right - left < 2 || bottom - top < 2) return [];
+
+        const x = (left + right) / 2;
+        const y = (top + bottom) / 2;
+        let hit = document.elementFromPoint(x, y);
+        while (hit?.shadowRoot) {
+          const inner = hit.shadowRoot.elementFromPoint(x, y);
+          if (!inner || inner === hit) break;
+          hit = inner;
+        }
+        for (let node: Node = hit; node; node = node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode) {
+          if (node === panelEl) return ['panel'];
+          if (node === cell) return [cell.localName];
+        }
+        return [hit?.localName ?? 'nothing'];
+      });
+    }, [host, panel]);
+
+  describe.each([
+    ['body', (markup: string) => fixedColumnTable({ firstCell: markup })],
+    ['head', (markup: string) => fixedColumnTable({ head: markup })],
+  ])('with a floating panel in the fixed %s cell', (_, tableWith) => {
+    it.each(panels.map((panel) => [panel.host, panel]))('draws an open %s over the fixed cells of the rows below', async (_, panel) => {
+      const page = await newE2EPage();
+      await page.setContent(tableWith(panel.markup));
+      await page.waitForChanges();
+
+      await openPanel(page, panel);
+
+      const painted = await whatPaintsOverOtherFixedCells(page, panel);
+      expect(painted.length).toBeGreaterThan(1);
+      expect([...new Set(painted)]).toEqual(['panel']);
+    });
+  });
+
+  it('keeps every fixed cell over the column scrolled under it when nothing is open', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable());
+    await page.waitForChanges();
+
+    await page.$eval('pds-table', (table) => new Promise<void>((resolve) => {
+      const container = table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement;
+      container.addEventListener('scroll', () => resolve(), { once: true });
+      container.scrollLeft = 120;
+    }));
+    await page.waitForChanges();
+
+    const fixedCellsOnTop = await page.evaluate(() =>
+      [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')].map((cell) => {
+        const box = cell.getBoundingClientRect();
+        const x = box.right - 4;
+        const y = box.top + box.height / 2;
+        const scrolledUnder = cell.nextElementSibling.getBoundingClientRect().left < x;
+        return scrolledUnder && document.elementFromPoint(x, y) === cell;
+      }),
+    );
+    expect(fixedCellsOnTop).toEqual(Array(7).fill(true));
+  });
+});
