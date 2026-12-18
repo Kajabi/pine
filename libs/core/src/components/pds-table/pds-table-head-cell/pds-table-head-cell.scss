@@ -73,6 +73,27 @@
   box-shadow: var(--box-shadow-default);
 }
 
+// Raised, the cell's shadow would fall on the first row's fixed cell, so it moves to a layer clipped
+// out of the area right below the cell.
+:host(.has-scrolled.is-fixed:focus-within) {
+  box-shadow: none;
+
+  // The layer stretches over the cell's borders so its shadow starts where the cell's own did.
+  &::after {
+    box-shadow: var(--box-shadow-default);
+    clip-path: polygon(-100% -100%, 200% -100%, 200% 200%, 100% 200%, 100% 100%, 0 100%, 0 200%, -100% 200%);
+    content: '';
+    inset: 0;
+    inset-block-end: calc(var(--pine-border-width-thin) * -1);
+    pointer-events: none;
+    position: absolute;
+  }
+}
+
+:host(.has-scrolled.is-fixed.has-head-border:focus-within)::after {
+  inset-block-start: calc(var(--pine-border-width-thin) * -1);
+}
+
 :host(.is-sortable) {
   cursor: pointer;
 
