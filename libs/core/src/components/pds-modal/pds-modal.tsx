@@ -70,6 +70,7 @@ export class PdsModal {
   private modalRef: HTMLDialogElement;
   private previousActiveElement: HTMLElement;
   private focusableElements: HTMLElement[] = [];
+  private settingOpen = false;
 
   @Element() el: HTMLPdsModalElement;
 
@@ -189,11 +190,19 @@ export class PdsModal {
 
   @Watch('open')
   handleOpenChange(newValue: boolean) {
+    // showModal() and hideModal() set `open` themselves; running them again would move focus and emit a second time.
+    if (this.settingOpen) return;
     if (newValue) {
       this.showModal();
     } else {
       this.hideModal();
     }
+  }
+
+  private setOpen(open: boolean) {
+    this.settingOpen = true;
+    this.open = open;
+    this.settingOpen = false;
   }
 
   /**
@@ -233,7 +242,7 @@ export class PdsModal {
     if (this.modalRef) {
       try {
         // Store the currently focused element to restore focus when modal closes. Showing an open
-        // modal again (the open watcher does) would record a control inside it instead.
+        // modal again would record a control inside it instead.
         if (!this.modalRef.open) this.previousActiveElement = document.activeElement as HTMLElement;
 
         // showModal() promotes the dialog to the browser top layer (and makes the
@@ -245,7 +254,7 @@ export class PdsModal {
         } else {
           this.modalRef.showModal();
         }
-        this.open = true;
+        this.setOpen(true);
         // Showing an open modal again doesn't move it above one opened after it.
         if (!openModals.has(this.el)) openModals.set(this.el, ++openSequence);
 
@@ -326,7 +335,7 @@ export class PdsModal {
           activeElement !== null && activeElement !== document.body && !this.modalRef.contains(activeElement);
 
         this.modalRef.close();
-        this.open = false;
+        this.setOpen(false);
         openModals.delete(this.el);
 
         // Restore focus to the element that was focused before the modal was opened. If that's
