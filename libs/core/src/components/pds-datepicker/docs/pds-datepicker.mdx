@@ -38,6 +38,7 @@ Datepicker captures a date, or with `range` a start and end date, as an ISO `YYY
 In the field:
 
 - `Alt`+`↓` opens the calendar, or moves focus into it when a click has already opened it.
+- `Enter` commits the typed date and closes the calendar. Text that can't be picked stays, with [its message](#invalid).
 
 In the calendar:
 
@@ -67,7 +68,7 @@ In the calendar:
 
 ### Min and max
 
-Days outside `min` and `max` are shown but can't be picked, and the keyboard stops at the bounds. A typed date outside them marks the field invalid.
+Days outside `min` and `max` are shown but can't be picked, and the keyboard stops at the bounds. A date outside them, typed or set as `value`, marks the field invalid and shows `min-date-message` or `max-date-message` below it, with `{date}` replaced by the bound in the field's format.
 
 <DocCanvas
   mdxSource={{
@@ -81,12 +82,14 @@ Days outside `min` and `max` are shown but can't be picked, and the keyboard sto
 
 Month and weekday names come from the browser's `Intl` support for `locale`, which defaults to the nearest `lang` attribute. The week starts on the locale's first day where the browser reports it, otherwise Sunday; set `first-day-of-week` (`0` for Sunday to `6` for Saturday) to choose it.
 
+The datepicker's own labels and messages are English. On a page in another language, pass translated text to them, as this example does, including `invalid-date-message`, `min-date-message` and `max-date-message`.
+
 <DocCanvas
   mdxSource={{
-    react: `<PdsDatepicker componentId="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" firstDayOfWeek={1} triggerLabel="Choisir une date" previousMonthLabel="Mois précédent" nextMonthLabel="Mois suivant" value="2026-10-13"></PdsDatepicker>`,
-    webComponent: `<pds-datepicker component-id="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" first-day-of-week="1" trigger-label="Choisir une date" previous-month-label="Mois précédent" next-month-label="Mois suivant" value="2026-10-13"></pds-datepicker>`
+    react: `<PdsDatepicker componentId="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" firstDayOfWeek={1} triggerLabel="Choisir une date" previousMonthLabel="Mois précédent" nextMonthLabel="Mois suivant" invalidDateMessage="Saisissez une date valide." value="2026-10-13"></PdsDatepicker>`,
+    webComponent: `<pds-datepicker component-id="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" first-day-of-week="1" trigger-label="Choisir une date" previous-month-label="Mois précédent" next-month-label="Mois suivant" invalid-date-message="Saisissez une date valide." value="2026-10-13"></pds-datepicker>`
 }}>
-  <pds-datepicker component-id="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" first-day-of-week="1" trigger-label="Choisir une date" previous-month-label="Mois précédent" next-month-label="Mois suivant" value="2026-10-13"></pds-datepicker>
+  <pds-datepicker component-id="pds-datepicker-locale-example" label="Date d'échéance" locale="fr" first-day-of-week="1" trigger-label="Choisir une date" previous-month-label="Mois précédent" next-month-label="Mois suivant" invalid-date-message="Saisissez une date valide." value="2026-10-13"></pds-datepicker>
 </DocCanvas>
 
 ### Format
@@ -229,6 +232,8 @@ The field starts empty when there's no `value`. `clearable` adds a button in the
 
 ### Invalid
 
+The datepicker shows its own message below the field while the text in it isn't a date, with `invalid-date-message`, or the date is outside `min` and `max`, with `min-date-message` or `max-date-message`. It stays until a date that can be picked is entered, with `Enter` or by leaving the field, or the field is emptied. Like `error-message`, it's the field's accessible description while it shows. For any other problem, such as a weekend when only weekdays are allowed, set `invalid` and `error-message`, which also shows in place of the datepicker's own message.
+
 <DocCanvas
   mdxSource={{
     react: `<PdsDatepicker componentId="pds-datepicker-invalid-example" label="Due date" invalid errorMessage="Choose a date after today." value="2026-10-13"></PdsDatepicker>`,
@@ -273,7 +278,7 @@ The open calendar is portaled: into the `<dialog>` or open popover around the da
 - Resetting the form clears the date, rather than restoring the `value` it started with, and emits no `pdsDatepickerChange`.
 - To follow the user's changes, listen for `pdsDatepickerChange` (`onPdsDatepickerChange` in React) and read `event.detail.value`. It's emitted when a picked date is applied, a typed date is committed with `Enter` or by leaving the field, or the field is emptied. While the calendar is open with Apply showing, typed text waits for Apply, `Enter` or focus to leave the datepicker. It isn't emitted when the value stays the same or typed text isn't a date that can be picked; [Range with presets](#range-with-presets) covers picking between presets with the same days. The text field inside the datepicker keeps its own `pdsInput`, `pdsChange`, `pdsFocus`, `pdsBlur` and `pdsKeyDown` events to itself.
 - A native `change` event also fires from the component right after `pdsDatepickerChange`, so a `change` listener on the form or the document hears it, as it would a native `<input type="date">`.
-- With `required` and no date, typed text that isn't a date, or a date outside `min` and `max` (typed or set in code), the form won't submit and the field shows as invalid. The form reports `badInput` for text that isn't a date and `rangeUnderflow` or `rangeOverflow` for dates outside the range, with the messages set by `invalid-date-message`, `min-date-message` and `max-date-message`; `{date}` in the last two is replaced by the bound.
+- With `required` and no date, typed text that isn't a date, or a date outside `min` and `max` (typed or set in code), the form won't submit and the field shows as invalid. The form reports `badInput` for text that isn't a date and `rangeUnderflow` or `rangeOverflow` for dates outside the range, with the messages set by `invalid-date-message`, `min-date-message` and `max-date-message`; `{date}` in the last two is replaced by the bound. The field shows the same message below it, except for `required` with no date, and `error-message` shows in its place when set.
 - For a complete form, what each control submits and how to show validation errors, see [Using Pine form components](/docs/guides-forms--docs).
 
 ## Playground

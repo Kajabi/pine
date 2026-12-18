@@ -13,9 +13,12 @@ export default {
     helperMessage: null,
     hideLabel: false,
     invalid: false,
+    invalidDateMessage: null,
     locale: null,
     max: null,
+    maxDateMessage: null,
     min: null,
+    minDateMessage: null,
     minuteIncrement: 1,
     monthDay: false,
     name: null,
@@ -66,10 +69,13 @@ const BaseTemplate = (args) => html`<pds-datepicker
   helper-message=${ifDefined(args.helperMessage ?? undefined)}
   ?hide-label=${args.hideLabel}
   ?invalid=${args.invalid}
+  invalid-date-message=${ifDefined(args.invalidDateMessage ?? undefined)}
   label="${args.label}"
   locale=${ifDefined(args.locale ?? undefined)}
   max=${ifDefined(args.max ?? undefined)}
+  max-date-message=${ifDefined(args.maxDateMessage ?? undefined)}
   min=${ifDefined(args.min ?? undefined)}
+  min-date-message=${ifDefined(args.minDateMessage ?? undefined)}
   minute-increment=${ifDefined(args.minuteIncrement ?? undefined)}
   ?month-day=${args.monthDay}
   name=${ifDefined(args.name ?? undefined)}

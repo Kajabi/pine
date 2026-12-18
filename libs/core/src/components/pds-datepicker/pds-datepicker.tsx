@@ -54,6 +54,14 @@ const FULL_DATE: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric'
 const MONTH_AND_DAY: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' };
 const DEFAULT_START_TIME = '00:00';
 const DEFAULT_END_TIME = '23:59';
+const DEFAULT_INVALID_DATE_MESSAGE = 'Enter a valid date.';
+const DEFAULT_MAX_DATE_MESSAGE = 'Choose {date} or earlier.';
+const DEFAULT_MIN_DATE_MESSAGE = 'Choose {date} or later.';
+// setValidity() throws on an empty message and turns null into "null".
+const messageOr = (message: string | null | undefined, fallback: string) =>
+  typeof message === 'string' && message.trim() !== '' ? message : fallback;
+// Safari sends the Enter that confirms a composition with isComposing false, keyCode 229.
+const isImeKey = (key: KeyboardEvent) => key.isComposing || key.keyCode === 229;
 /** Ids for datepickers without a `component-id`, so their calendars' ids stay unique. */
 let fallbackIds = 0;
 
@@ -241,19 +249,25 @@ export class PdsDatepicker {
   @Prop() invalid?: boolean;
 
   /**
-   * The validation message the form reports when the typed text isn't a date that can be picked.
+   * The validation message the form reports when the text in the field isn't a date that can be
+   * picked, also displayed below the field unless `error-message` is set. Pass a translated string
+   * to localize it; defaults to English. An empty or whitespace-only value falls back to the default.
    */
-  @Prop() invalidDateMessage = 'Enter a date in the format shown.';
+  @Prop() invalidDateMessage = 'Enter a valid date.';
 
   /**
-   * The validation message the form reports for a date after `max`. `{date}` is replaced by the
-   * latest date, in the field's format.
+   * The validation message the form reports for a date after `max`, also displayed below the field
+   * unless `error-message` is set, with `{date}` replaced by the latest date in the field's format.
+   * Pass a translated string to localize it; defaults to English. An empty or whitespace-only value
+   * falls back to the default.
    */
   @Prop() maxDateMessage = 'Choose {date} or earlier.';
 
   /**
-   * The validation message the form reports for a date before `min`. `{date}` is replaced by the
-   * earliest date, in the field's format.
+   * The validation message the form reports for a date before `min`, also displayed below the field
+   * unless `error-message` is set, with `{date}` replaced by the earliest date in the field's format.
+   * Pass a translated string to localize it; defaults to English. An empty or whitespace-only value
+   * falls back to the default.
    */
   @Prop() minDateMessage = 'Choose {date} or later.';
 
@@ -575,6 +589,9 @@ export class PdsDatepicker {
   }
 
   @Watch('required')
+  @Watch('invalidDateMessage')
+  @Watch('minDateMessage')
+  @Watch('maxDateMessage')
   protected requiredChanged() {
     this.updateFormValue();
   }
@@ -1311,6 +1328,15 @@ export class PdsDatepicker {
   private onTextKeyDown = (event: CustomEvent<KeyboardEvent>) => {
     event.stopPropagation();
     const key = event.detail;
+    if (isImeKey(key)) {
+      // The IME's Escape only cancels its composition, but a modal or popover around the open
+      // calendar would close on it, so it's prevented and stopped as the calendar's own Escape is.
+      if (key.key === 'Escape' && this.isOpen) {
+        key.preventDefault();
+        key.stopPropagation();
+      }
+      return;
+    }
     if (key.altKey && key.key === 'ArrowDown') {
       key.preventDefault();
       if (this.isOpen) {
@@ -1329,7 +1355,7 @@ export class PdsDatepicker {
         const parts = this.draftParts();
         if (parts) this.commitParts(parts);
       }
-      if (!this.textError) this.closeCalendar(false);
+      this.closeCalendar(false);
     } else if (key.key === 'Escape' && this.isOpen) {
       // Stop the field's own keydown, or a modal, popover or filter around the datepicker closes
       // too. pdsKeyDown is emitted during that keydown, so it can still be stopped here.
@@ -1555,16 +1581,22 @@ export class PdsDatepicker {
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
     const error = this.textError || this.valueError();
     if (error === 'format') {
-      this.internals.setValidity({ badInput: true }, this.invalidDateMessage, anchor);
+      this.internals.setValidity({ badInput: true }, this.errorText(error), anchor);
     } else if (error === 'min') {
-      this.internals.setValidity({ rangeUnderflow: true }, this.boundMessage(this.minDateMessage, this.minDate), anchor);
+      this.internals.setValidity({ rangeUnderflow: true }, this.errorText(error), anchor);
     } else if (error === 'max') {
-      this.internals.setValidity({ rangeOverflow: true }, this.boundMessage(this.maxDateMessage, this.maxDate), anchor);
+      this.internals.setValidity({ rangeOverflow: true }, this.errorText(error), anchor);
     } else if (this.required && !this.value) {
-      this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.invalidDateMessage, anchor);
+      this.internals.setValidity({ valueMissing: true }, anchor?.validationMessage || this.errorText('format'), anchor);
     } else {
       this.internals.setValidity({});
     }
+  }
+
+  private errorText(error: DateError): string | undefined {
+    if (error === 'format') return messageOr(this.invalidDateMessage, DEFAULT_INVALID_DATE_MESSAGE);
+    if (error === 'min') return this.boundMessage(messageOr(this.minDateMessage, DEFAULT_MIN_DATE_MESSAGE), this.minDate);
+    if (error === 'max') return this.boundMessage(messageOr(this.maxDateMessage, DEFAULT_MAX_DATE_MESSAGE), this.maxDate);
   }
 
   /** A min or max message with its date, in the field's format. */
@@ -2075,6 +2107,7 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
+    const error = this.textError || this.valueError();
 
     return (
       <Host
@@ -2089,8 +2122,8 @@ export class PdsDatepicker {
           label={this.label}
           hideLabel={this.hideLabel}
           helperMessage={this.helperMessage}
-          errorMessage={this.errorMessage}
-          invalid={this.invalid || !!this.textError || !!this.valueError()}
+          errorMessage={this.errorMessage || this.errorText(error)}
+          invalid={this.invalid || !!error}
           disabled={this.disabled}
           readonly={this.readonly}
           required={this.required}

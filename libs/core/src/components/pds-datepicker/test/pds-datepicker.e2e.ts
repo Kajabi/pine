@@ -10,6 +10,17 @@ async function setup(html = FIELD): Promise<E2EPage> {
   return page;
 }
 
+/** The error text under the field, and the text of the field's accessible description. */
+const messages = (page: E2EPage) =>
+  page.$eval('pds-datepicker', (el) => {
+    const root = el.shadowRoot?.querySelector('pds-input')?.shadowRoot;
+    const id = root?.querySelector('input')?.getAttribute('aria-describedby');
+    return {
+      shown: root?.querySelector('.pds-input__error-message')?.textContent?.trim() ?? null,
+      description: root?.getElementById(id ?? '')?.textContent?.trim() ?? null,
+    };
+  });
+
 /**
  * An element in the portaled calendar. The portal is in the body, or inside the dialog or open
  * popover around the datepicker, which may be in a shadow root (pds-filter's), so it's searched for.
@@ -465,6 +476,132 @@ describe('pds-datepicker', () => {
     expect(blur).toHaveReceivedEventTimes(1);
   });
 
+  describe('its own validation message', () => {
+    const BOUNDED_RANGE = `<pds-datepicker component-id="period" range label="Period" locale="en-US" min="2026-10-05" max="2026-11-20"></pds-datepicker>`;
+    const typeAndEnter = async (page: E2EPage, text: string) => {
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      if (text !== '') await input.type(text);
+      else await input.press('Backspace');
+      await input.press('Enter');
+      await page.waitForChanges();
+    };
+
+    it.each([
+      ['before the minimum', '2026-10-01', 'Choose 2026-10-05 or later.'],
+      ['after the maximum', '2026-12-01', 'Choose 2026-11-20 or earlier.'],
+    ])('shows its message for a typed date %s, as the field description', async (_, typed, message) => {
+      const page = await setup();
+      await typeAndEnter(page, typed);
+
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      expect(await input.getAttribute('aria-invalid')).toBe('true');
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it('removes the message once the typed text is fixed or cleared', async () => {
+      const page = await setup();
+
+      await typeAndEnter(page, 'soon');
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
+      await typeAndEnter(page, '2026-10-20');
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+
+      await typeAndEnter(page, '2026-12-01');
+      expect((await messages(page)).shown).toBe('Choose 2026-11-20 or earlier.');
+      await typeAndEnter(page, '');
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+    });
+
+    it.each([
+      ['text that is not a date', FIELD, 'soon', 'Enter a valid date.'],
+      ['text that is not a range, with Apply showing', BOUNDED_RANGE, 'soon', 'Enter a valid date.'],
+      ['a range that starts before min, with Apply showing', BOUNDED_RANGE, '2026-10-01 – 2026-10-20', 'Choose 2026-10-05 or later.'],
+      [
+        'text that is not a date and time, with Apply showing',
+        `<pds-datepicker component-id="due" time-picker label="Due date" locale="en-US" value="2026-10-13T09:00"></pds-datepicker>`,
+        'soon',
+        'Enter a valid date.',
+      ],
+      [
+        'text that is not a date, with an empty invalid-date-message',
+        FIELD.replace('locale="en-US"', 'locale="en-US" invalid-date-message=""'),
+        'soon',
+        'Enter a valid date.',
+      ],
+    ])('closes the calendar on Enter so the message shows, for %s', async (_, html, typed, message) => {
+      const page = await setup(html);
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await page.waitForChanges();
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).not.toBeNull();
+
+      await input.type(typed);
+      await input.press('Enter');
+      await page.waitForChanges();
+
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect(await input.getProperty('value')).toBe(typed);
+      expect(await input.getAttribute('aria-invalid')).toBe('true');
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it.each([
+      ['an Enter (isComposing)', { key: 'Enter', isComposing: true }],
+      ['an Enter (keyCode 229)', { key: 'Enter', keyCode: 229 }],
+      ['Escape', { key: 'Escape', isComposing: true }],
+      ['Alt+ArrowDown', { key: 'ArrowDown', altKey: true, isComposing: true }],
+    ])('leaves %s during an IME composition to the IME, then commits on a plain Enter', async (_, init) => {
+      const page = await setup();
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('2026');
+      const keyDown = async (eventInit: KeyboardEventInit) => {
+        await page.$eval(
+          'pds-datepicker',
+          (el, keyInit) =>
+            el.shadowRoot
+              ?.querySelector('pds-input')
+              ?.shadowRoot?.querySelector('input')
+              ?.dispatchEvent(new KeyboardEvent('keydown', { ...(keyInit as KeyboardEventInit), bubbles: true, composed: true })),
+          eventInit,
+        );
+        await page.waitForChanges();
+      };
+
+      await keyDown(init);
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).not.toBeNull();
+      expect(await input.getProperty('value')).toBe('2026');
+      expect(await page.evaluate(() => document.activeElement?.localName)).toBe('pds-datepicker');
+      expect(await messages(page)).toEqual({ shown: null, description: null });
+
+      await keyDown({ key: 'Enter' });
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
+    });
+
+    it('shows its message for a typed range with an end after the maximum', async () => {
+      const page = await setup(BOUNDED_RANGE);
+      await typeAndEnter(page, '2026-10-20 – 2026-12-01');
+
+      const message = 'Choose 2026-11-20 or earlier.';
+      expect(await messages(page)).toEqual({ shown: message, description: message });
+    });
+
+    it('has no axe violations with the message shown', async () => {
+      const page = await setup(`${FIELD}<button id="after">After</button>`);
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('soon');
+      await page.focus('#after');
+      await page.waitForChanges();
+
+      expect(await page.find('.pds-datepicker-calendar-portal >>> [role="dialog"]')).toBeNull();
+      expect((await messages(page)).shown).toBe('Enter a valid date.');
+      expect(formatViolations(await runAxe(page))).toBe('');
+    });
+  });
+
   describe('review fixes', () => {
     /** Records each `ElementInternals.setValidity` call, as the internals aren't reachable from the page. */
     async function setupWithValidity(html: string): Promise<E2EPage> {
@@ -516,6 +653,24 @@ describe('pds-datepicker', () => {
 
       const missing = await setupWithValidity(html('required'));
       expect((await lastValidity(missing)).flags).toEqual({ valueMissing: true });
+    });
+
+    it.each([
+      ['invalidDateMessage', 'someday', "That isn't a date.", "That isn't a date."],
+      ['minDateMessage', '2026-10-01', 'Not before {date}.', 'Not before 2026-10-05.'],
+      ['maxDateMessage', '2026-12-01', 'Not after {date}.', 'Not after 2026-11-20.'],
+      ['invalidDateMessage', 'someday', '', 'Enter a valid date.'],
+      ['minDateMessage', '2026-10-01', '  ', 'Choose 2026-10-05 or later.'],
+      ['maxDateMessage', '2026-12-01', '', 'Choose 2026-11-20 or earlier.'],
+    ])('reports a changed %s to the form, the same text the field shows (value %s, set to %p)', async (prop, value, template, message) => {
+      const page = await setupWithValidity(
+        `<form><pds-datepicker component-id="due" name="due" label="Due date" locale="en-US" min="2026-10-05" max="2026-11-20" value="${value}"></pds-datepicker></form>`,
+      );
+      (await page.find('pds-datepicker')).setProperty(prop, template);
+      await page.waitForChanges();
+
+      expect((await lastValidity(page)).message).toBe(message);
+      expect(await messages(page)).toEqual({ shown: message, description: message });
     });
 
     it('opens the calendar at the placement asked for', async () => {
@@ -977,6 +1132,38 @@ describe('pds-datepicker', () => {
 
       await clickFieldThenEscape(page);
 
+      expect(popoverClose).not.toHaveReceivedEvent();
+    });
+
+    it.each([
+      ['pds-modal', 'showModal', `<pds-modal component-id="m"><div>${FIELD}</div></pds-modal>`],
+      [
+        'pds-popover',
+        'show',
+        `<pds-popover component-id="p" popover-target-action="toggle"><button slot="trigger">Open</button><div>${FIELD}</div></pds-popover>`,
+      ],
+    ])('keeps the calendar and the %s around it open on an Escape that cancels an IME composition', async (overlay, show, html) => {
+      const page = await setup(html);
+      const modalClose = await page.spyOnEvent('pdsModalClose');
+      const popoverClose = await page.spyOnEvent('pdsPopoverClose');
+      await (await page.find(overlay)).callMethod(show);
+      await page.waitForChanges();
+      const input = await page.find('pds-datepicker >>> pds-input >>> input');
+      await input.click({ clickCount: 3 });
+      await input.type('2026');
+      const notPrevented = await page.$eval('pds-datepicker', (el) =>
+        el.shadowRoot
+          ?.querySelector('pds-input')
+          ?.shadowRoot?.querySelector('input')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true, composed: true })),
+      );
+      await page.waitForChanges();
+
+      // A real Escape's default action is the overlay's own close request, which a synthetic one lacks.
+      expect(notPrevented).toBe(false);
+      expect(await (await inCalendar(page, '[role="dialog"]')).evaluate((dialog) => dialog !== null)).toBe(true);
+      expect(await input.getProperty('value')).toBe('2026');
+      expect(modalClose).not.toHaveReceivedEvent();
       expect(popoverClose).not.toHaveReceivedEvent();
     });
 

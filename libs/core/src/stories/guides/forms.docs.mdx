@@ -203,7 +203,7 @@ form.addEventListener('submit', (event) => {
 
 ## Validation
 
-Set `invalid` and `error-message` together when a field fails. `pds-select`, `pds-combobox` and `pds-multiselect` treat an `error-message` alone as invalid. On `pds-input`, `pds-checkbox`, `pds-switch`, `pds-radio` and `pds-datepicker`, an `error-message` alone shows the message but doesn't mark the field invalid for screen readers or connect the message to it. `pds-textarea` shows no `error-message` until `invalid` is set.
+Set `invalid` and `error-message` together when a field fails. `pds-select`, `pds-combobox` and `pds-multiselect` treat an `error-message` alone as invalid. On `pds-input`, `pds-checkbox`, `pds-switch`, `pds-radio` and `pds-datepicker`, an `error-message` alone shows the message but doesn't mark the field invalid for screen readers or connect the message to it. `pds-textarea` shows no `error-message` until `invalid` is set. `pds-datepicker` also marks itself invalid for text that isn't a date or a date outside `min` and `max`, and shows its own message, which `error-message` replaces when set.
 
 While a field is invalid, screen readers read its `error-message` as the field's description instead of its `helper-message`. Both messages stay on screen, except on `pds-combobox` and `pds-multiselect`, which hide the `helper-message` while an `error-message` is set.
 
