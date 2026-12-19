@@ -96,21 +96,21 @@ export class PdsTableHead {
   componentWillRender() {
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
-    this.hostElement.querySelector('pds-table-head-cell:first-child')?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
-    this.watchFixedCell();
+    const firstCell = this.firstCell;
+    firstCell?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+    this.fixedCellWatcher.watch(firstCell);
   }
 
   connectedCallback() {
-    this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
-    this.watchFixedCell();
+    this.fixedCellWatcher.watch(this.firstCell);
   }
 
   disconnectedCallback() {
     this.fixedCellWatcher.disconnect();
   }
 
-  private watchFixedCell() {
-    this.fixedCellWatcher.watch(this.tableRef?.fixedColumn ? this.hostElement.querySelector('pds-table-head-cell:first-child') : null);
+  private get firstCell() {
+    return this.hostElement.querySelector('pds-table-head-cell:first-child');
   }
 
   componentDidLoad() {
