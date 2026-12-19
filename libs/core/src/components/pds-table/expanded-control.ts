@@ -13,7 +13,7 @@ export class ExpandedControlWatcher {
     const fixedCell = cell?.classList.contains('is-fixed') ? cell : null;
     if (fixedCell === this.cell) return;
     this.disconnect();
-    if (!fixedCell || typeof MutationObserver === 'undefined') return;
+    if (fixedCell === null || typeof MutationObserver === 'undefined') return;
 
     this.cell = fixedCell;
     this.observer = new MutationObserver(this.update);
