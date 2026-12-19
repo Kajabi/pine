@@ -47,8 +47,9 @@
 }
 
 // A panel opened in a fixed cell can only stack inside the cell's own sticky stacking context,
-// so the cell rises above the other fixed cells while focus is in it.
-:host(.is-fixed:focus-within) {
+// so the cell rises above the other fixed cells while focus is in it or a control in it is expanded.
+:host(.is-fixed:focus-within),
+:host(.is-fixed.has-expanded-control) {
   z-index: var(--pine-z-index-alert);
 }
 
@@ -75,7 +76,8 @@
 
 // Raised, the cell's shadow would fall on the first row's fixed cell, so it moves to a layer clipped
 // out of the area right below the cell.
-:host(.has-scrolled.is-fixed:focus-within) {
+:host(.has-scrolled.is-fixed:focus-within),
+:host(.has-scrolled.is-fixed.has-expanded-control) {
   box-shadow: none;
 
   // The layer stretches over the cell's borders so its shadow starts where the cell's own did.
@@ -90,7 +92,8 @@
   }
 }
 
-:host(.has-scrolled.is-fixed.has-head-border:focus-within)::after {
+:host(.has-scrolled.is-fixed.has-head-border:focus-within)::after,
+:host(.has-scrolled.is-fixed.has-head-border.has-expanded-control)::after {
   inset-block-start: calc(var(--pine-border-width-thin) * -1);
 }
 
