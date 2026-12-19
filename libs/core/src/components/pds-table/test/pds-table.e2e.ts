@@ -1472,6 +1472,143 @@ describe('pds-table fixed column stacking', () => {
     });
   });
 
+  const menu = {
+    ...panels[1],
+    markup: `
+      <pds-dropdown-menu component-id="actions">
+        <pds-button slot="trigger" size="small" variant="secondary">Actions</pds-button>
+        <pds-text slot="header" size="sm">Row actions</pds-text>
+        <pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>
+        <pds-dropdown-menu-item>Duplicate</pds-dropdown-menu-item>
+        <pds-dropdown-menu-separator></pds-dropdown-menu-separator>
+        <pds-dropdown-menu-item>Delete</pds-dropdown-menu-item>
+      </pds-dropdown-menu>
+    `,
+  };
+
+  const menuIsOpen = (page: E2EPage) =>
+    page.$eval('pds-dropdown-menu', (dropdown) => {
+      const box = dropdown.shadowRoot.querySelector('.pds-dropdown-menu--panel').getBoundingClientRect();
+      return box.height > 0 && box.top >= dropdown.getBoundingClientRect().bottom - 1;
+    });
+
+  describe.each([
+    { where: 'fixed body cell', cell: (markup: string) => ({ body: markup }) },
+    { where: 'fixed head cell', cell: (markup: string) => ({ head: markup }) },
+  ])('with a dropdown menu in the $where', ({ cell }) => {
+    it.each([
+      {
+        how: 'a script clicks its trigger',
+        open: (page: E2EPage) => page.$eval(menu.trigger, (trigger: HTMLElement) => trigger.click()),
+      },
+      {
+        how: 'its header is clicked',
+        open: async (page: E2EPage) => {
+          await openPanel(page, menu);
+          await (await page.find('pds-dropdown-menu [slot="header"]')).click();
+        },
+      },
+      {
+        how: 'a separator in it is clicked',
+        open: async (page: E2EPage) => {
+          await openPanel(page, menu);
+          await (await page.find('pds-dropdown-menu-separator')).click();
+        },
+      },
+    ])('draws the menu over the fixed cells of the rows below after $how', async ({ open }) => {
+      const page = await newE2EPage();
+      await page.setContent(fixedColumnTable(cell(menu.markup)));
+      await page.waitForChanges();
+
+      await open(page);
+      await page.waitForChanges();
+
+      expect(await menuIsOpen(page)).toBe(true);
+      expect(await page.$eval('pds-dropdown-menu', (dropdown) => dropdown.closest('.is-fixed').matches(':focus-within'))).toBe(false);
+      const painted = await whatPaintsOverOtherFixedCells(page, menu);
+      expect(painted.length).toBeGreaterThan(1);
+      expect([...new Set(painted)]).toEqual(['panel']);
+    });
+  });
+
+  const DISCLOSURE = '<button type="button" aria-expanded="false">More</button>';
+
+  const fixedCellIsRaised = (page: E2EPage, selector = 'pds-table-cell.is-fixed') =>
+    page.$eval(selector, (element) => {
+      const style = getComputedStyle(element.closest('.is-fixed'));
+      return style.zIndex === style.getPropertyValue('--pine-z-index-alert').trim();
+    });
+
+  const setExpanded = (page: E2EPage, expanded: boolean, control = 'pds-table-cell.is-fixed button') =>
+    page.$eval(control, (button, value) => button.setAttribute('aria-expanded', String(value)), expanded);
+
+  it('raises a fixed cell whose control is already expanded when the table loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: DISCLOSURE.replace('"false"', '"true"') }));
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page)).toBe(true);
+  });
+
+  it('lowers the fixed cell again when its expanded control collapses or is removed', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: DISCLOSURE }));
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+
+    await setExpanded(page, true);
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(true);
+
+    await setExpanded(page, false);
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+
+    await setExpanded(page, true);
+    await page.$eval('pds-table-cell.is-fixed button', (button) => button.remove());
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+  });
+
+  it.each([
+    {
+      what: 'its row moves',
+      table: { body: DISCLOSURE },
+      control: 'pds-table-cell.is-fixed button',
+      move: (page: E2EPage) => page.$eval('pds-table-body', (body) => body.append(body.querySelector('pds-table-row'))),
+    },
+    {
+      what: 'the table head is re-attached',
+      table: { head: DISCLOSURE },
+      control: 'pds-table-head-cell.is-fixed button',
+      move: (page: E2EPage) => page.$eval('pds-table-head', (head) => head.parentElement.prepend(head)),
+    },
+  ])('keeps watching the fixed cell after $what', async ({ table, control, move }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable(table));
+    await page.waitForChanges();
+
+    await move(page);
+    await page.waitForChanges();
+    await setExpanded(page, true, control);
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page, control)).toBe(true);
+  });
+
+  it('watches the first cell once fixed-column turns on', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: DISCLOSURE }).replace(' fixed-column', ''));
+    await page.waitForChanges();
+
+    await page.$eval('pds-table', (table: HTMLPdsTableElement) => { table.fixedColumn = true; });
+    await page.waitForChanges();
+    await setExpanded(page, true);
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page)).toBe(true);
+  });
+
   const scrollTable = async (page: E2EPage) => {
     await page.$eval('pds-table', (table) => {
       (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
@@ -1539,5 +1676,24 @@ describe('pds-table fixed column stacking', () => {
 
     expect(await page.$eval(target, (element) => document.activeElement === element)).toBe(true);
     expect(await shots()).toEqual(unfocused);
+  });
+
+  it.each([
+    { where: 'the fixed head cell', table: { head: DISCLOSURE }, target: 'pds-table-head-cell button' },
+    { where: 'a fixed body cell', table: { body: DISCLOSURE }, target: 'pds-table-row button' },
+  ])('keeps the scroll shadow off the fixed cell below while a control in $where is expanded', async ({ table, target }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable(table));
+    await page.waitForChanges();
+    await scrollTable(page);
+
+    const shots = await shadowShots(page, target);
+    const collapsed = await shots();
+
+    await page.$eval(target, (button) => button.setAttribute('aria-expanded', 'true'));
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page, target)).toBe(true);
+    expect(await shots()).toEqual(collapsed);
   });
 });
