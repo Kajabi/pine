@@ -1500,6 +1500,24 @@ describe('pds-table fixed column stacking', () => {
   });
 
   const SHADOW_REACH = 7;
+
+  // Screenshots of where the shadow of the fixed cell holding `selector` falls: beside it and on the fixed cell below.
+  const shadowShots = async (page: E2EPage, selector: string) => {
+    // A web font arriving late narrows the fixed column, which would move the shadow between shots.
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const areas = await page.evaluate(({ selector, reach }) => {
+      const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
+      const index = cells.findIndex((cell) => cell.contains(document.querySelector(selector)));
+      const cell = cells[index].getBoundingClientRect();
+      const below = cells[index + 1].getBoundingClientRect();
+      return {
+        beside: { x: Math.round(cell.right), y: Math.round(cell.top), width: reach, height: Math.round(cell.height) },
+        below: { x: Math.round(below.left), y: Math.round(below.top), width: Math.round(below.width), height: reach },
+      };
+    }, { selector, reach: SHADOW_REACH });
+    return () => Promise.all([areas.beside, areas.below].map((clip) => page.screenshot({ clip, encoding: 'base64' })));
+  };
+
   const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
 
   it.each([
@@ -1513,17 +1531,7 @@ describe('pds-table fixed column stacking', () => {
     await scrollTable(page);
     expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
 
-    const areas = await page.evaluate(({ selector, reach }) => {
-      const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
-      const index = cells.findIndex((cell) => cell.contains(document.querySelector(selector)));
-      const cell = cells[index].getBoundingClientRect();
-      const below = cells[index + 1].getBoundingClientRect();
-      return {
-        beside: { x: Math.round(cell.right), y: Math.round(cell.top), width: reach, height: Math.round(cell.height) },
-        below: { x: Math.round(below.left), y: Math.round(below.top), width: Math.round(below.width), height: reach },
-      };
-    }, { selector: target, reach: SHADOW_REACH });
-    const shots = () => Promise.all([areas.beside, areas.below].map((clip) => page.screenshot({ clip, encoding: 'base64' })));
+    const shots = await shadowShots(page, target);
     const unfocused = await shots();
 
     await page.$eval(target, (element: HTMLElement) => element.focus());
