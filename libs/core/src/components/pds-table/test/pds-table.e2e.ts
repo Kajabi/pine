@@ -1589,16 +1589,26 @@ describe('pds-table fixed column stacking', () => {
     expect(await fixedCellIsRaised(page, control)).toBe(true);
   });
 
-  it('watches the first cell only once fixed-column turns on', async () => {
+  it('watches the first cell only while fixed-column is on', async () => {
     const page = await newE2EPage();
     await page.setContent(fixedColumnTable({ body: popupTrigger(true), fixed: false }));
     await page.waitForChanges();
-    expect(await page.$eval('pds-table-cell', (cell) => cell.classList.contains('has-expanded-control'))).toBe(false);
+    const isMarked = () => page.$eval('pds-table-cell', (cell) => cell.classList.contains('has-expanded-control'));
+    const setFixedColumn = async (fixed: boolean) => {
+      await page.$eval('pds-table', (table: HTMLPdsTableElement, value) => { table.fixedColumn = value; }, fixed);
+      await page.waitForChanges();
+    };
+    expect(await isMarked()).toBe(false);
 
-    await page.$eval('pds-table', (table: HTMLPdsTableElement) => { table.fixedColumn = true; });
-    await page.waitForChanges();
-
+    await setFixedColumn(true);
     expect(await fixedCellIsRaised(page)).toBe(true);
+
+    await setFixedColumn(false);
+    expect(await isMarked()).toBe(false);
+    await setExpanded(page, false, 'pds-table-cell button');
+    await setExpanded(page, true, 'pds-table-cell button');
+    await page.waitForChanges();
+    expect(await isMarked()).toBe(false);
   });
 
   const scrollTable = async (page: E2EPage) => {
