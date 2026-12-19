@@ -783,7 +783,7 @@ When the `responsive` prop is set to `true`, the table scrolls horizontally when
 - Shadows at the inline-start and inline-end edges show when there's more to scroll. With `fixed-column`, the start shadow stays hidden.
 - The table doesn't reflow: there's no stacked or card layout on small screens. For wide tables, add `fixed-column` so the first column stays in view. With `selectable`, that column slides over the checkboxes as the table scrolls (see [Fixed Column](#fixed-column)).
 - The table is a Tab stop, but arrow keys don't scroll it. Keyboard users can only bring hidden columns into view by tabbing to controls inside them.
-- Set `dropdown-mount="body"` on a `pds-combobox` in the table, because a list mounted in the combobox stays inside the table's scroll area, which clips it at the table's bottom edge.
+- Set `dropdown-mount="body"` on a `pds-combobox` in the table, so the table's scroll area doesn't clip its list at the table's bottom edge.
 
 <DocCanvas mdxSource={{
   react: `<PdsTable componentId="responsive" responsive={true}>
