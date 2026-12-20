@@ -125,7 +125,7 @@
   --pds-button-color-text-default: var(--pine-color-white);
   --pds-button-color-text-disabled: var(--pine-color-text-danger-disabled);
   --pds-button-color-outline: var(--pine-color-focus-ring-danger);
-  --button-loader-color: var(--pine-color-text-primary);
+  --button-loader-color: var(--pds-button-color-text-default);
 
   &:focus-visible {
     outline-color: var(--pine-color-focus-ring-danger);
