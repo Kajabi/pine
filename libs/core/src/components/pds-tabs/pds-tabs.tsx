@@ -187,24 +187,34 @@ export class PdsTabs {
     }
   }
 
+  // Disabled tabs are skipped: selecting one would show a panel that's meant to be
+  // locked, and its button can't take focus. Arrows wrap past the ends to the next
+  // enabled tab; Home and End go to the first and last enabled tab.
   private moveActiveTab(key: string) {
-    const firstTabNumber = 0;
-    const lastTabNumber = this.tabs.length - 1;
+    const enabledIndexes = this.tabs.reduce((indexes, tab, index) => {
+      if (!tab.disabled) indexes.push(index);
+      return indexes;
+    }, []);
 
+    // Every tab is disabled, so there's no tab to move to.
+    if (!enabledIndexes.length) return;
+
+    const firstEnabled = enabledIndexes[0];
+    const lastEnabled = enabledIndexes[enabledIndexes.length - 1];
     let moveFocusTo = null;
 
     switch (key) {
       case 'ArrowLeft':
-        moveFocusTo = (this.activeTabIndex === firstTabNumber) ? lastTabNumber : (this.activeTabIndex + (-1));
+        moveFocusTo = [...enabledIndexes].reverse().find((index) => index < this.activeTabIndex) ?? lastEnabled;
         break;
       case 'ArrowRight':
-        moveFocusTo = (this.activeTabIndex === lastTabNumber) ? firstTabNumber : (this.activeTabIndex + 1);
+        moveFocusTo = enabledIndexes.find((index) => index > this.activeTabIndex) ?? firstEnabled;
         break;
       case 'Home':
-        moveFocusTo = firstTabNumber;
+        moveFocusTo = firstEnabled;
         break;
       case 'End':
-        moveFocusTo = lastTabNumber;
+        moveFocusTo = lastEnabled;
         break;
     }
 
