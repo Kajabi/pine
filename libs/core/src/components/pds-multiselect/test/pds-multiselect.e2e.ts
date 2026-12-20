@@ -68,8 +68,17 @@ const axOptions = async (page: Page) => {
 
 // Every open panel nests pds-checkbox's focusable input inside each role="option", which axe
 // reports as nested-interactive. That predates these features, so the rule is off here.
-const axeViolations = async (page: Page) =>
-  formatViolations(await runAxe(page, { rules: { 'nested-interactive': { enabled: false } } }));
+// Each option takes its name from its pds-checkbox's label, so wait for every checkbox to render it first.
+const axeViolations = async (page: Page) => {
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('pds-multiselect')).every(multiselect =>
+      Array.from(multiselect.shadowRoot?.querySelectorAll('pds-checkbox') ?? []).every(
+        checkbox => !!checkbox.shadowRoot?.querySelector('label')
+      )
+    )
+  );
+  return formatViolations(await runAxe(page, { rules: { 'nested-interactive': { enabled: false } } }));
+};
 
 describe('pds-multiselect', () => {
   for (const [name, disable] of [
