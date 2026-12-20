@@ -93,13 +93,14 @@ $pds-chip-sentiment-hover: (
 .pds-chip__dot {
   border: var(--pine-border-width) solid transparent;
   border-radius: var(--pine-border-radius-full);
+  box-sizing: border-box;
   display: inline-block;
   // The dot is an empty <i> with 0 min-content, so once maxWidth lets the label
   // shrink it would squeeze into an oval; hold its size like the other flex rows.
   flex-shrink: 0;
-  height: var(--pine-dimension-2xs);
-  margin-inline-end: var(--pine-dimension-2xs);
-  width: var(--pine-dimension-2xs);
+  height: var(--pine-dimension-xs);
+  margin-inline-end: calc(var(--pine-dimension-2xs) + var(--pine-dimension-025));
+  width: var(--pine-dimension-xs);
 }
 
 .pds-chip__icon {

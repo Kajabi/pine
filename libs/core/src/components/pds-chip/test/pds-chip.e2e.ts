@@ -127,14 +127,15 @@ describe('pds-chip', () => {
       '<pds-chip dot max-width="120px">A very long label that would otherwise overflow the chip</pds-chip>',
     );
 
-    const dotWidth = await page.$eval(
-      'pds-chip',
-      (el) => el.shadowRoot.querySelector('.pds-chip__dot').getBoundingClientRect().width,
-    );
+    const dotSize = await page.$eval('pds-chip', (el) => {
+      const dot = el.shadowRoot.querySelector('.pds-chip__dot');
+      const rect = dot.getBoundingClientRect();
+      return { gap: getComputedStyle(dot).marginInlineEnd, height: rect.height, width: rect.width };
+    });
 
-    // Unconstrained the dot is 6px (4px box + 1px border each side); it must not
-    // collapse into an oval when the row is squeezed.
-    expect(dotWidth).toBeGreaterThanOrEqual(5);
+    // The dot is 8px, including its border, with a 6px gap before the label; it
+    // must not collapse into an oval when the row is squeezed.
+    expect(dotSize).toEqual({ gap: '6px', height: 8, width: 8 });
   });
 
   // The tab stop only earns its place while there is hidden text to reveal.
