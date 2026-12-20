@@ -23,9 +23,9 @@ describe('pds-loader', () => {
       components: [PdsLoader],
       html: `<pds-loader size="60px"></pds-loader>`,
     });
-    const svg = page.root?.shadowRoot?.querySelector('svg');
+    const spinner = page.root?.shadowRoot?.querySelector('.pds-loader--spinner');
 
-    expect(svg).toEqualAttribute('style', 'height: 60px; width: 60px; --sizing-spinner: 60px;');
+    expect(spinner).toEqualAttribute('style', 'height: 60px; width: 60px;');
   });
 
   it('renders with a preset size when prop is set', async () => {
@@ -33,9 +33,9 @@ describe('pds-loader', () => {
       components: [PdsLoader],
       html: `<pds-loader size="lg"></pds-loader>`,
     });
-    const svg = page.root?.shadowRoot?.querySelector('svg');
+    const spinner = page.root?.shadowRoot?.querySelector('.pds-loader--spinner');
 
-    expect(svg).toEqualAttribute('style', 'height: 64px; width: 64px; --sizing-spinner: 64px;');
+    expect(spinner).toEqualAttribute('style', 'height: 64px; width: 64px;');
   });
 
   describe('an unknown size', () => {
@@ -50,9 +50,9 @@ describe('pds-loader', () => {
         components: [PdsLoader],
         html: `<pds-loader size="${size}"></pds-loader>`,
       });
-      const svg = page.root?.shadowRoot?.querySelector('svg');
+      const spinner = page.root?.shadowRoot?.querySelector('.pds-loader--spinner');
 
-      expect(svg).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
+      expect(spinner).toEqualAttribute('style', 'height: 48px; width: 48px;');
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(`pds-loader: invalid size "${size}", using md`);
     });
@@ -62,9 +62,9 @@ describe('pds-loader', () => {
         components: [PdsLoader],
         html: `<pds-loader size="var(--pine-dimension-sm)"></pds-loader>`,
       });
-      const svg = page.root?.shadowRoot?.querySelector('svg');
+      const spinner = page.root?.shadowRoot?.querySelector('.pds-loader--spinner');
 
-      expect(svg).toEqualAttribute('style', 'height: var(--pine-dimension-sm); width: var(--pine-dimension-sm); --sizing-spinner: var(--pine-dimension-sm);');
+      expect(spinner).toEqualAttribute('style', 'height: var(--pine-dimension-sm); width: var(--pine-dimension-sm);');
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -86,7 +86,7 @@ describe('pds-loader', () => {
           html: `<pds-loader size="${size}"></pds-loader>`,
         });
 
-        expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', `height: ${size}; width: ${size}; --sizing-spinner: ${size};`);
+        expect(page.root?.shadowRoot?.querySelector('.pds-loader--spinner')).toEqualAttribute('style', `height: ${size}; width: ${size};`);
         expect(warn).not.toHaveBeenCalled();
       },
     );
@@ -101,7 +101,7 @@ describe('pds-loader', () => {
       });
 
       expect(performance.now() - started).toBeLessThan(1000);
-      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
+      expect(page.root?.shadowRoot?.querySelector('.pds-loader--spinner')).toEqualAttribute('style', 'height: 48px; width: 48px;');
       expect(warn).toHaveBeenCalledTimes(1);
     });
 
@@ -117,7 +117,7 @@ describe('pds-loader', () => {
 
       expect(warn).toHaveBeenCalledTimes(2);
       expect(warn).toHaveBeenLastCalledWith('pds-loader: invalid size "tiny", using md');
-      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
+      expect(page.root?.shadowRoot?.querySelector('.pds-loader--spinner')).toEqualAttribute('style', 'height: 48px; width: 48px;');
     });
 
     it("doesn't warn for the typing variant, which ignores size, until it becomes a spinner", async () => {
@@ -177,8 +177,8 @@ describe('pds-loader', () => {
     expect(page.root).toEqualHtml(`
       <pds-loader aria-busy="true" aria-live="polite" class="pds-loader" is-loading="true" size="md" variant="spinner">
         <mock:shadow-root>
-          <div class="pds-loader--spinner">
-            <svg fill="none" part="loader-svg" viewBox="0 0 200 200" style="height: 48px; width: 48px; --sizing-spinner: 48px;">
+          <div class="pds-loader--spinner" style="height: 48px; width: 48px;">
+            <svg fill="none" part="loader-svg" viewBox="0 0 200 200">
               <circle class="pds-loader__track" cx="100" cy="100" r="90"></circle>
               <circle class="pds-loader__indicator" cx="100" cy="100" r="90" stroke-linecap="round"></circle>
             </svg>

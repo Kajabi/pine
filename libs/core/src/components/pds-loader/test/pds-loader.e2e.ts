@@ -177,6 +177,25 @@ describe('pds-loader', () => {
     expect(share.total).toBeCloseTo(1, 2);
   });
 
+  // A percentage size resolves against the loader's container, and the stroke and arc follow the rendered size.
+  it('keeps the stroke and the quarter-turn arc at a percentage size', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div style="width: 40px"><pds-loader size="50%"></pds-loader></div>');
+
+    const geometry = await page.$eval('pds-loader', (el) => {
+      const width = parseFloat(getComputedStyle(el.shadowRoot!.querySelector('svg')!).width);
+      const indicator = getComputedStyle(el.shadowRoot!.querySelector('.pds-loader__indicator')!);
+      const [dash, gap] = indicator.strokeDasharray.split(/[\s,]+/).map(parseFloat);
+      const circumference = 0.9 * Math.PI * width;
+      return { width, stroke: indicator.strokeWidth, dash: dash / circumference, total: (dash + gap) / circumference };
+    });
+
+    expect(geometry.width).toBe(20);
+    expect(geometry.stroke).toBe('2px');
+    expect(geometry.dash).toBeCloseTo(0.25, 2);
+    expect(geometry.total).toBeCloseTo(1, 2);
+  });
+
   it('restores the default size when the size attribute is removed', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-loader size="xs"></pds-loader>');
