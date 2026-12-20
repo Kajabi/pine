@@ -3,6 +3,8 @@
   --animation-timing: var(--pine-motion-easing-in-out);
   --padding-inline: var(--pine-dimension-sm);
   --color-text: var(--pine-color-text-primary);
+  --dismiss-gap: var(--pine-dimension-150);
+  --dismiss-icon-size: 16px;
   --sizing-height-default: 52px;
   --sizing-min-width: calc(var(--sizing-total-width) - (var(--padding-inline) * 2));
   --sizing-total-width: 350px;
@@ -36,6 +38,10 @@
     min-height: 36px;
     min-width: auto;
     padding-inline: var(--pine-dimension-2xs);
+
+    .pds-toast__button::before {
+      inline-size: calc(var(--dismiss-gap) + var(--dismiss-icon-size) + var(--pine-dimension-2xs));
+    }
   }
 
   &--danger {
@@ -115,16 +121,19 @@
   color: inherit;
   cursor: pointer;
   display: inline-flex;
-  margin-inline-start: var(--pine-dimension-150);
+  margin-inline-start: var(--dismiss-gap);
   opacity: 0.7;
   padding: 0;
-  position: relative;
   white-space: nowrap;
 
-  // A 44px (--pine-dimension-550) hit area centered on the icon, larger than the button draws.
+  // A hit area larger than the button draws: the toast's full height, from the end of the message
+  // to the toast's edge, so it never covers the message or a link in it. 44 by 52px on a wide
+  // screen; on a narrow one the 36px toast and its 4px padding leave 32 by 36px.
   &::before {
     content: '';
-    inset: calc(50% - (var(--pine-dimension-550) / 2));
+    inline-size: calc(var(--dismiss-gap) + var(--dismiss-icon-size) + var(--padding-inline));
+    inset-block: 0;
+    inset-inline-end: 0;
     position: absolute;
   }
 
