@@ -25,7 +25,7 @@ describe('pds-loader', () => {
     });
     const svg = page.root?.shadowRoot?.querySelector('svg');
 
-    expect(svg).toEqualAttribute('style', 'height: 60px; width: 60px;');
+    expect(svg).toEqualAttribute('style', 'height: 60px; width: 60px; --sizing-spinner: 60px;');
   });
 
   it('renders with a preset size when prop is set', async () => {
@@ -35,7 +35,7 @@ describe('pds-loader', () => {
     });
     const svg = page.root?.shadowRoot?.querySelector('svg');
 
-    expect(svg).toEqualAttribute('style', 'height: 64px; width: 64px;');
+    expect(svg).toEqualAttribute('style', 'height: 64px; width: 64px; --sizing-spinner: 64px;');
   });
 
   describe('an unknown size', () => {
@@ -52,7 +52,7 @@ describe('pds-loader', () => {
       });
       const svg = page.root?.shadowRoot?.querySelector('svg');
 
-      expect(svg).toEqualAttribute('style', 'height: 48px; width: 48px;');
+      expect(svg).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(`pds-loader: invalid size "${size}", using md`);
     });
@@ -64,7 +64,7 @@ describe('pds-loader', () => {
       });
       const svg = page.root?.shadowRoot?.querySelector('svg');
 
-      expect(svg).toEqualAttribute('style', 'height: var(--pine-dimension-sm); width: var(--pine-dimension-sm);');
+      expect(svg).toEqualAttribute('style', 'height: var(--pine-dimension-sm); width: var(--pine-dimension-sm); --sizing-spinner: var(--pine-dimension-sm);');
       expect(warn).not.toHaveBeenCalled();
     });
 
@@ -86,7 +86,7 @@ describe('pds-loader', () => {
           html: `<pds-loader size="${size}"></pds-loader>`,
         });
 
-        expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', `height: ${size}; width: ${size};`);
+        expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', `height: ${size}; width: ${size}; --sizing-spinner: ${size};`);
         expect(warn).not.toHaveBeenCalled();
       },
     );
@@ -101,7 +101,7 @@ describe('pds-loader', () => {
       });
 
       expect(performance.now() - started).toBeLessThan(1000);
-      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px;');
+      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
       expect(warn).toHaveBeenCalledTimes(1);
     });
 
@@ -117,7 +117,7 @@ describe('pds-loader', () => {
 
       expect(warn).toHaveBeenCalledTimes(2);
       expect(warn).toHaveBeenLastCalledWith('pds-loader: invalid size "tiny", using md');
-      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px;');
+      expect(page.root?.shadowRoot?.querySelector('svg')).toEqualAttribute('style', 'height: 48px; width: 48px; --sizing-spinner: 48px;');
     });
 
     it("doesn't warn for the typing variant, which ignores size, until it becomes a spinner", async () => {
@@ -178,22 +178,9 @@ describe('pds-loader', () => {
       <pds-loader aria-busy="true" aria-live="polite" class="pds-loader" is-loading="true" size="md" variant="spinner">
         <mock:shadow-root>
           <div class="pds-loader--spinner">
-            <svg fill="none" part="loader-svg" viewBox="0 0 200 200" style="height: 48px; width: 48px;">
-              <defs>
-                <linearGradient id="spinner-secondHalf">
-                  <stop offset="0%" stop-color="currentColor" stop-opacity="0"></stop>
-                  <stop offset="100%" stop-color="currentColor" stop-opacity="0.5"></stop>
-                </linearGradient>
-                <linearGradient id="spinner-firstHalf">
-                  <stop offset="0%" stop-color="currentColor" stop-opacity="1"></stop>
-                  <stop offset="100%" stop-color="currentColor" stop-opacity="0.5"></stop>
-                </linearGradient>
-              </defs>
-              <g class="pds-loader__spinner-path">
-                <path d="M 4 100 A 96 96 0 0 1 196 100" stroke="url(#spinner-secondHalf)"></path>
-                <path d="M 196 100 A 96 96 0 0 1 4 100" stroke="url(#spinner-firstHalf)"></path>
-                <path d="M 4 100 A 96 96 0 0 1 4 98" stroke="currentColor" stroke-linecap="round"></path>
-              </g>
+            <svg fill="none" part="loader-svg" viewBox="0 0 200 200" style="height: 48px; width: 48px; --sizing-spinner: 48px;">
+              <circle class="pds-loader__track" cx="100" cy="100" r="90"></circle>
+              <circle class="pds-loader__indicator" cx="100" cy="100" r="90" stroke-linecap="round"></circle>
             </svg>
           </div>
           <div class="pds-loader--hidden pds-loader__label">

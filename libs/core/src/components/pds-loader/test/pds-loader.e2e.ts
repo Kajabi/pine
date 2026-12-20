@@ -100,6 +100,83 @@ describe('pds-loader', () => {
     expect(colors[2]).toBe('rgb(0, 128, 0)'); // green
   });
 
+  it('turns once every 0.8s', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-loader></pds-loader>');
+
+    const duration = await page.$eval('pds-loader', (el) => getComputedStyle(el.shadowRoot!.querySelector('svg')!).animationDuration);
+
+    expect(duration).toBe('0.8s');
+  });
+
+  it('slows to one turn every 2s under reduced motion', async () => {
+    const page = await newE2EPage();
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setContent('<pds-loader></pds-loader>');
+
+    const duration = await page.$eval('pds-loader', (el) => getComputedStyle(el.shadowRoot!.querySelector('svg')!).animationDuration);
+
+    expect(duration).toBe('2s');
+  });
+
+  it('draws the track in the loader color at 25% by default', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-loader style="--loader-color: rgb(255, 0, 0)"></pds-loader>');
+
+    const track = await page.$eval('pds-loader', (el) => getComputedStyle(el.shadowRoot!.querySelector('.pds-loader__track')!).stroke);
+
+    expect(track).toBe('color(srgb 1 0 0 / 0.25)');
+  });
+
+  it('draws a round-capped arc in the loader color over a track', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-loader style="--loader-color: rgb(255, 0, 0); --loader-track-color: rgb(0, 0, 255)"></pds-loader>');
+
+    const strokes = await page.$eval('pds-loader', (el) => {
+      const read = (selector: string) => {
+        const style = getComputedStyle(el.shadowRoot!.querySelector(selector)!);
+        return { stroke: style.stroke, linecap: style.strokeLinecap };
+      };
+      return { track: read('.pds-loader__track').stroke, indicator: read('.pds-loader__indicator') };
+    });
+
+    expect(strokes).toEqual({ track: 'rgb(0, 0, 255)', indicator: { stroke: 'rgb(255, 0, 0)', linecap: 'round' } });
+  });
+
+  // A tenth of the size, capped at 4px so large loaders don't turn into a thick ring.
+  it.each([
+    ['xs', '2.4px'],
+    ['md', '4px'],
+    ['100px', '4px'],
+  ])('draws size "%s" with a %s stroke', async (size, expected) => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-loader size="${size}"></pds-loader>`);
+
+    const widths = await page.$eval('pds-loader', (el) =>
+      ['.pds-loader__track', '.pds-loader__indicator'].map((s) => getComputedStyle(el.shadowRoot!.querySelector(s)!).strokeWidth)
+    );
+
+    expect(widths).toEqual([expected, expected]);
+  });
+
+  // The dash is in screen pixels, so it has to scale with the size to stay a quarter turn.
+  it.each(['xs', 'md', '100px'])('draws a quarter-turn arc at size "%s"', async (size) => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-loader size="${size}"></pds-loader>`);
+
+    const share = await page.$eval('pds-loader', (el) => {
+      const svg = el.shadowRoot!.querySelector('svg')!;
+      const [dash, gap] = getComputedStyle(el.shadowRoot!.querySelector('.pds-loader__indicator')!)
+        .strokeDasharray.split(/[\s,]+/)
+        .map(parseFloat);
+      const circumference = 0.9 * Math.PI * parseFloat(getComputedStyle(svg).width);
+      return { dash: dash / circumference, total: (dash + gap) / circumference };
+    });
+
+    expect(share.dash).toBeCloseTo(0.25, 2);
+    expect(share.total).toBeCloseTo(1, 2);
+  });
+
   it('restores the default size when the size attribute is removed', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-loader size="xs"></pds-loader>');
