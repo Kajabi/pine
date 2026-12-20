@@ -1,18 +1,18 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
-describe('pds-toast', () => {
-  // The toast slides in when it first renders, so a click aimed at the moving dismiss button can land beside it.
-  const waitForSlideIn = (page: E2EPage) =>
-    page.waitForFunction(
-      () =>
-        !document
-          .querySelector('pds-toast')!
-          .shadowRoot!.getAnimations()
-          .some((animation) => (animation as CSSAnimation).animationName === 'pds-toast-animate-in'),
-      { timeout: 3000 },
-    );
+// The toast slides in when it first renders, so a click or hover aimed at it can land beside it.
+const waitForSlideIn = (page: E2EPage) =>
+  page.waitForFunction(
+    () =>
+      !document
+        .querySelector('pds-toast')!
+        .shadowRoot!.getAnimations()
+        .some((animation) => (animation as CSSAnimation).animationName === 'pds-toast-animate-in'),
+    { timeout: 3000 },
+  );
 
+describe('pds-toast', () => {
   it('renders', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-toast></pds-toast>');
@@ -303,6 +303,106 @@ describe('pds-toast', () => {
   });
 });
 
+describe('pds-toast auto-dismiss pause', () => {
+  const setup = async ({ touch = false } = {}) => {
+    const page = await newE2EPage();
+    // Set touch before the content: changing hasTouch reloads the page.
+    if (touch) await page.setViewport({ width: 800, height: 600, hasTouch: true });
+    await page.setContent('<pds-toast component-id="test-toast" duration="1500">Saved. <a href="#undo">Undo</a></pds-toast>');
+    const element = await page.find('pds-toast');
+    const dismissEvent = await element.spyOnEvent('pdsToastDismissed');
+    await waitForSlideIn(page);
+    return { page, element, dismissEvent };
+  };
+
+  const waitForDismiss = (dismissEvent: Awaited<ReturnType<typeof setup>>['dismissEvent']) =>
+    Promise.race([
+      dismissEvent.next(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('pdsToastDismissed never fired')), 4000)),
+    ]);
+
+  it('stays while the pointer rests on it, and dismisses after the pointer leaves', async () => {
+    const { page, element, dismissEvent } = await setup();
+
+    await element.hover();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+    expect(await element.isVisible()).toBe(true);
+
+    // The toast sits at the top of the 800x600 viewport; move to empty space below it.
+    await page.mouse.move(400, 500);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('stays while a finger is held on it, and dismisses after it lifts', async () => {
+    const { page, element, dismissEvent } = await setup({ touch: true });
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+
+    const touch = await page.touchscreen.touchStart(box.x + 30, box.y + box.height / 2);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+    expect(await element.isVisible()).toBe(true);
+
+    await touch.end();
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('dismisses after a tap, which leaves no hover pause behind', async () => {
+    const { page, element, dismissEvent } = await setup({ touch: true });
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+
+    await page.touchscreen.tap(box.x + 30, box.y + box.height / 2);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('stays while focus is inside it, and dismisses after focus leaves', async () => {
+    const { page, element, dismissEvent } = await setup();
+
+    // Tab to the link in the message, then on to the dismiss button: focus stays inside the toast.
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+    expect(await element.isVisible()).toBe(true);
+
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+});
+
+describe('pds-toast dismiss button', () => {
+  it('has a hit area of at least 44 by 44 pixels around its 16px icon', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-toast component-id="test-toast" duration="0">Saved</pds-toast>');
+    await waitForSlideIn(page);
+
+    const { size, hits } = await page.evaluate(() => {
+      const root = document.querySelector('pds-toast')!.shadowRoot!;
+      const button = root.querySelector('.pds-toast__button')!;
+      const rect = button.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      // Just inside each corner of a 44px square centered on the button.
+      const corners = [[-21.5, -21.5], [21.5, -21.5], [-21.5, 21.5], [21.5, 21.5]];
+      return {
+        size: [rect.width, rect.height],
+        hits: corners.map(([dx, dy]) => root.elementFromPoint(x + dx, y + dy) === button),
+      };
+    });
+
+    expect(size).toEqual([16, 16]);
+    expect(hits).toEqual([true, true, true, true]);
+  });
+});
+
 describe('pds-toast accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();
@@ -329,6 +429,35 @@ describe('pds-toast severity', () => {
   });
 });
 
+describe('pds-toast danger colors', () => {
+  for (const theme of ['light', 'dark']) {
+    it(`draws the message, link, icon and dismiss icon white on red in ${theme} mode`, async () => {
+      const page = await newE2EPage();
+      await page.setContent(
+        '<pds-toast type="danger" icon="warning-filled" duration="0">Payment failed. <a href="#retry">Retry</a></pds-toast>',
+      );
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      await page.waitForChanges();
+
+      const colors = await page.evaluate(() => {
+        const root = document.querySelector('pds-toast')!.shadowRoot!;
+        // The color, and the opacity it's drawn at: white at the 0.7 resting opacity falls to 2.98:1 on red.
+        const color = (el: Element) => `${getComputedStyle(el).color} ${getComputedStyle(el).opacity}`;
+        return {
+          background: getComputedStyle(root.querySelector('.pds-toast')!).backgroundColor,
+          message: color(root.querySelector('.pds-toast__message')!),
+          link: color(document.querySelector('pds-toast a')!),
+          icon: color(root.querySelector('.pds-toast__icon')!),
+          dismiss: color(root.querySelector('.pds-toast__button')!),
+        };
+      });
+
+      const white = 'rgb(255, 255, 255) 1';
+      expect(colors).toEqual({ background: 'rgb(220, 38, 38)', message: white, link: white, icon: white, dismiss: white });
+    });
+  }
+});
+
 describe('pds-toast width', () => {
   const LONG = 'Long content that wraps across the toast so it reaches its widest width, and keeps going past the edge of the screen to be sure.';
   const toastWidth = async (width: number, message: string) => {
@@ -342,11 +471,25 @@ describe('pds-toast width', () => {
   };
 
   it('is at most 90vw plus its padding on a wide screen', async () => {
-    expect(Math.round(await toastWidth(1280, LONG.repeat(3)))).toBe(1280 * 0.9 + 48);
+    expect(Math.round(await toastWidth(1280, LONG.repeat(3)))).toBe(1280 * 0.9 + 32);
   });
 
   it('is at least 350px wide on a wide screen', async () => {
     expect(Math.round(await toastWidth(1280, 'Saved'))).toBe(350);
+  });
+
+  it('is 52px tall on a wide screen and 36px tall on a narrow screen', async () => {
+    const toastHeight = async (width: number) => {
+      const page = await newE2EPage();
+      await page.setViewport({ width, height: 800 });
+      await page.setContent('<pds-toast component-id="toast" duration="0" icon="check-circle-filled">Saved</pds-toast>');
+      await page.waitForChanges();
+      return page.evaluate(
+        () => document.querySelector('pds-toast')!.shadowRoot!.querySelector('.pds-toast')!.getBoundingClientRect().height,
+      );
+    };
+    expect(Math.round(await toastHeight(1280))).toBe(52);
+    expect(Math.round(await toastHeight(375))).toBe(36);
   });
 
   it('spans the screen on a narrow screen', async () => {
