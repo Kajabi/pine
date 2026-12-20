@@ -284,6 +284,106 @@ it('renders variant prop', async () => {
     expect(page.body.querySelector('pds-tab[name="two"] > button')).not.toHaveClass('is-active');
   });
 
+  describe('keyboard navigation with disabled tabs', () => {
+    // Three tabs and their panels; `disabled` lists the tab names to disable.
+    const setup = async (activeTabName: string, disabled: string[]) => {
+      const tab = (name: string) =>
+        `<pds-tab name="${name}"${disabled.includes(name) ? ' disabled' : ''}>${name}</pds-tab>`;
+      const page = await newSpecPage({
+        components: [PdsTabs, PdsTab, PdsTabpanel],
+        html: `
+          <pds-tabs active-tab-name="${activeTabName}" tablist-label="test label" component-id="test">
+            ${tab('one')}${tab('two')}${tab('three')}
+            <pds-tabpanel name="one">One</pds-tabpanel>
+            <pds-tabpanel name="two">Two</pds-tabpanel>
+            <pds-tabpanel name="three">Three</pds-tabpanel>
+          </pds-tabs>`,
+      });
+      await page.waitForChanges();
+      return page;
+    };
+
+    const press = async (page, key: string) => {
+      const activeTabButton = page.body.querySelector('pds-tab button.is-active');
+      activeTabButton?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      await page.waitForChanges();
+    };
+
+    // Asserts exactly one tab and its panel are active.
+    const expectActive = (page, name: string) => {
+      ['one', 'two', 'three'].forEach((tabName) => {
+        const tabButton = page.body.querySelector(`pds-tab[name="${tabName}"] > button`);
+        const panel = page.body.querySelector(`pds-tabpanel[name="${tabName}"] > .pds-tabpanel`);
+        if (tabName === name) {
+          expect(tabButton).toHaveClass('is-active');
+          expect(tabButton.getAttribute('aria-selected')).toBe('true');
+          expect(panel).toHaveClass('is-active');
+        } else {
+          expect(tabButton).not.toHaveClass('is-active');
+          expect(tabButton.getAttribute('aria-selected')).toBe('false');
+          expect(panel).not.toHaveClass('is-active');
+        }
+      });
+      expect(page.root.getAttribute('active-tab-name')).toBe(name);
+    };
+
+    it('ArrowRight skips a disabled tab', async () => {
+      const page = await setup('one', ['two']);
+      await press(page, 'ArrowRight');
+      expectActive(page, 'three');
+    });
+
+    it('ArrowLeft skips a disabled tab', async () => {
+      const page = await setup('three', ['two']);
+      await press(page, 'ArrowLeft');
+      expectActive(page, 'one');
+    });
+
+    it('ArrowRight wraps past a disabled last tab to the first tab', async () => {
+      const page = await setup('two', ['three']);
+      await press(page, 'ArrowRight');
+      expectActive(page, 'one');
+    });
+
+    it('ArrowLeft wraps past a disabled first tab to the last tab', async () => {
+      const page = await setup('two', ['one']);
+      await press(page, 'ArrowLeft');
+      expectActive(page, 'three');
+    });
+
+    it('Home selects the first enabled tab', async () => {
+      const page = await setup('three', ['one']);
+      await press(page, 'Home');
+      expectActive(page, 'two');
+    });
+
+    it('End selects the last enabled tab', async () => {
+      const page = await setup('one', ['three']);
+      await press(page, 'End');
+      expectActive(page, 'two');
+    });
+
+    it('keeps the selection when the active tab is the only enabled tab', async () => {
+      const page = await setup('two', ['one', 'three']);
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+        await press(page, key);
+        expectActive(page, 'two');
+      }
+    });
+
+    it('does nothing when every tab is disabled', async () => {
+      const page = await setup('one', ['one', 'two', 'three']);
+      const firstTabButton = page.body.querySelector('pds-tab[name="one"] > button');
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+        firstTabButton.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        await page.waitForChanges();
+        expect(page.root.getAttribute('active-tab-name')).toBe('one');
+        expect(page.body.querySelector('pds-tab[name="two"] > button').getAttribute('aria-selected')).toBe('false');
+        expect(page.body.querySelector('pds-tab[name="three"] > button').getAttribute('aria-selected')).toBe('false');
+      }
+    });
+  });
+
   it('adds the divider class when the divider prop is set', async () => {
     const page = await newSpecPage({
       components: [PdsTabs],

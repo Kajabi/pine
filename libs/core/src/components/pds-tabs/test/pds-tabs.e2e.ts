@@ -197,6 +197,58 @@ describe('pds-tabs', () => {
     expect(tab.getAttribute('aria-selected')).toMatch('true');
   });
 
+  it('skips a disabled tab with the arrow keys, Home and End, and moves focus with the selection', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-tabs active-tab-name="one" tablist-label="test label" component-id="disabled-keys" variant="primary">
+        <pds-tab name="one">One</pds-tab>
+        <pds-tab name="two" disabled>Two</pds-tab>
+        <pds-tab name="three">Three</pds-tab>
+        <pds-tab name="four" disabled>Four</pds-tab>
+        <pds-tabpanel name="one">Content 1</pds-tabpanel>
+        <pds-tabpanel name="two">Content 2</pds-tabpanel>
+        <pds-tabpanel name="three">Content 3</pds-tabpanel>
+        <pds-tabpanel name="four">Content 4</pds-tabpanel>
+      </pds-tabs>
+    `);
+
+    // The selected tab, the tab holding focus, and the panel on screen.
+    const state = () =>
+      page.evaluate(() => ({
+        selected: document.querySelector('pds-tab button[aria-selected="true"]')?.closest('pds-tab')?.getAttribute('name'),
+        focused: document.activeElement?.closest('pds-tab')?.getAttribute('name'),
+        panels: Array.from(document.querySelectorAll('pds-tabpanel'))
+          .filter((panel) => getComputedStyle(panel.querySelector('.pds-tabpanel')).display !== 'none')
+          .map((panel) => panel.getAttribute('name')),
+      }));
+    const press = async (key: string) => {
+      await page.keyboard.press(key);
+      await page.waitForChanges();
+    };
+
+    await page.focus('pds-tab[name="one"] > button');
+
+    await press('ArrowRight');
+    expect(await state()).toEqual({ selected: 'three', focused: 'three', panels: ['three'] });
+
+    // Wraps past the disabled last tab to the first tab.
+    await press('ArrowRight');
+    expect(await state()).toEqual({ selected: 'one', focused: 'one', panels: ['one'] });
+
+    // Wraps the other way, past the disabled last tab, to the last enabled tab.
+    await press('ArrowLeft');
+    expect(await state()).toEqual({ selected: 'three', focused: 'three', panels: ['three'] });
+
+    await press('Home');
+    expect(await state()).toEqual({ selected: 'one', focused: 'one', panels: ['one'] });
+
+    await press('End');
+    expect(await state()).toEqual({ selected: 'three', focused: 'three', panels: ['three'] });
+
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
   it('renders a11y correctly', async () => {
     const page = await newE2EPage();
     await page.setContent(`
