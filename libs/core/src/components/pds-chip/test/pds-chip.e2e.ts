@@ -128,13 +128,14 @@ describe('pds-chip', () => {
     );
 
     const dotSize = await page.$eval('pds-chip', (el) => {
-      const rect = el.shadowRoot.querySelector('.pds-chip__dot').getBoundingClientRect();
-      return { height: rect.height, width: rect.width };
+      const dot = el.shadowRoot.querySelector('.pds-chip__dot');
+      const rect = dot.getBoundingClientRect();
+      return { gap: getComputedStyle(dot).marginInlineEnd, height: rect.height, width: rect.width };
     });
 
-    // The dot is 8px, including its border; it must not collapse into an oval
-    // when the row is squeezed.
-    expect(dotSize).toEqual({ height: 8, width: 8 });
+    // The dot is 8px, including its border, with a 6px gap before the label; it
+    // must not collapse into an oval when the row is squeezed.
+    expect(dotSize).toEqual({ gap: '6px', height: 8, width: 8 });
   });
 
   // The tab stop only earns its place while there is hidden text to reveal.
