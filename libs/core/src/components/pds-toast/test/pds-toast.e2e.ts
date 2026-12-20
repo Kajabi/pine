@@ -433,7 +433,9 @@ describe('pds-toast dismiss button', () => {
       const link = document.querySelector('pds-toast a')!;
       const range = document.createRange();
       range.selectNodeContents(link);
-      const linkEnd = range.getBoundingClientRect().right;
+      // On a narrow screen the message clips with an ellipsis, so the link's text can run past what's drawn.
+      const message = root.querySelector('.pds-toast__message')!.getBoundingClientRect();
+      const linkEnd = Math.min(range.getBoundingClientRect().right, message.right);
       // Walk out from the icon's center to find where the button's hit area starts and ends.
       // Over the icon itself, the hit lands on the pds-icon inside the button.
       const hits = (x: number, y: number) => {
