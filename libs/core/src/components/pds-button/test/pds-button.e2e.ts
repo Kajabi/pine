@@ -204,6 +204,41 @@ describe('pds-button', () => {
     expect(dangerColor).toBe('rgb(255, 165, 0)');
   });
 
+  it('draws the spinner with a 2px stroke', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-button loading="true">Save</pds-button>');
+
+    const width = await page.$eval('pds-button', (el) => {
+      const loader = el.shadowRoot!.querySelector('pds-loader')!;
+      return getComputedStyle(loader.shadowRoot!.querySelector('.pds-loader__indicator')!).strokeWidth;
+    });
+
+    expect(width).toBe('2px');
+  });
+
+  // The spinner replaces the label, so it takes the label's color on every variant and theme.
+  it.each(['light', 'dark'])('draws the spinner in the label color on every variant in %s mode', async (theme) => {
+    const variants = ['primary', 'secondary', 'tertiary', 'accent', 'destructive', 'disclosure', 'filter', 'unstyled'];
+    const page = await newE2EPage();
+    await page.setContent(`
+      <div data-theme="${theme}">
+        ${variants.map((v) => `<pds-button variant="${v}" loading="true">${v}</pds-button>`).join('')}
+      </div>
+    `);
+    await page.waitForChanges();
+
+    const mismatches = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('pds-button')).flatMap((button) => {
+        const label = getComputedStyle(button.shadowRoot!.querySelector('.pds-button')!).color;
+        const svg = button.shadowRoot!.querySelector('pds-loader')!.shadowRoot!.querySelector('svg')!;
+        const spinner = getComputedStyle(svg).color;
+        return spinner === label ? [] : [`${button.getAttribute('variant')}: ${spinner} vs ${label}`];
+      })
+    );
+
+    expect(mismatches).toEqual([]);
+  });
+
   describe('Enter key form submission', () => {
     it('submits form when Enter is pressed in input field', async () => {
       const page = await newE2EPage({
