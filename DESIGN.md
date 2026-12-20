@@ -249,7 +249,7 @@ components:
     danger: "{color.danger}"
     inverse: "{color.text.inverse.secondary}"
   pds-loader:
-    track: "{color.background.muted}"
+    track: "the indicator color at 25% (color-mix with currentColor)"
     indicator: "{color.primary}"
     radius: "{border-radius.full}"
   pds-modal:
