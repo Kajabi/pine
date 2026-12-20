@@ -5992,7 +5992,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
       };
     });
 
-    expect(dots).toEqual({ trigger: '6x6', chip: '6x6' });
+    expect(dots).toEqual({ trigger: '8x8', chip: '8x8' });
   });
 
   it('leaves the trigger bare around a real or slotted chip and keeps the color its content inherits', async () => {
