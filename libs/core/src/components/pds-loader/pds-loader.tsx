@@ -114,13 +114,12 @@ export class PdsLoader {
     return this.resolveSize() ?? PRESET_SIZES.md;
   }
 
-  private getSvgStyle = () => {
+  // Set on the spinner's container rather than the SVG, so the stroke can measure it in container units.
+  private getSpinnerStyle = () => {
     if (this.size !== undefined) {
       return {
         height: this.loaderSize(),
         width: this.loaderSize(),
-        // The stroke reads this to stay a tenth of the size, capped in the stylesheet.
-        '--sizing-spinner': this.loaderSize(),
       };
     }
   };
@@ -138,8 +137,8 @@ export class PdsLoader {
     return (
       <Host class={hostClass} {...hostAttributes}>
         {this.variant === 'spinner' && (
-          <div class="pds-loader--spinner">
-            <svg style={this.getSvgStyle()} viewBox="0 0 200 200" fill="none" part="loader-svg">
+          <div class="pds-loader--spinner" style={this.getSpinnerStyle()}>
+            <svg viewBox="0 0 200 200" fill="none" part="loader-svg">
               <circle class="pds-loader__track" cx="100" cy="100" r="90" />
               <circle class="pds-loader__indicator" cx="100" cy="100" r="90" stroke-linecap="round" />
             </svg>

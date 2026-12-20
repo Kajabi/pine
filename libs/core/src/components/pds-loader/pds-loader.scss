@@ -23,11 +23,21 @@
 }
 
 // Default Loader
+// A container, so the stroke can size itself from the spinner's rendered width whatever unit `size` is in.
+// aspect-ratio keeps it square when a percentage height has nothing to resolve against.
+.pds-loader--spinner {
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
 .pds-loader--spinner svg {
   --number-spinner-timing: 0.8s;
 
   animation: rotate var(--number-spinner-timing) linear infinite;
   color: var(--loader-color);
+  display: block;
+  height: 100%;
+  width: 100%;
 
   // Slowed rather than stopped: a still ring would stop showing that work is in progress.
   @media (prefers-reduced-motion: reduce) {
@@ -35,11 +45,12 @@
   }
 }
 
-// A tenth of the spinner's size, up to 4px: 2px in a 20px button, 4px in a large loader. The stroke is measured in
-// screen pixels rather than viewBox units, so the cap holds at any size; r=90 leaves room for the widest stroke.
+// A tenth of the spinner's size, up to 4px: 2px in a 20px button, 4px in a large loader. 1cqi is 1% of the
+// spinner's width. The stroke is measured in screen pixels rather than viewBox units, so the cap holds at any size;
+// r=90 leaves room for the widest stroke.
 .pds-loader__track,
 .pds-loader__indicator {
-  stroke-width: min(calc(var(--sizing-spinner, 48px) * 0.1), 4px);
+  stroke-width: min(10cqi, 4px);
   vector-effect: non-scaling-stroke;
 }
 
@@ -49,9 +60,9 @@
 
 .pds-loader__indicator {
   // A quarter of the circle, then the rest. A non-scaling stroke dashes in screen pixels too, so the lengths come
-  // from the size: the r=90 circle in the 200-unit viewBox is 0.9π times the size around.
+  // from the size: the r=90 circle in the 200-unit viewBox is 0.9π times the size around, or 282.74cqi.
   stroke: currentColor;
-  stroke-dasharray: calc(var(--sizing-spinner, 48px) * 0.7069) calc(var(--sizing-spinner, 48px) * 2.1206);
+  stroke-dasharray: 70.69cqi 212.06cqi;
 }
 
 @keyframes rotate {
