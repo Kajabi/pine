@@ -1,4 +1,5 @@
-import { Component, Element, Event, EventEmitter, h, Host, Method, Prop, State, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop, State, Watch } from '@stencil/core';
+import { containsComposed } from '../../utils/closest';
 import { prefersReducedMotion } from '../../utils/utils';
 
 /** Fallback when computed `--animation-duration` is unavailable (matches `--pine-motion-duration-slow`). */
@@ -32,6 +33,7 @@ export class PdsToast {
 
   /**
    * The duration in milliseconds to show the toast before auto-dismissing.
+   * The timer pauses while the toast is hovered, pressed or focused, or the page is hidden.
    * Set to 0 to disable auto-dismiss.
    * @default 4500
    */
@@ -83,6 +85,21 @@ export class PdsToast {
    */
   private dismissTimer?: number;
 
+  /** Time left on the auto-dismiss timer, in milliseconds; undefined when there's no timer to run. */
+  private remainingMs?: number;
+
+  /** When the running timer was started, to work out the time left on a pause. */
+  private timerStartedAt = 0;
+
+  /** Whether a mouse or pen is over the toast. */
+  private isHovered = false;
+
+  /** Whether a pointer is pressed on the toast. */
+  private isPressed = false;
+
+  /** Whether focus is inside the toast. */
+  private hasFocus = false;
+
   /**
    * Emitted when the toast is dismissed by its dismiss button, by `dismiss()` or when `duration` runs out, after the exit animation.
    * The detail holds the toast's `componentId`.
@@ -101,13 +118,29 @@ export class PdsToast {
 
   @Watch('duration')
   handleDurationChange(newDuration: number) {
-    if (this.dismissTimer) {
-      window.clearTimeout(this.dismissTimer);
-      this.dismissTimer = undefined;
-    }
+    this.cleanup();
     if (newDuration > 0) {
       this.startDismissTimer();
     }
+  }
+
+  // The auto-dismiss timer pauses while the page is hidden, while a pointer is on the drawn toast
+  // and while focus is inside it (see the listeners in render), then resumes with the time that was left.
+  @Listen('visibilitychange', { target: 'document' })
+  handleVisibilityChange() {
+    this.syncDismissTimer();
+  }
+
+  // A press ends wherever the pointer is released, which can be off the toast. Listening in the
+  // capture phase hears the release even when page code stops it from bubbling. A context menu can
+  // swallow the release (macOS opens it on press), so opening one ends the press too.
+  @Listen('pointerup', { target: 'document', capture: true })
+  @Listen('pointercancel', { target: 'document', capture: true })
+  @Listen('contextmenu', { target: 'document', capture: true })
+  handlePointerRelease() {
+    if (!this.isPressed) return;
+    this.isPressed = false;
+    this.syncDismissTimer();
   }
 
   /**
@@ -116,6 +149,9 @@ export class PdsToast {
    */
   @Method()
   async dismiss(): Promise<void> {
+    // Stop the auto-dismiss timer, so it can't dismiss the toast a second time during the animation
+    this.cleanup();
+
     // Start the animation out
     this.isAnimatingOut = true;
 
@@ -170,16 +206,73 @@ export class PdsToast {
   }
 
   private cleanup(): void {
-    if (this.dismissTimer) {
+    if (this.dismissTimer !== undefined) {
       window.clearTimeout(this.dismissTimer);
       this.dismissTimer = undefined;
     }
+    this.remainingMs = undefined;
   }
 
   private startDismissTimer(): void {
+    this.remainingMs = this.duration;
+    this.syncDismissTimer();
+  }
+
+  // Touch has no hover: a finger's enter and leave only bracket a press, which the press pause covers.
+  private handlePointerEnter = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
+    this.isHovered = true;
+    this.syncDismissTimer();
+  };
+
+  private handlePointerLeave = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
+    this.isHovered = false;
+    this.syncDismissTimer();
+  };
+
+  private handlePointerDown = () => {
+    this.isPressed = true;
+    this.syncDismissTimer();
+  };
+
+  private handleFocusIn = () => {
+    this.hasFocus = true;
+    this.syncDismissTimer();
+  };
+
+  private handleFocusOut = (event: FocusEvent) => {
+    // Focus moving between the message and the dismiss button stays inside the toast.
+    if (containsComposed(this.el, event.relatedTarget as Node | null)) return;
+    // The window losing focus fires focusout with no relatedTarget but leaves focus on the toast;
+    // focusin fires again when the window gets focus back.
+    if (event.relatedTarget === null && containsComposed(this.el, document.activeElement)) return;
+    this.hasFocus = false;
+    this.syncDismissTimer();
+  };
+
+  private isTimerPaused(): boolean {
+    return this.isHovered || this.isPressed || this.hasFocus || (typeof document !== 'undefined' && document.hidden);
+  }
+
+  /** Runs or pauses the auto-dismiss timer to match whether the toast is paused. */
+  private syncDismissTimer(): void {
+    if (this.remainingMs === undefined) return;
+
+    if (this.isTimerPaused()) {
+      if (this.dismissTimer === undefined) return;
+      window.clearTimeout(this.dismissTimer);
+      this.dismissTimer = undefined;
+      this.remainingMs = Math.max(0, this.remainingMs - (Date.now() - this.timerStartedAt));
+      return;
+    }
+
+    if (this.dismissTimer !== undefined) return;
+    this.timerStartedAt = Date.now();
     this.dismissTimer = window.setTimeout(() => {
+      this.dismissTimer = undefined;
       this.dismiss();
-    }, this.duration);
+    }, this.remainingMs);
   }
 
   private renderIcon() {
@@ -207,7 +300,12 @@ export class PdsToast {
     const severity = this.severityText();
 
     return (
-      <Host hidden={!this.isVisible}>
+      <Host
+        hidden={!this.isVisible}
+        onFocusin={this.handleFocusIn}
+        onFocusout={this.handleFocusOut}
+      >
+        {/* Pointer listeners sit on the drawn toast, not the host, which spans the width of its container. */}
         <div
           class={{
             'pds-toast': true,
@@ -216,6 +314,9 @@ export class PdsToast {
           }}
           role="alert"
           aria-live="polite"
+          onPointerEnter={this.handlePointerEnter}
+          onPointerLeave={this.handlePointerLeave}
+          onPointerDown={this.handlePointerDown}
         >
           {this.renderIcon()}
 

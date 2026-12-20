@@ -3078,7 +3078,7 @@ export namespace Components {
          */
         "dismissible": boolean;
         /**
-          * The duration in milliseconds to show the toast before auto-dismissing. Set to 0 to disable auto-dismiss.
+          * The duration in milliseconds to show the toast before auto-dismissing. The timer pauses while the toast is hovered, pressed or focused, or the page is hidden. Set to 0 to disable auto-dismiss.
           * @default 4500
          */
         "duration": number;
@@ -7267,7 +7267,7 @@ declare namespace LocalJSX {
          */
         "dismissible"?: boolean;
         /**
-          * The duration in milliseconds to show the toast before auto-dismissing. Set to 0 to disable auto-dismiss.
+          * The duration in milliseconds to show the toast before auto-dismissing. The timer pauses while the toast is hovered, pressed or focused, or the page is hidden. Set to 0 to disable auto-dismiss.
           * @default 4500
          */
         "duration"?: number;

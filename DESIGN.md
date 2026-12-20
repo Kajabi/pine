@@ -341,7 +341,7 @@ components:
   pds-toast:
     surface: "{color.primary}"
     text: "{color.text.primary}"
-    danger: "{color.danger}"
+    danger: { surface: "{color.danger}", text: "{color.white}" }   # white in both themes, as on the destructive button
     radius: "{border-radius.full}"
     elevation: "{box-shadow.@}"
     transition: "{motion.duration.slow} {motion.easing.in-out}"
