@@ -1,5 +1,7 @@
 :host {
   --loader-color: var(--pine-color-primary);
+  // A faint ring of the spinner's own color, so the track follows the theme and any fill the loader sits on.
+  --loader-track-color: color-mix(in srgb, currentColor 25%, transparent);
   align-items: center;
   display: flex;
   flex-direction: column;
@@ -22,15 +24,34 @@
 
 // Default Loader
 .pds-loader--spinner svg {
-  --number-spinner-timing: 2s;
-  --number-spinner-path-timing: 1.5s;
+  --number-spinner-timing: 0.8s;
 
   animation: rotate var(--number-spinner-timing) linear infinite;
   color: var(--loader-color);
+
+  // Slowed rather than stopped: a still ring would stop showing that work is in progress.
+  @media (prefers-reduced-motion: reduce) {
+    --number-spinner-timing: 2s;
+  }
 }
 
-.pds-loader__spinner-path {
-  stroke-width: 8px;
+// A tenth of the spinner's size, up to 4px: 2px in a 20px button, 4px in a large loader. The stroke is measured in
+// screen pixels rather than viewBox units, so the cap holds at any size; r=90 leaves room for the widest stroke.
+.pds-loader__track,
+.pds-loader__indicator {
+  stroke-width: min(calc(var(--sizing-spinner, 48px) * 0.1), 4px);
+  vector-effect: non-scaling-stroke;
+}
+
+.pds-loader__track {
+  stroke: var(--loader-track-color);
+}
+
+.pds-loader__indicator {
+  // A quarter of the circle, then the rest. A non-scaling stroke dashes in screen pixels too, so the lengths come
+  // from the size: the r=90 circle in the 200-unit viewBox is 0.9π times the size around.
+  stroke: currentColor;
+  stroke-dasharray: calc(var(--sizing-spinner, 48px) * 0.7069) calc(var(--sizing-spinner, 48px) * 2.1206);
 }
 
 @keyframes rotate {
@@ -59,7 +80,7 @@
   position: relative;
 
   span {
-    background-color: var(--pine-color-border-hover);
+    background-color: var(--pine-color-text-tertiary);
     block-size: 6px;
     border-radius: var(--pine-border-radius-full);
     inline-size: 6px;
