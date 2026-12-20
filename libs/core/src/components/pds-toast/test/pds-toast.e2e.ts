@@ -324,13 +324,50 @@ describe('pds-toast auto-dismiss pause', () => {
   it('stays while the pointer rests on it, and dismisses after the pointer leaves', async () => {
     const { page, element, dismissEvent } = await setup();
 
-    await element.hover();
+    // Hover the drawn toast: the host's center is in the empty space beside it.
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
     await new Promise((resolve) => setTimeout(resolve, 2500));
     expect(dismissEvent).toHaveReceivedEventTimes(0);
     expect(await element.isVisible()).toBe(true);
 
     // The toast sits at the top of the 800x600 viewport; move to empty space below it.
     await page.mouse.move(400, 500);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('dismisses while the pointer rests in the empty space beside it', async () => {
+    const { page, element, dismissEvent } = await setup();
+    const toast = await page.evaluate(() => {
+      const rect = document.querySelector('pds-toast')!.shadowRoot!.querySelector('.pds-toast')!.getBoundingClientRect();
+      return { right: rect.right, y: rect.top + rect.height / 2 };
+    });
+    const host = (await (await page.$('pds-toast'))!.boundingBox())!;
+    const x = toast.right + 40;
+    // The point is on the host, which spans the viewport, but outside the drawn toast.
+    expect(x).toBeLessThan(host.x + host.width);
+
+    await page.mouse.move(x, toast.y);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('dismisses after a press is released, even when page code stops the release from bubbling', async () => {
+    const { page, element, dismissEvent } = await setup();
+    // On the root element, the release stops before it reaches document, wherever it lands.
+    await page.evaluate(() => document.documentElement.addEventListener('pointerup', (event) => event.stopPropagation()));
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+
+    await page.mouse.move(box.x + 30, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(400, 500);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+
+    await page.mouse.up();
     await waitForDismiss(dismissEvent);
     await page.waitForChanges();
     expect(await element.isVisible()).toBe(false);

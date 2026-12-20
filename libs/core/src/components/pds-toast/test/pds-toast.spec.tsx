@@ -340,13 +340,20 @@ describe('pds-toast', () => {
         Object.assign(event, init);
         page.root!.dispatchEvent(event);
       };
-      return { page, component, dismiss, fire };
+      // The pointer listeners sit on the drawn toast inside the shadow root, not on the host.
+      const firePointer = (type: string, init: Record<string, unknown> = {}) => {
+        const event = new Event(type, { bubbles: true });
+        Object.assign(event, init);
+        page.root!.shadowRoot!.querySelector('.pds-toast')!.dispatchEvent(event);
+      };
+      return { page, component, dismiss, fire, firePointer };
     };
 
     afterEach(() => {
       jest.restoreAllMocks();
       jest.useRealTimers();
       delete (document as { hidden?: boolean }).hidden;
+      delete (document as { activeElement?: Element }).activeElement;
     });
 
     it('dismisses when the duration runs out', async () => {
@@ -358,19 +365,19 @@ describe('pds-toast', () => {
     });
 
     it('stays while the pointer is over it', async () => {
-      const { dismiss, fire } = await setup();
+      const { dismiss, firePointer } = await setup();
       jest.advanceTimersByTime(400);
-      fire('pointerenter', { pointerType: 'mouse' });
+      firePointer('pointerenter', { pointerType: 'mouse' });
       jest.advanceTimersByTime(5000);
       expect(dismiss).not.toHaveBeenCalled();
     });
 
     it('resumes with the time that was left when the pointer leaves', async () => {
-      const { dismiss, fire } = await setup();
+      const { dismiss, firePointer } = await setup();
       jest.advanceTimersByTime(400);
-      fire('pointerenter', { pointerType: 'mouse' });
+      firePointer('pointerenter', { pointerType: 'mouse' });
       jest.advanceTimersByTime(5000);
-      fire('pointerleave', { pointerType: 'mouse' });
+      firePointer('pointerleave', { pointerType: 'mouse' });
       jest.advanceTimersByTime(599);
       expect(dismiss).not.toHaveBeenCalled();
       jest.advanceTimersByTime(1);
@@ -378,9 +385,9 @@ describe('pds-toast', () => {
     });
 
     it('stays while a pointer is pressed on it, and resumes when it is released anywhere', async () => {
-      const { dismiss, fire } = await setup();
+      const { dismiss, firePointer } = await setup();
       jest.advanceTimersByTime(400);
-      fire('pointerdown', { pointerType: 'touch' });
+      firePointer('pointerdown', { pointerType: 'touch' });
       jest.advanceTimersByTime(5000);
       expect(dismiss).not.toHaveBeenCalled();
       // The release lands off the toast, so it reaches the document, not the toast.
@@ -392,8 +399,8 @@ describe('pds-toast', () => {
     });
 
     it('resumes when a press is cancelled', async () => {
-      const { dismiss, fire } = await setup();
-      fire('pointerdown', { pointerType: 'touch' });
+      const { dismiss, firePointer } = await setup();
+      firePointer('pointerdown', { pointerType: 'touch' });
       jest.advanceTimersByTime(5000);
       document.dispatchEvent(new Event('pointercancel'));
       jest.advanceTimersByTime(1000);
@@ -401,10 +408,10 @@ describe('pds-toast', () => {
     });
 
     it('does not treat a touch as hover, so a tap leaves no pause behind', async () => {
-      const { dismiss, fire } = await setup();
+      const { dismiss, firePointer } = await setup();
       // A tap: enter, down, up, then leave. If the leave never came, the enter alone mustn't pause the toast.
-      fire('pointerenter', { pointerType: 'touch' });
-      fire('pointerdown', { pointerType: 'touch' });
+      firePointer('pointerenter', { pointerType: 'touch' });
+      firePointer('pointerdown', { pointerType: 'touch' });
       document.dispatchEvent(new Event('pointerup'));
       jest.advanceTimersByTime(1000);
       expect(dismiss).toHaveBeenCalledTimes(1);
@@ -430,11 +437,50 @@ describe('pds-toast', () => {
       expect(dismiss).not.toHaveBeenCalled();
     });
 
-    it('stays paused until both the pointer and focus have left', async () => {
+    it('does not pause for a pointer on the host beside the drawn toast', async () => {
       const { dismiss, fire } = await setup();
+      // The host spans its container's width; enter and press on it outside the drawn toast.
       fire('pointerenter', { pointerType: 'mouse' });
+      fire('pointerdown', { pointerType: 'mouse' });
+      jest.advanceTimersByTime(1000);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes when a context menu opens during a press, which can swallow the release', async () => {
+      const { dismiss, firePointer } = await setup();
+      jest.advanceTimersByTime(400);
+      firePointer('pointerdown', { pointerType: 'mouse', button: 2 });
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+      document.dispatchEvent(new Event('contextmenu'));
+      jest.advanceTimersByTime(599);
+      expect(dismiss).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays paused when the window loses focus while focus is inside it', async () => {
+      const { page, dismiss, fire } = await setup();
       fire('focusin');
-      fire('pointerleave', { pointerType: 'mouse' });
+      // Switching apps fires focusout with no relatedTarget, but the toast keeps focus.
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => page.root });
+      fire('focusout', { relatedTarget: null });
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      // Back in the window, focusin fires again; then focus moves off the toast.
+      fire('focusin');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => document.body });
+      fire('focusout', { relatedTarget: null });
+      jest.advanceTimersByTime(1000);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays paused until both the pointer and focus have left', async () => {
+      const { dismiss, fire, firePointer } = await setup();
+      firePointer('pointerenter', { pointerType: 'mouse' });
+      fire('focusin');
+      firePointer('pointerleave', { pointerType: 'mouse' });
       jest.advanceTimersByTime(5000);
       expect(dismiss).not.toHaveBeenCalled();
       fire('focusout', { relatedTarget: null });
@@ -481,10 +527,10 @@ describe('pds-toast', () => {
     });
 
     it('does not start a timer when the pointer leaves a toast with duration 0', async () => {
-      const { component, dismiss, fire } = await setup();
+      const { component, dismiss, firePointer } = await setup();
       component.duration = 0;
-      fire('pointerenter', { pointerType: 'mouse' });
-      fire('pointerleave', { pointerType: 'mouse' });
+      firePointer('pointerenter', { pointerType: 'mouse' });
+      firePointer('pointerleave', { pointerType: 'mouse' });
       jest.advanceTimersByTime(5000);
       expect(dismiss).not.toHaveBeenCalled();
     });
