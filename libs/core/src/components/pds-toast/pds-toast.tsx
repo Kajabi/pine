@@ -124,16 +124,19 @@ export class PdsToast {
     }
   }
 
-  // The auto-dismiss timer pauses while the page is hidden, and while a pointer or focus
-  // is on the toast (see the host listeners in render), then resumes with the time that was left.
+  // The auto-dismiss timer pauses while the page is hidden, while a pointer is on the drawn toast
+  // and while focus is inside it (see the listeners in render), then resumes with the time that was left.
   @Listen('visibilitychange', { target: 'document' })
   handleVisibilityChange() {
     this.syncDismissTimer();
   }
 
-  // A press ends wherever the pointer is released, which can be off the toast.
-  @Listen('pointerup', { target: 'document' })
-  @Listen('pointercancel', { target: 'document' })
+  // A press ends wherever the pointer is released, which can be off the toast. Listening in the
+  // capture phase hears the release even when page code stops it from bubbling. A context menu can
+  // swallow the release (macOS opens it on press), so opening one ends the press too.
+  @Listen('pointerup', { target: 'document', capture: true })
+  @Listen('pointercancel', { target: 'document', capture: true })
+  @Listen('contextmenu', { target: 'document', capture: true })
   handlePointerRelease() {
     if (!this.isPressed) return;
     this.isPressed = false;
@@ -241,6 +244,9 @@ export class PdsToast {
   private handleFocusOut = (event: FocusEvent) => {
     // Focus moving between the message and the dismiss button stays inside the toast.
     if (containsComposed(this.el, event.relatedTarget as Node | null)) return;
+    // The window losing focus fires focusout with no relatedTarget but leaves focus on the toast;
+    // focusin fires again when the window gets focus back.
+    if (event.relatedTarget === null && containsComposed(this.el, document.activeElement)) return;
     this.hasFocus = false;
     this.syncDismissTimer();
   };
@@ -296,12 +302,10 @@ export class PdsToast {
     return (
       <Host
         hidden={!this.isVisible}
-        onPointerEnter={this.handlePointerEnter}
-        onPointerLeave={this.handlePointerLeave}
-        onPointerDown={this.handlePointerDown}
         onFocusin={this.handleFocusIn}
         onFocusout={this.handleFocusOut}
       >
+        {/* Pointer listeners sit on the drawn toast, not the host, which spans the width of its container. */}
         <div
           class={{
             'pds-toast': true,
@@ -310,6 +314,9 @@ export class PdsToast {
           }}
           role="alert"
           aria-live="polite"
+          onPointerEnter={this.handlePointerEnter}
+          onPointerLeave={this.handlePointerLeave}
+          onPointerDown={this.handlePointerDown}
         >
           {this.renderIcon()}
 
