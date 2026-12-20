@@ -99,7 +99,7 @@ $pds-chip-sentiment-hover: (
   // shrink it would squeeze into an oval; hold its size like the other flex rows.
   flex-shrink: 0;
   height: var(--pine-dimension-xs);
-  margin-inline-end: var(--pine-dimension-2xs);
+  margin-inline-end: calc(var(--pine-dimension-2xs) + var(--pine-dimension-025));
   width: var(--pine-dimension-xs);
 }
 
