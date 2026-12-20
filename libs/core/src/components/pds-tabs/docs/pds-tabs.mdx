@@ -38,6 +38,7 @@ Keyboard support in panel mode:
 - `Tab` moves focus to the selected tab. The other tabs are left out of the Tab order.
 - `Left Arrow` and `Right Arrow` select the previous or next tab and show its panel, wrapping from the last tab to the first and back.
 - `Home` and `End` select the first and last tab.
+- The arrow keys, `Home` and `End` skip disabled tabs, so they never show a disabled tab's panel.
 - `Tab` from the selected tab moves focus to its panel, then into the panel's content.
 
 In navigation mode, each tab is a link: `Tab` moves between the links, `Enter` follows one, and the arrow keys do nothing.
@@ -248,7 +249,7 @@ Add `nav` to `pds-tabs` when each tab opens its own page. The tabs render as lin
 
 ### Disabled
 
-Individual tabs can be disabled using the `disabled` prop. Disabled tabs cannot be clicked or focused and are visually styled to indicate their disabled state. The arrow keys don't skip a disabled tab, though: they select it and show its panel, while focus stays on the tab the reader moved from.
+Individual tabs can be disabled using the `disabled` prop. Disabled tabs cannot be clicked or focused and are visually styled to indicate their disabled state. The arrow keys, `Home` and `End` skip them, so they never show a disabled tab's panel.
 
 <DocCanvas mdxSource={{
   react: `
