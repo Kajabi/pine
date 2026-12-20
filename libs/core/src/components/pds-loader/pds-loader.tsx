@@ -114,7 +114,8 @@ export class PdsLoader {
     return this.resolveSize() ?? PRESET_SIZES.md;
   }
 
-  private getSvgStyle = () => {
+  // Set on the spinner's container rather than the SVG, so the stroke can measure it in container units.
+  private getSpinnerStyle = () => {
     if (this.size !== undefined) {
       return {
         height: this.loaderSize(),
@@ -136,25 +137,10 @@ export class PdsLoader {
     return (
       <Host class={hostClass} {...hostAttributes}>
         {this.variant === 'spinner' && (
-          <div class="pds-loader--spinner">
-            <svg style={this.getSvgStyle()} viewBox="0 0 200 200" fill="none" part="loader-svg">
-              <defs>
-                <linearGradient id="spinner-secondHalf">
-                  <stop offset="0%" stop-opacity="0" stop-color="currentColor" />
-                  <stop offset="100%" stop-opacity="0.5" stop-color="currentColor" />
-                </linearGradient>
-                <linearGradient id="spinner-firstHalf">
-                  <stop offset="0%" stop-opacity="1" stop-color="currentColor" />
-                  <stop offset="100%" stop-opacity="0.5" stop-color="currentColor" />
-                </linearGradient>
-              </defs>
-
-              <g class="pds-loader__spinner-path">
-                <path stroke="url(#spinner-secondHalf)" d="M 4 100 A 96 96 0 0 1 196 100" />
-                <path stroke="url(#spinner-firstHalf)" d="M 196 100 A 96 96 0 0 1 4 100" />
-
-                <path stroke="currentColor" stroke-linecap="round" d="M 4 100 A 96 96 0 0 1 4 98" />
-              </g>
+          <div class="pds-loader--spinner" style={this.getSpinnerStyle()}>
+            <svg viewBox="0 0 200 200" fill="none" part="loader-svg">
+              <circle class="pds-loader__track" cx="100" cy="100" r="90" />
+              <circle class="pds-loader__indicator" cx="100" cy="100" r="90" stroke-linecap="round" />
             </svg>
           </div>
         )}

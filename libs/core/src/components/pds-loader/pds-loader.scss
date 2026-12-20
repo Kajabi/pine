@@ -1,5 +1,7 @@
 :host {
   --loader-color: var(--pine-color-primary);
+  // A faint ring of the spinner's own color, so the track follows the theme and any fill the loader sits on.
+  --loader-track-color: color-mix(in srgb, currentColor 25%, transparent);
   align-items: center;
   display: flex;
   flex-direction: column;
@@ -21,16 +23,46 @@
 }
 
 // Default Loader
+// A container, so the stroke can size itself from the spinner's rendered width whatever unit `size` is in.
+// aspect-ratio keeps it square when a percentage height has nothing to resolve against.
+.pds-loader--spinner {
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
 .pds-loader--spinner svg {
-  --number-spinner-timing: 2s;
-  --number-spinner-path-timing: 1.5s;
+  --number-spinner-timing: 0.8s;
 
   animation: rotate var(--number-spinner-timing) linear infinite;
   color: var(--loader-color);
+  display: block;
+  height: 100%;
+  width: 100%;
+
+  // Slowed rather than stopped: a still ring would stop showing that work is in progress.
+  @media (prefers-reduced-motion: reduce) {
+    --number-spinner-timing: 2s;
+  }
 }
 
-.pds-loader__spinner-path {
-  stroke-width: 8px;
+// A tenth of the spinner's size, up to 4px: 2px in a 20px button, 4px in a large loader. 1cqi is 1% of the
+// spinner's width. The stroke is measured in screen pixels rather than viewBox units, so the cap holds at any size;
+// r=90 leaves room for the widest stroke.
+.pds-loader__track,
+.pds-loader__indicator {
+  stroke-width: min(10cqi, 4px);
+  vector-effect: non-scaling-stroke;
+}
+
+.pds-loader__track {
+  stroke: var(--loader-track-color);
+}
+
+.pds-loader__indicator {
+  // A quarter of the circle, then the rest. A non-scaling stroke dashes in screen pixels too, so the lengths come
+  // from the size: the r=90 circle in the 200-unit viewBox is 0.9π times the size around, or 282.74cqi.
+  stroke: currentColor;
+  stroke-dasharray: 70.69cqi 212.06cqi;
 }
 
 @keyframes rotate {
@@ -59,7 +91,7 @@
   position: relative;
 
   span {
-    background-color: var(--pine-color-border-hover);
+    background-color: var(--pine-color-text-tertiary);
     block-size: 6px;
     border-radius: var(--pine-border-radius-full);
     inline-size: 6px;
