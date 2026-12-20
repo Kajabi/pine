@@ -379,27 +379,85 @@ describe('pds-toast auto-dismiss pause', () => {
 });
 
 describe('pds-toast dismiss button', () => {
-  it('has a hit area of at least 44 by 44 pixels around its 16px icon', async () => {
-    const page = await newE2EPage();
-    await page.setContent('<pds-toast component-id="test-toast" duration="0">Saved</pds-toast>');
-    await waitForSlideIn(page);
+  // The link ends right where the gap before the dismiss button starts.
+  const MESSAGE = 'Your changes were saved to the shared workspace. <a href="#undo">Undo</a>';
 
-    const { size, hits } = await page.evaluate(() => {
+  const measure = async (width: number) => {
+    const page = await newE2EPage();
+    await page.setViewport({ width, height: 600 });
+    // No body margin: on a narrow screen the toast is 100vw wide, and the margin would push its end off-screen.
+    await page.setContent(`<style>body { margin: 0; }</style><pds-toast component-id="test-toast" duration="0">${MESSAGE}</pds-toast>`);
+    await waitForSlideIn(page);
+    const geometry = await page.evaluate(() => {
       const root = document.querySelector('pds-toast')!.shadowRoot!;
+      const toast = root.querySelector('.pds-toast')!.getBoundingClientRect();
       const button = root.querySelector('.pds-toast__button')!;
-      const rect = button.getBoundingClientRect();
-      const x = rect.x + rect.width / 2;
-      const y = rect.y + rect.height / 2;
-      // Just inside each corner of a 44px square centered on the button.
-      const corners = [[-21.5, -21.5], [21.5, -21.5], [-21.5, 21.5], [21.5, 21.5]];
+      const icon = button.getBoundingClientRect();
+      const link = document.querySelector('pds-toast a')!;
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const linkEnd = range.getBoundingClientRect().right;
+      // Walk out from the icon's center to find where the button's hit area starts and ends.
+      // Over the icon itself, the hit lands on the pds-icon inside the button.
+      const hits = (x: number, y: number) => {
+        const el = root.elementFromPoint(x, y);
+        return !!el && (el === button || button.contains(el));
+      };
+      const x = icon.left + icon.width / 2;
+      const y = icon.top + icon.height / 2;
+      let start = x;
+      while (hits(start - 1, y)) start -= 1;
+      let end = x;
+      while (hits(end + 1, y)) end += 1;
+      let top = y;
+      while (hits(x, top - 1)) top -= 1;
+      let bottom = y;
+      while (hits(x, bottom + 1)) bottom += 1;
+      // The last pixel hit sits one short of each far edge.
+      end += 1;
+      bottom += 1;
       return {
-        size: [rect.width, rect.height],
-        hits: corners.map(([dx, dy]) => root.elementFromPoint(x + dx, y + dy) === button),
+        icon: [icon.width, icon.height],
+        target: [end - start, bottom - top],
+        insideToast: start >= toast.left && end <= toast.right && top >= toast.top && bottom <= toast.bottom,
+        clearOfLink: start >= linkEnd,
       };
     });
+    return { page, geometry };
+  };
 
-    expect(size).toEqual([16, 16]);
-    expect(hits).toEqual([true, true, true, true]);
+  it('has a 44px-wide hit area the toast\'s full height on a wide screen, inside the toast and clear of the message', async () => {
+    const { geometry } = await measure(1280);
+    expect(geometry).toEqual({ icon: [16, 16], target: [44, 52], insideToast: true, clearOfLink: true });
+  });
+
+  it('keeps the hit area inside the toast and clear of the message on a narrow screen', async () => {
+    const { geometry } = await measure(375);
+    expect(geometry).toEqual({ icon: [16, 16], target: [32, 36], insideToast: true, clearOfLink: true });
+  });
+
+  it('activates the link, not the dismiss button, on a click on the link\'s last character', async () => {
+    const { page } = await measure(1280);
+    const element = await page.find('pds-toast');
+    const dismissEvent = await element.spyOnEvent('pdsToastDismissed');
+    const point = await page.evaluate(() => {
+      const link = document.querySelector('pds-toast a')!;
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        (window as unknown as { linkClicked: boolean }).linkClicked = true;
+      });
+      const range = document.createRange();
+      range.setStart(link.firstChild!, link.textContent!.length - 1);
+      range.setEnd(link.firstChild!, link.textContent!.length);
+      const last = range.getBoundingClientRect();
+      return { x: last.right - 1, y: last.top + last.height / 2 };
+    });
+
+    await page.mouse.click(point.x, point.y);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(await page.evaluate(() => (window as unknown as { linkClicked?: boolean }).linkClicked)).toBe(true);
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
   });
 });
 
