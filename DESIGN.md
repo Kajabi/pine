@@ -490,7 +490,9 @@ component tokens from `@kajabi-ui/styles`, whose dark values rely on
   has `aria-label`, `aria-labelledby` or `tabindex`. Give it an `aria-label` only
   when the icon carries meaning alone.
 - Respect `prefers-reduced-motion` — motion durations auto-zero; don't
-  reintroduce animation that ignores the preference.
+  reintroduce animation that ignores the preference. The one exception is
+  `pds-loader`'s spinner, which slows to one turn every 2s instead of stopping,
+  because a still ring stops showing that work is in progress.
 
 ## Do's and Don'ts
 

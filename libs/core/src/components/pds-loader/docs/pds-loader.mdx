@@ -31,6 +31,7 @@ Loaders signal that an operation is in progress via an animated spinner or typin
 ### Accessibility
 
 - Put specific text in the `label` slot, such as `<span slot="label">Saving profile…</span>`. It replaces the default "Loading..." and stays available to screen readers when `show-label` is off. Text outside the `label` slot isn't shown or read.
+- When someone has asked their system for reduced motion, the spinner slows to one turn every 2 seconds instead of stopping. A still ring would no longer show that work is in progress.
 - `pds-loader` sets no `role`. If your target screen readers don't announce the loader, announce the start and the end of the task yourself in a `role="status"` region that stays on the page. For more about live regions, see [MDN's article](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/ARIA_Live_Regions).
 
 ## Properties
