@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/hit-area' as *;
+
 :host {
   // Context link colors for slotted pds-link components (default variant)
   --pds-context-link-color: var(--pine-alert-color-link);
@@ -94,6 +96,9 @@
 }
 
 .pds-alert__dismiss {
+  // Draws 20px; the target is 24px, and 44px on touch, which the alert's padding has room for.
+  @include hit-area($coarse: var(--pine-dimension-550));
+
   align-items: center;
   background: none;
   border: 0;
