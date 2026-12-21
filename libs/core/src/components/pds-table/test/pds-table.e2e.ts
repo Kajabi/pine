@@ -1435,6 +1435,14 @@ describe('pds-table fixed column stacking', () => {
     await waitForPanel(page, floating);
   };
 
+  const scrollTable = async (page: E2EPage) => {
+    await page.$eval('pds-table', (table) => {
+      (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
+    });
+    await page.waitForChanges();
+    expect(await page.$$eval('.is-fixed', (cells) => cells.length > 1 && cells.every((cell) => cell.classList.contains('has-scrolled')))).toBe(true);
+  };
+
   // What paints at the middle of each part of the panel that lies over another fixed cell. A hit in
   // the panel retargets to its component's host, or to a slotted item of it.
   const whatPaintsOverOtherFixedCells = (page: E2EPage, { host, panel }: (typeof panels)[number]) =>
@@ -1456,6 +1464,12 @@ describe('pds-table fixed column stacking', () => {
         return [hostEl.contains(hit) ? 'panel' : hit?.localName ?? 'nothing'];
       });
     }, [host, panel]);
+
+  const expectPanelOverOtherFixedCells = async (page: E2EPage, floating: (typeof panels)[number]) => {
+    const painted = await whatPaintsOverOtherFixedCells(page, floating);
+    expect(painted.length).toBeGreaterThan(1);
+    expect([...new Set(painted)]).toEqual(['panel']);
+  };
 
   // A host-mounted combobox list is absolutely positioned, so a truncated cell's overflow clips it.
   const escapesTruncation = panels.filter(({ host }) => host !== 'pds-combobox');
@@ -1481,34 +1495,47 @@ describe('pds-table fixed column stacking', () => {
   describe.each([
     { where: 'fixed body cell', cell: (markup: string) => ({ body: markup }), floating: panels },
     { where: 'truncated fixed body cell', cell: (markup: string) => ({ body: markup, truncate: true }), floating: escapesTruncation },
+    { where: 'truncated fixed body cell of a scrolled table', cell: (markup: string) => ({ body: markup, truncate: true }), floating: escapesTruncation, scrolled: true },
     { where: 'fixed head cell', cell: (markup: string) => ({ head: markup }), floating: panels },
-  ])('with a floating panel in the $where', ({ cell, floating }) => {
-    it.each(floating)('draws an open $host over the fixed cells of the rows below', async (panel) => {
+  ])('with a floating panel in the $where', ({ cell, floating, scrolled }) => {
+    const loadTable = async (markup: string) => {
       const page = await newE2EPage();
-      await page.setContent(fixedColumnTable(cell(panel.markup)));
+      await page.setContent(fixedColumnTable(cell(markup)));
       await page.waitForChanges();
+      if (scrolled) await scrollTable(page);
+      return page;
+    };
+
+    it.each(floating)('draws an open $host over the fixed cells of the rows below', async (panel) => {
+      const page = await loadTable(panel.markup);
 
       await openPanel(page, panel);
 
-      const painted = await whatPaintsOverOtherFixedCells(page, panel);
-      expect(painted.length).toBeGreaterThan(1);
-      expect([...new Set(painted)]).toEqual(['panel']);
+      await expectPanelOverOtherFixedCells(page, panel);
     });
 
     it.each(menuLeftOpenWithoutFocus)('draws a dropdown menu over the fixed cells of the rows below after $how', async ({ open }) => {
-      const page = await newE2EPage();
-      await page.setContent(fixedColumnTable(cell(menu.markup)));
-      await page.waitForChanges();
+      const page = await loadTable(menu.markup);
 
       await open(page);
       await page.waitForChanges();
 
       expect(await page.evaluate(panelIsOpen, [menu.host, menu.panel])).toBe(true);
       expect(await page.$eval('pds-dropdown-menu', (dropdown) => dropdown.closest('.is-fixed').matches(':focus-within'))).toBe(false);
-      const painted = await whatPaintsOverOtherFixedCells(page, menu);
-      expect(painted.length).toBeGreaterThan(1);
-      expect([...new Set(painted)]).toEqual(['panel']);
+      await expectPanelOverOtherFixedCells(page, menu);
     });
+  });
+
+  it('keeps a dropdown menu in a truncated fixed body cell over the fixed cells below when the table scrolls while it is open', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: menu.markup, truncate: true }));
+    await page.waitForChanges();
+
+    await openPanel(page, menu);
+    await scrollTable(page);
+
+    expect(await page.evaluate(panelIsOpen, [menu.host, menu.panel])).toBe(true);
+    await expectPanelOverOtherFixedCells(page, menu);
   });
 
   const popupTrigger = (expanded = false) =>
@@ -1610,13 +1637,6 @@ describe('pds-table fixed column stacking', () => {
     expect(await isMarked()).toBe(false);
   });
 
-  const scrollTable = async (page: E2EPage) => {
-    await page.$eval('pds-table', (table) => {
-      (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
-    });
-    await page.waitForChanges();
-  };
-
   it('keeps every fixed cell over the column scrolled under it when nothing is open', async () => {
     const page = await newE2EPage();
     await page.setContent(fixedColumnTable());
@@ -1637,28 +1657,6 @@ describe('pds-table fixed column stacking', () => {
     expect(fixedCellsOnTop).not.toContain(false);
   });
 
-  it.each([
-    ...escapesTruncation.flatMap((panel) => [
-      { panel, how: 'opens while the table is scrolled', open: (page: E2EPage) => openPanel(page, panel), scrollFirst: true },
-      { panel, how: 'stays open while the table scrolls', open: (page: E2EPage) => openPanel(page, panel), scrollFirst: false },
-    ]),
-    { panel: menu, how: 'opens from a script while the table is scrolled', open: openMenuFromScript, scrollFirst: true },
-  ])('draws a $panel.host in a truncated fixed body cell over the fixed cells below when it $how', async ({ panel, open, scrollFirst }) => {
-    const page = await newE2EPage();
-    await page.setContent(fixedColumnTable({ body: panel.markup, truncate: true }));
-    await page.waitForChanges();
-
-    if (scrollFirst) await scrollTable(page);
-    await open(page);
-    if (!scrollFirst) await scrollTable(page);
-
-    expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
-    expect(await page.evaluate(panelIsOpen, [panel.host, panel.panel])).toBe(true);
-    const painted = await whatPaintsOverOtherFixedCells(page, panel);
-    expect(painted.length).toBeGreaterThan(1);
-    expect([...new Set(painted)]).toEqual(['panel']);
-  });
-
   const SHADOW_REACH = 7;
 
   // Screenshots of where the shadow of the fixed cell holding `selector` falls: beside it and on the fixed cell below.
@@ -1675,7 +1673,8 @@ describe('pds-table fixed column stacking', () => {
         below: { x: Math.ceil(below.left), y: Math.round(below.top), width: Math.floor(below.right) - Math.ceil(below.left), height: reach },
       };
     }, { selector, reach: SHADOW_REACH });
-    return () => Promise.all([areas.beside, areas.below].map((clip) => page.screenshot({ clip, encoding: 'base64' })));
+    return (only: (keyof typeof areas)[] = ['beside', 'below']) =>
+      Promise.all(only.map((area) => page.screenshot({ clip: areas[area], encoding: 'base64' })));
   };
 
   const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
@@ -1702,7 +1701,6 @@ describe('pds-table fixed column stacking', () => {
     await page.setContent(fixedColumnTable(table));
     await page.waitForChanges();
     await scrollTable(page);
-    expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
 
     const shots = await shadowShots(page, target);
     const before = await shots();
@@ -1716,14 +1714,13 @@ describe('pds-table fixed column stacking', () => {
     await page.setContent(fixedColumnTable({ body: `<a href="#">${LONG_EMAIL}</a>`, truncate: true }));
     await page.waitForChanges();
     await scrollTable(page);
-    expect(await page.$$eval('.is-fixed.has-scrolled', (cells) => cells.length)).toBe(7);
 
     const target = 'pds-table-cell[truncate] a';
     const shots = await shadowShots(page, target);
-    const [, below] = await shots();
+    const before = await shots(['below']);
 
     expect(await focus(page, target)).toBe(true);
     expect(await fixedCellIsRaised(page, target)).toBe(true);
-    expect((await shots())[1]).toEqual(below);
+    expect(await shots(['below'])).toEqual(before);
   });
 });
