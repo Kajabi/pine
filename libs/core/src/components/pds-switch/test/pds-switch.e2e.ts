@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
@@ -473,5 +473,34 @@ describe('pds-switch native change event', () => {
       'pds-switch:true',
       'pds-switch:false',
     ]);
+  });
+});
+
+describe('pds-switch label weight', () => {
+  const labelWeight = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => getComputedStyle(el.shadowRoot.querySelector('label')).fontWeight);
+
+  it('sets option labels in the regular weight', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-switch id="default" component-id="default" label="Remember me"></pds-switch>
+      <pds-switch id="invalid" component-id="invalid" label="Notify me" invalid></pds-switch>
+    `);
+
+    expect(await labelWeight(page, '#default')).toBe('400');
+    expect(await labelWeight(page, '#invalid')).toBe('400');
+  });
+});
+
+describe('pds-switch helper message', () => {
+  it('sits 4px under the label in the small medium type, as on checkbox, radio and pds-input', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-switch component-id="remember" label="Remember me" helper-message="Stay signed in"></pds-switch>');
+
+    const style = await page.$eval('pds-switch', (el) => {
+      const message = getComputedStyle(el.shadowRoot.querySelector('.pds-switch__message'));
+      return { marginTop: message.marginTop, fontSize: message.fontSize, fontWeight: message.fontWeight };
+    });
+    expect(style).toEqual({ marginTop: '4px', fontSize: '12px', fontWeight: '500' });
   });
 });

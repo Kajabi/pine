@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
@@ -803,5 +803,152 @@ describe('pds-checkbox hit area with a hidden label', () => {
     await page.setContent('<pds-checkbox component-id="hidden" label="Select row" hide-label />');
 
     expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
+
+describe('pds-checkbox label weight', () => {
+  const labelWeight = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => getComputedStyle(el.shadowRoot.querySelector('label')).fontWeight);
+
+  it('sets option labels in the regular weight in every state', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-checkbox id="default" component-id="default" label="Lessons"></pds-checkbox>
+      <pds-checkbox id="invalid" component-id="invalid" label="Quizzes" invalid></pds-checkbox>
+      <pds-checkbox id="disabled" component-id="disabled" label="Downloads" disabled></pds-checkbox>
+    `);
+
+    expect(await labelWeight(page, '#default')).toBe('400');
+    expect(await labelWeight(page, '#invalid')).toBe('400');
+    expect(await labelWeight(page, '#disabled')).toBe('400');
+  });
+});
+
+describe('pds-checkbox disabled label', () => {
+  // The label color next to a probe painted with the token, so the test doesn't hard-code the palette.
+  const labelAndToken = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--pine-color-text-label-disabled)';
+      document.body.appendChild(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      return { label: getComputedStyle(el.shadowRoot.querySelector('label')).color, token };
+    });
+
+  it('greys the label with the disabled label color, as radio and switch do', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="archived" label="Archived" disabled></pds-checkbox>');
+
+    const { label, token } = await labelAndToken(page, 'pds-checkbox');
+    expect(label).toBe(token);
+  });
+
+  it('lets disabled win over invalid', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="both" label="Both" disabled invalid error-message="Pick one"></pds-checkbox>');
+
+    const { label, token } = await labelAndToken(page, 'pds-checkbox');
+    expect(label).toBe(token);
+  });
+
+  it('lets disabled win over invalid on the box border and checked fill', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-checkbox id="both" component-id="both" label="Both" disabled invalid checked error-message="Pick one"></pds-checkbox>
+      <pds-checkbox id="unchecked" component-id="unchecked" label="Unchecked" disabled invalid error-message="Pick one"></pds-checkbox>
+    `);
+
+    const style = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      const token = (value: string, prop: 'color' | 'backgroundColor') => {
+        probe.style.color = '';
+        probe.style.backgroundColor = '';
+        probe.style[prop] = value;
+        return getComputedStyle(probe)[prop];
+      };
+      const tokens = {
+        border: token('var(--pine-color-border-disabled)', 'color'),
+        fill: token('var(--pine-color-background-container-disabled)', 'backgroundColor'),
+      };
+      probe.remove();
+      const box = (id: string) => getComputedStyle(document.getElementById(id).shadowRoot.querySelector('input'));
+      return {
+        checked: { border: box('both').borderTopColor, fill: box('both').backgroundColor },
+        unchecked: { border: box('unchecked').borderTopColor },
+        tokens,
+      };
+    });
+
+    expect(style.checked.border).toBe(style.tokens.border);
+    expect(style.checked.fill).toBe(style.tokens.fill);
+    expect(style.unchecked.border).toBe(style.tokens.border);
+  });
+
+  it('keeps an enabled label in the label color', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="on" label="On"></pds-checkbox>');
+
+    const { label, token } = await labelAndToken(page, 'pds-checkbox');
+    expect(label).not.toBe(token);
+  });
+});
+
+describe('pds-checkbox helper message', () => {
+  it('sits 4px under the label in the small medium type, as on radio, switch and pds-input', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="dl" label="Downloads" helper-message="Shown on the course page"></pds-checkbox>');
+
+    const style = await page.$eval('pds-checkbox', (el) => {
+      const message = getComputedStyle(el.shadowRoot.querySelector('.pds-checkbox__message'));
+      return { marginTop: message.marginTop, fontSize: message.fontSize, fontWeight: message.fontWeight };
+    });
+    expect(style).toEqual({ marginTop: '4px', fontSize: '12px', fontWeight: '500' });
+  });
+});
+
+describe('pds-checkbox disabled helper message', () => {
+  const messageAndToken = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--pine-color-text-label-disabled)';
+      document.body.appendChild(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const color = (s: string) => getComputedStyle(el.shadowRoot.querySelector(s)).color;
+      return {
+        helper: color('.pds-checkbox__message:not(.pds-checkbox__message--error)'),
+        error: el.shadowRoot.querySelector('.pds-checkbox__message--error') ? color('.pds-checkbox__message--error') : null,
+        token,
+      };
+    });
+
+  it('greys the helper with the disabled label color', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="archived" label="Archived" helper-message="Hidden from members" disabled></pds-checkbox>');
+
+    const { helper, token } = await messageAndToken(page, 'pds-checkbox');
+    expect(helper).toBe(token);
+  });
+
+  it('greys the label and helper when a disabled fieldset disables the checkbox', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<fieldset disabled><pds-checkbox component-id="fs" label="Archived" helper-message="Hidden from members"></pds-checkbox></fieldset>');
+    await page.waitForChanges();
+
+    const { helper, token } = await messageAndToken(page, 'pds-checkbox');
+    const label = await page.$eval('pds-checkbox', (el) => getComputedStyle(el.shadowRoot.querySelector('label')).color);
+    expect(helper).toBe(token);
+    expect(label).toBe(token);
+  });
+
+  it('keeps the error message color when disabled and invalid', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="both" label="Both" helper-message="Help" disabled invalid error-message="Pick one"></pds-checkbox>');
+
+    const { helper, error, token } = await messageAndToken(page, 'pds-checkbox');
+    expect(helper).toBe(token);
+    expect(error).not.toBe(token);
   });
 });

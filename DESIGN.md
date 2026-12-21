@@ -412,8 +412,10 @@ product chrome. International scripts route to the Noto Sans family automaticall
 The size scale (`tokens.font_size`) is named relative to a **14px base (`100`)**,
 not in rem: a step's name is roughly its pixel value ÷ 14 × 100, so `085` is
 12px. Weights run 400 / 500 / 600 / 700; 500 is the workhorse for emphasis and
-labels. Pair sizes with the line-height scale — `150` (1.5) for body, `125`
-(1.25) for headings and dense UI.
+labels. Option labels on checkbox, radio and switch use regular 400, except
+radio card titles (bordered or with an image), which use 600; field and group
+labels use 500. Pair sizes with the line-height scale — `150` (1.5) for
+body, `125` (1.25) for headings and dense UI.
 
 ## Layout & Spacing
 

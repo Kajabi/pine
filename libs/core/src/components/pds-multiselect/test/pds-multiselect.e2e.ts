@@ -2888,3 +2888,63 @@ describe('multiselect async-url values named by slotted options', () => {
     expect(await offerFetches(page)).toBeGreaterThan(0);
   });
 });
+
+describe('pds-multiselect disabled option', () => {
+  const options = [
+    { id: '1', text: 'Offer', description: '/admin/offers/:id/edit' },
+    { id: '2', text: 'Archived offer', description: '/admin/offers/:id/archive', disabled: true },
+  ];
+
+  const optionStyles = (page: Page) =>
+    page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--pine-color-text-label-disabled)';
+      document.body.appendChild(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const rows = Array.from(document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('.pds-multiselect__option'));
+      return {
+        token,
+        rows: rows.map(row => {
+          const checkbox = row.querySelector('pds-checkbox')!;
+          const chip = checkbox.querySelector('pds-chip');
+          return {
+            opacity: getComputedStyle(row).opacity,
+            label: getComputedStyle(checkbox.shadowRoot!.querySelector('label')!).color,
+            description: getComputedStyle(row.querySelector('.pds-multiselect__option-description')!).color,
+            chipOpacity: chip ? getComputedStyle(chip).opacity : null,
+          };
+        }),
+      };
+    });
+
+  it('dims a disabled option once, greying its label and description without fading the row, as pds-combobox does', async () => {
+    const page = await openWith('', options);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('pds-checkbox')).every(
+        checkbox => !!checkbox.shadowRoot?.querySelector('label')
+      )
+    );
+
+    const { token, rows } = await optionStyles(page);
+    const [enabled, disabled] = rows;
+    expect(disabled.opacity).toBe('1');
+    expect(disabled.label).toBe(token);
+    expect(disabled.description).toBe(token);
+    expect(enabled.label).not.toBe(token);
+    expect(enabled.description).not.toBe(token);
+  });
+
+  it('fades a disabled option chip, which sets its own colors', async () => {
+    const page = await openWith('option-display="chip"', options);
+    await page.waitForFunction(() =>
+      Array.from(document.querySelector('pds-multiselect')!.shadowRoot!.querySelectorAll('pds-checkbox')).every(
+        checkbox => !!checkbox.shadowRoot?.querySelector('label')
+      )
+    );
+
+    const { rows } = await optionStyles(page);
+    expect(rows.map(row => row.chipOpacity)).toEqual(['1', '0.5']);
+    expect(rows[1].opacity).toBe('1');
+  });
+});

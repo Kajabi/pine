@@ -3,7 +3,6 @@
 :host {
   --sizing-check-size: 6px;
   --sizing-input-size: var(--pine-dimension-sm);
-  --sizing-margin-block-start: 6px;
 
   align-items: center;
   display: flex;
@@ -170,8 +169,10 @@ label:has(> .visually-hidden) > input:not(.visually-hidden) {
   @include hit-area;
 }
 
+// An option label, so regular weight; label.scss sets field labels to medium.
 label {
   display: flex;
+  font: var(--pine-typography-body);
   gap: var(--pine-dimension-xs);
 }
 
@@ -202,7 +203,8 @@ label:has(input:disabled) {
 .pds-radio__message {
   color: var(--pine-color-text-message);
   flex-basis: 100%; // Ensure message wraps to new line in flex container
-  font: var(--pine-typography-body);
+  font: var(--pine-typography-body-sm-medium);
+  margin-block-start: var(--pine-dimension-2xs);
   margin-inline-start: var(--pine-dimension-md);
   width: 100%;
 }
@@ -307,9 +309,9 @@ label:has(input:disabled) {
     overflow-wrap: anywhere;
   }
 
+  // Keeps the base 4px gap under the title, as on the bordered card.
   .pds-radio__message {
     grid-area: message;
-    margin-block-start: 0;
     margin-inline-start: 0;
   }
 

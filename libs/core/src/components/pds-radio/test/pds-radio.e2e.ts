@@ -789,3 +789,39 @@ describe('pds-radio hit area with a hidden label', () => {
     expect(formatViolations(await runAxe(page))).toBe('');
   });
 });
+
+describe('pds-radio label weight', () => {
+  const labelWeight = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => getComputedStyle(el.querySelector('label')).fontWeight);
+
+  it('sets option labels in the regular weight', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-radio id="default" component-id="default" name="plan" label="Monthly"></pds-radio>
+      <pds-radio id="disabled" component-id="disabled" name="plan" label="Yearly" disabled></pds-radio>
+    `);
+
+    expect(await labelWeight(page, '#default')).toBe('400');
+    expect(await labelWeight(page, '#disabled')).toBe('400');
+  });
+
+  it('keeps the bordered card title in the semi-bold weight', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="card" name="plan" label="Pro plan" has-border></pds-radio>');
+
+    expect(await labelWeight(page, 'pds-radio')).toBe('600');
+  });
+});
+
+describe('pds-radio helper message', () => {
+  it('sits 4px under the label in the small medium type, as on checkbox, switch and pds-input', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="monthly" name="plan" label="Monthly" helper-message="Billed each month"></pds-radio>');
+
+    const style = await page.$eval('pds-radio', (el) => {
+      const message = getComputedStyle(el.querySelector('.pds-radio__message'));
+      return { marginTop: message.marginTop, fontSize: message.fontSize, fontWeight: message.fontWeight };
+    });
+    expect(style).toEqual({ marginTop: '4px', fontSize: '12px', fontWeight: '500' });
+  });
+});
