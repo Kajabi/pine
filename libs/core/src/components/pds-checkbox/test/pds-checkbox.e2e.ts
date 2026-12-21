@@ -1,6 +1,7 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 
 describe('pds-checkbox', () => {
   it('toggles checked and unchecked', async () => {
@@ -753,5 +754,54 @@ describe('pds-checkbox native change event', () => {
     await page.waitForChanges();
 
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-checkbox:true']);
+  });
+});
+
+describe('pds-checkbox hit area with a hidden label', () => {
+  it('draws the box at 16px and takes hits across 24px', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="hidden" label="Select row" hide-label />');
+
+    const measurement = await measureHitArea(page, 'pds-checkbox', 'input');
+    expect(measurement.box).toEqual([16, 16]);
+    expectTarget(measurement, [24, 24]);
+  });
+
+  it('toggles on a click 3px outside the drawn box', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="hidden" label="Select row" hide-label />');
+
+    const { center } = await measureHitArea(page, 'pds-checkbox', 'input');
+    await page.mouse.click(center[0] + 11, center[1]);
+    await page.waitForChanges();
+
+    expect(await (await page.find('pds-checkbox')).getProperty('checked')).toBe(true);
+  });
+
+  it('keeps the label as the target, with no grown box, when the label shows', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="shown" label="Label" />');
+
+    const content = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('pds-checkbox').shadowRoot.querySelector('input'), '::before').content,
+    );
+    expect(content).toBe('none');
+  });
+
+  it('leaves the pill variant alone, where the pill is the target, even with hide-label', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="pill" variant="pill" label="Pill" hide-label />');
+
+    const content = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('pds-checkbox').shadowRoot.querySelector('input'), '::before').content,
+    );
+    expect(content).toBe('none');
+  });
+
+  it('has no axe violations with a hidden label', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-checkbox component-id="hidden" label="Select row" hide-label />');
+
+    expect(formatViolations(await runAxe(page))).toBe('');
   });
 });

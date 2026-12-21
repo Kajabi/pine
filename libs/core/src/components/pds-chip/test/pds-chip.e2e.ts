@@ -1,6 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 
 const LONG_LABEL = 'A very long label that would otherwise overflow the chip';
 
@@ -1112,5 +1113,78 @@ describe('pds-chip inside an open pds-modal', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(await page.evaluate(() => !!document.querySelector('.pds-truncation-tooltip'))).toBe(false);
+  });
+});
+
+// Where the chip's label text ends and where the chip itself ends, along the inline axis: the right
+// edges in LTR, the left edges in RTL.
+const chipBounds = (page: E2EPage) =>
+  page.evaluate(() => {
+    const chip = document.querySelector('pds-chip');
+    const rtl = getComputedStyle(chip).direction === 'rtl';
+    const range = document.createRange();
+    range.selectNodeContents(chip);
+    const text = range.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    return { textEnd: rtl ? text.left : text.right, chipEnd: rtl ? box.left : box.right };
+  });
+
+describe('pds-chip remove hit area', () => {
+  it('draws the medium remove button at 20px and takes hits across 24px', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="tag">Design</pds-chip>');
+
+    const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
+    expect(measurement.box).toEqual([20, 20]);
+    expectTarget(measurement, [24, 24]);
+  });
+
+  it('draws the small remove button at 16px and grows it only as far as the label and 1px past the chip', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="tag" size="sm">Design</pds-chip>');
+
+    const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
+    const bounds = await chipBounds(page);
+    const [left, , width] = measurement.rect;
+    expect(measurement.box).toEqual([16, 16]);
+    // 4px toward the label and 2px toward the end edge: 22px wide, in whole pixels.
+    expect(measurement.target[0]).toBe(Math.ceil(left + width + 2) - Math.floor(left - 4));
+    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.textEnd));
+    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.chipEnd + 1));
+    expect(measurement.target[1]).toBe(24 + (measurement.rect[1] % 1 === 0 ? 0 : 1));
+  });
+
+  it('mirrors the small remove button\'s target in RTL', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<div dir="rtl"><pds-chip variant="tag" size="sm">Design</pds-chip></div>');
+
+    const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
+    const bounds = await chipBounds(page);
+    // In RTL the label sits to the right of the button and the chip's end edge to its left.
+    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.textEnd));
+    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.chipEnd - 1));
+  });
+
+  it('keeps the medium remove button\'s target clear of the label and within 1px of the chip\'s end', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="tag">Design</pds-chip>');
+
+    const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
+    const bounds = await chipBounds(page);
+    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.textEnd));
+    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.chipEnd + 1));
+  });
+
+  it('emits pdsTagCloseClick on a click 2px outside the drawn button, on the label side', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="tag">Design</pds-chip>');
+    const eventSpy = await page.spyOnEvent('pdsTagCloseClick');
+
+    const { center } = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
+    // 10px from the center is the drawn edge; 11.5px lands inside the 2px extension.
+    await page.mouse.click(center[0] - 11.5, center[1]);
+    await page.waitForChanges();
+
+    expect(eventSpy).toHaveReceivedEvent();
   });
 });
