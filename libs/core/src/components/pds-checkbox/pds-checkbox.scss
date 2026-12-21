@@ -128,10 +128,6 @@ input {
     + label {
       cursor: not-allowed;
     }
-
-    ~ .pds-checkbox__message {
-      color: var(--pine-color-text-disabled);
-    }
   }
 
   &:focus-visible {
@@ -144,9 +140,17 @@ input {
   transform: translateY(-60%) rotate(-43deg);
 }
 
+// An option label, so regular weight; label.scss sets field labels to medium.
 label {
   display: flex;
+  font: var(--pine-typography-body);
   gap: var(--pine-dimension-xs);
+}
+
+// Greys out like the radio and switch labels. Disabled wins over invalid, as on the pill.
+label:has(input:disabled),
+:host(.is-invalid) label:has(input:disabled) {
+  color: var(--pine-color-text-label-disabled);
 }
 
 // Slotted content such as a chip is taller than a line of text, so center the box on it.
@@ -182,9 +186,14 @@ label {
 .pds-checkbox__message {
   color: var(--pine-color-text-message);
   font: var(--pine-typography-body-sm-medium);
-  margin-block-start: 6px;
+  margin-block-start: var(--pine-dimension-2xs);
   margin-inline-start: var(--pine-dimension-md);
   width: 100%;
+}
+
+// The helper greys out with its label; an error message keeps its color, as it does today.
+:host(.is-disabled) .pds-checkbox__message:not(.pds-checkbox__message--error) {
+  color: var(--pine-color-text-label-disabled);
 }
 
 .pds-checkbox__message--error {
