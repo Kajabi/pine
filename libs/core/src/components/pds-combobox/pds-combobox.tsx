@@ -2270,8 +2270,8 @@ export class PdsCombobox implements BasePdsProps {
     }
 
     if (this.handleGroupedPanelKey(e)) return;
-    // The input trigger's text keeps Space, Home and End while the grouped panel shows.
-    if (this.showsGroupedPanel && this.trigger === 'input' && (e.key === ' ' || e.key === 'Home' || e.key === 'End')) return;
+    // The input trigger's text keeps Space, and Home and End too while the grouped panel shows.
+    if (this.trigger === 'input' && (e.key === ' ' || (this.showsGroupedPanel && (e.key === 'Home' || e.key === 'End')))) return;
 
     // Get only the option elements (skip group labels) for navigation
     const selectableOptions = this.filteredItems.filter(item => item.tagName === 'OPTION') as HTMLOptionElement[];

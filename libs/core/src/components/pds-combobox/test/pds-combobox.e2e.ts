@@ -6762,3 +6762,73 @@ describe('pds-combobox async-url value named by a slotted option', () => {
     expect(await observed(page)).toEqual({ fetches: [], changes: 0 });
   });
 });
+
+describe('pds-combobox Space while the list is open', () => {
+  const options = `
+    <option value="new-york">New York</option>
+    <option value="new-orleans">New Orleans</option>
+    <option value="sales-team">Sales team</option>
+  `;
+
+  const setUp = async (attrs = '') => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-combobox component-id="city" label="City" ${attrs}>${options}</pds-combobox>`);
+    await page.waitForChanges();
+    return page;
+  };
+
+  const state = (page: E2EPage) =>
+    page.$eval('pds-combobox', el => {
+      const root = el.shadowRoot!;
+      return {
+        text: root.querySelector('input')?.value ?? null,
+        value: (el as HTMLPdsComboboxElement).value,
+        expanded: root.querySelector('[role="combobox"]')?.getAttribute('aria-expanded') ?? null,
+        listed: Array.from(root.querySelectorAll('[role="option"]')).map(option => option.textContent?.trim()),
+      };
+    });
+
+  it('types a space in the input trigger and filters on both words', async () => {
+    const page = await setUp();
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+
+    await page.keyboard.type('New Y');
+    await page.waitForChanges();
+
+    expect(await state(page)).toEqual({ text: 'New Y', value: '', expanded: 'true', listed: ['New York'] });
+    expect(formatViolations(await runAxe(page))).toBe('');
+  });
+
+  it('types a space in the input trigger with an option highlighted, and Enter still picks', async () => {
+    const page = await setUp();
+    await (await page.find('pds-combobox >>> input')).click();
+    await page.waitForChanges();
+
+    await page.keyboard.type('New');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await page.waitForChanges();
+
+    expect(await state(page)).toEqual({ text: 'New ', value: '', expanded: 'true', listed: ['New York', 'New Orleans'] });
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.waitForChanges();
+
+    expect(await state(page)).toMatchObject({ text: 'New York', value: 'new-york', expanded: 'false' });
+  });
+
+  it('picks the highlighted option with Space on the button trigger', async () => {
+    const page = await setUp('trigger="button"');
+    await (await page.find('pds-combobox >>> .pds-combobox__button-trigger')).click();
+    await page.waitForChanges();
+
+    // Opening highlights New York, so the arrow moves to New Orleans.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await page.waitForChanges();
+
+    expect(await state(page)).toMatchObject({ value: 'new-orleans', expanded: 'false' });
+  });
+});
