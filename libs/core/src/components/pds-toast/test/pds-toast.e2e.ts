@@ -398,6 +398,41 @@ describe('pds-toast auto-dismiss pause', () => {
     expect(await element.isVisible()).toBe(false);
   });
 
+  const moveToast = (page: E2EPage) =>
+    page.evaluate(() => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      container.append(document.querySelector('pds-toast')!);
+    });
+
+  it('stays while the pointer rests on it after it is moved, and dismisses after the pointer leaves', async () => {
+    const { page, element, dismissEvent } = await setup();
+    await moveToast(page);
+
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+    expect(await element.isVisible()).toBe(true);
+
+    await page.mouse.move(400, 500);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('dismisses when the pointer leaves right after a move, which fires no pointerleave', async () => {
+    const { page, element, dismissEvent } = await setup();
+    const box = (await (await page.$('pds-toast'))!.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
+
+    await moveToast(page);
+    await page.mouse.move(400, 500);
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
   it('stays while focus is inside it, and dismisses after focus leaves', async () => {
     const { page, element, dismissEvent } = await setup();
 
