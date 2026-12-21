@@ -398,16 +398,21 @@ describe('pds-toast auto-dismiss pause', () => {
     expect(await element.isVisible()).toBe(false);
   });
 
-  const moveToast = (page: E2EPage) =>
-    page.evaluate(() => {
-      const container = document.createElement('div');
+  // moveBefore keeps focus inside the toast, as a DOM morph does; append blurs it.
+  const moveToast = (page: E2EPage, method: 'append' | 'moveBefore' = 'append') =>
+    page.evaluate((method) => {
+      const container = document.createElement('div') as HTMLDivElement & { moveBefore(node: Node, child: Node | null): void };
       document.body.append(container);
-      container.append(document.querySelector('pds-toast')!);
-    });
+      const toast = document.querySelector('pds-toast')!;
+      if (method === 'moveBefore') container.moveBefore(toast, null);
+      else container.append(toast);
+    }, method);
 
   it('stays while the pointer rests on it after it is moved, and dismisses after the pointer leaves', async () => {
     const { page, element, dismissEvent } = await setup();
     await moveToast(page);
+    // Moving the toast restarts its slide-in.
+    await waitForSlideIn(page);
 
     const box = (await (await page.$('pds-toast'))!.boundingBox())!;
     await page.mouse.move(box.x + 30, box.y + 20);
@@ -442,6 +447,22 @@ describe('pds-toast auto-dismiss pause', () => {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     expect(dismissEvent).toHaveReceivedEventTimes(0);
     expect(await element.isVisible()).toBe(true);
+
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await waitForDismiss(dismissEvent);
+    await page.waitForChanges();
+    expect(await element.isVisible()).toBe(false);
+  });
+
+  it('stays while focus is inside it through a moveBefore() move, and dismisses after focus leaves', async () => {
+    const { page, element, dismissEvent } = await setup();
+    await page.keyboard.press('Tab');
+
+    await moveToast(page, 'moveBefore');
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(dismissEvent).toHaveReceivedEventTimes(0);
+    expect(await element.isVisible()).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Undo');
 
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await waitForDismiss(dismissEvent);

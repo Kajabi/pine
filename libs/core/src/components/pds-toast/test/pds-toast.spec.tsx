@@ -555,6 +555,20 @@ describe('pds-toast', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
+    it('stays paused through a move that keeps focus inside it, as moveBefore() does', async () => {
+      const { page, component, dismiss, fire } = await setup();
+      fire('focusin');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => page.root });
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => document.body });
+      fire('focusout', { relatedTarget: null });
+      jest.advanceTimersByTime(1000);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps its timer through a disconnect that runs once it is back in the document', async () => {
       const { component, dismiss } = await setup();
       jest.advanceTimersByTime(400);
