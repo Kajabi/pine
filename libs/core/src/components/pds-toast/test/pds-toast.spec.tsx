@@ -569,6 +569,18 @@ describe('pds-toast', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
+    // A spec rather than an e2e test: the e2e Chrome hangs on moveBefore() of focus inside a shadow root.
+    it('stays paused through a move that keeps focus inside it within another shadow root', async () => {
+      const { page, component, dismiss, fire } = await setup();
+      fire('focusin');
+      const outerHost = document.createElement('div');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => outerHost });
+      jest.spyOn(page.root!, 'getRootNode').mockReturnValue({ activeElement: page.root } as unknown as ShadowRoot);
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
     it('keeps its timer through a disconnect that runs once it is back in the document', async () => {
       const { component, dismiss } = await setup();
       jest.advanceTimersByTime(400);
