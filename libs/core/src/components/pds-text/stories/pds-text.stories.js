@@ -13,6 +13,7 @@ const BaseTemplate = (args) => html`
   decoration="${args.decoration}"
   gutter="${args.gutter}"
   ?italic="${args.italic}"
+  numeric="${args.numeric}"
   size="${args.size}"
   tag="${args.tag}"
   ?truncate="${args.truncate}"
@@ -95,6 +96,25 @@ Italic.args = {
   tag: 'p',
   italic: true,
   truncate: false,
+};
+
+const prices = ['$111.11', '$987.65', '$1,111.11', '$24.00'];
+
+const NumericTemplate = (args) => html`
+<pds-box gap="xl">
+  <pds-box auto direction="column" align-items="end" gap="xxs">
+    <pds-text tag="p" size="sm" color="secondary">Default</pds-text>
+    ${prices.map((price) => html`<pds-text tag="p">${price}</pds-text>`)}
+  </pds-box>
+  <pds-box auto direction="column" align-items="end" gap="xxs">
+    <pds-text tag="p" size="sm" color="secondary">Tabular</pds-text>
+    ${prices.map((price) => html`<pds-text tag="p" numeric="${args.numeric}">${price}</pds-text>`)}
+  </pds-box>
+</pds-box>`;
+
+export const Numeric = NumericTemplate.bind();
+Numeric.args = {
+  numeric: 'tabular',
 };
 
 const TruncateTemplate = (args) => html`

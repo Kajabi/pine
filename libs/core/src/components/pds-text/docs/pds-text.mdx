@@ -21,6 +21,7 @@ Text renders content using configurable semantic HTML tags for headings or body 
 - Paragraphs and other body copy, with `tag="p"` (the default).
 - Inline emphasis, with `tag="em"` or `tag="strong"`.
 - Code, with `tag="code"` for inline code or `tag="pre"` for a preformatted block.
+- Prices, counts and other numbers that stack in a column or update in place, with `numeric="tabular"` (see [Numerals](#numerals)).
 - In place of raw `h1`–`h6`, `p` and `span` tags for headings and body copy. Pine's CSS doesn't style raw tags, so they get the browser's default font rather than Pine's type styles.
 
 ### When not to use
@@ -280,6 +281,67 @@ The `em` element does not come italicized by default as it should not be used so
     webComponent: `<pds-text tag="p" italic>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</pds-text>`
 }}>
   <pds-text tag="p" italic>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</pds-text>
+</DocCanvas>
+
+### Numerals
+
+By default, digits are proportional: a `1` is narrower than a `9`, so numbers of the same length can render at different widths. Set `numeric="tabular"` to give every digit the same width, so prices and counts stacked in a column line up. Set it on the `pds-text` rather than through `style`. Except with `tag="span"`, the element inside sets its own font, so a `font-variant-numeric` on the host doesn't reach the digits.
+
+<DocCanvas
+  mdxSource={{
+    react: `
+      <PdsBox gap="xl">
+        <PdsBox auto direction="column" alignItems="end" gap="xxs">
+          <PdsText tag="p" size="sm" color="secondary">Default</PdsText>
+          <PdsText tag="p">$111.11</PdsText>
+          <PdsText tag="p">$987.65</PdsText>
+          <PdsText tag="p">$1,111.11</PdsText>
+          <PdsText tag="p">$24.00</PdsText>
+        </PdsBox>
+        <PdsBox auto direction="column" alignItems="end" gap="xxs">
+          <PdsText tag="p" size="sm" color="secondary">Tabular</PdsText>
+          <PdsText tag="p" numeric="tabular">$111.11</PdsText>
+          <PdsText tag="p" numeric="tabular">$987.65</PdsText>
+          <PdsText tag="p" numeric="tabular">$1,111.11</PdsText>
+          <PdsText tag="p" numeric="tabular">$24.00</PdsText>
+        </PdsBox>
+      </PdsBox>
+    `,
+    webComponent: `
+      <pds-box gap="xl">
+        <pds-box auto direction="column" align-items="end" gap="xxs">
+          <pds-text tag="p" size="sm" color="secondary">Default</pds-text>
+          <pds-text tag="p">$111.11</pds-text>
+          <pds-text tag="p">$987.65</pds-text>
+          <pds-text tag="p">$1,111.11</pds-text>
+          <pds-text tag="p">$24.00</pds-text>
+        </pds-box>
+        <pds-box auto direction="column" align-items="end" gap="xxs">
+          <pds-text tag="p" size="sm" color="secondary">Tabular</pds-text>
+          <pds-text tag="p" numeric="tabular">$111.11</pds-text>
+          <pds-text tag="p" numeric="tabular">$987.65</pds-text>
+          <pds-text tag="p" numeric="tabular">$1,111.11</pds-text>
+          <pds-text tag="p" numeric="tabular">$24.00</pds-text>
+        </pds-box>
+      </pds-box>
+    `
+}}>
+  <pds-box gap="xl">
+    <pds-box auto direction="column" align-items="end" gap="xxs">
+      <pds-text tag="p" size="sm" color="secondary">Default</pds-text>
+      <pds-text tag="p">$111.11</pds-text>
+      <pds-text tag="p">$987.65</pds-text>
+      <pds-text tag="p">$1,111.11</pds-text>
+      <pds-text tag="p">$24.00</pds-text>
+    </pds-box>
+    <pds-box auto direction="column" align-items="end" gap="xxs">
+      <pds-text tag="p" size="sm" color="secondary">Tabular</pds-text>
+      <pds-text tag="p" numeric="tabular">$111.11</pds-text>
+      <pds-text tag="p" numeric="tabular">$987.65</pds-text>
+      <pds-text tag="p" numeric="tabular">$1,111.11</pds-text>
+      <pds-text tag="p" numeric="tabular">$24.00</pds-text>
+    </pds-box>
+  </pds-box>
 </DocCanvas>
 
 ### Truncation
