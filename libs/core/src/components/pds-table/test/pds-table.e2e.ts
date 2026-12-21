@@ -1731,9 +1731,9 @@ describe('pds-table fixed column stacking', () => {
     expect(await shots(['below'])).toEqual(before);
   });
 
-  it('keeps a scrolled truncated fixed body cell in place, scroll shadow and all, when the cell itself takes focus', async () => {
+  it('keeps a scrolled truncated fixed body cell that takes focus itself in place, scroll shadow and all, until a popup trigger in it is expanded', async () => {
     const page = await newE2EPage();
-    await page.setContent(fixedColumnTable({ body: LONG_EMAIL, truncate: true }));
+    await page.setContent(fixedColumnTable({ body: `${popupTrigger()} ${LONG_EMAIL}`, truncate: true }));
     await page.waitForChanges();
     await scrollTable(page);
 
@@ -1746,5 +1746,8 @@ describe('pds-table fixed column stacking', () => {
     expect(await focus(page, target)).toBe(true);
     expect(await fixedCellIsRaised(page, target)).toBe(false);
     expect(await shadow()).toBe(before);
+
+    expect(await expand(page, `${target} button`)).toBe(true);
+    expect(await page.$eval(target, (cell) => document.activeElement === cell)).toBe(true);
   });
 });
