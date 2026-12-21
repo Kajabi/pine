@@ -28,8 +28,8 @@
   z-index: var(--pine-z-index-raised);
 }
 
-// A panel opened in a fixed cell can only stack inside the cell's own sticky stacking context, so the cell rises above
-// the other fixed cells while focus is inside it (not on it, as on a truncated cell) or a popup trigger in it is expanded.
+// A panel opened in a fixed cell can only stack inside the cell's sticky stacking context, so the cell rises above the other
+// fixed cells while focus is inside it (focus on the cell itself opens nothing) or a popup trigger in it is expanded.
 :host(.is-fixed:focus-within:not(:focus)),
 :host(.is-fixed.has-expanded-control) {
   z-index: var(--pine-z-index-alert);
