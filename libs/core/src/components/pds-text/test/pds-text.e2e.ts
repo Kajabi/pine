@@ -296,10 +296,45 @@ describe('pds-text inside a focusable control', () => {
   );
 });
 
+describe('pds-text numeric', () => {
+  const numericValue = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => getComputedStyle(el.shadowRoot.querySelector('[part="content"]')).fontVariantNumeric);
+
+  // Measures the slotted text itself, since the block inner tag fills the line whatever its digits.
+  const textWidth = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    });
+
+  it('sets tabular figures on the inner tag', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-text id="tabular" tag="p" numeric="tabular">$987.65</pds-text><pds-text id="default" tag="p">$987.65</pds-text>');
+
+    expect(await numericValue(page, '#tabular')).toBe('tabular-nums');
+    expect(await numericValue(page, '#default')).toBe('normal');
+  });
+
+  it('gives numbers with the same number of digits the same width', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-text id="ones" tag="p" numeric="tabular">$111.11</pds-text><pds-text id="mixed" tag="p" numeric="tabular">$987.65</pds-text>');
+
+    expect(await textWidth(page, '#ones')).toBeCloseTo(await textWidth(page, '#mixed'), 1);
+  });
+});
+
 describe('pds-text accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-text>Body text</pds-text>');
+    const violations = await runAxe(page);
+    expect(formatViolations(violations)).toBe('');
+  });
+
+  it('has no axe violations with tabular numerals', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-text tag="p" numeric="tabular">$1,111.11</pds-text>');
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
   });

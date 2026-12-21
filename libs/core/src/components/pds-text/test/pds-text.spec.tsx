@@ -107,6 +107,29 @@ describe('pds-text', () => {
     `)
   });
 
+  it('renders with numeric class when prop is set', async ()=> {
+    const page = await newSpecPage({
+      components: [PdsText],
+      html: `<pds-text tag="p" numeric="tabular"></pds-text>`,
+    });
+    expect(page.root).toEqualHtml(`
+      <pds-text tag="p" numeric="tabular">
+        <mock:shadow-root>
+          <p class="pds-text pds-text--numeric-tabular" part="content"><slot></slot></p>
+        </mock:shadow-root>
+      </pds-text>
+    `)
+  });
+
+  it('adds no numeric class when the prop is empty', async ()=> {
+    const page = await newSpecPage({
+      components: [PdsText],
+      html: `<pds-text tag="p" numeric=""></pds-text>`,
+    });
+    const content = page.root!.shadowRoot!.querySelector('[part="content"]')!;
+    expect(content.className).not.toMatch(/pds-text--numeric/);
+  });
+
   it('renders with part attribute for external CSS targeting', async () => {
     const page = await newSpecPage({
       components: [PdsText],
@@ -451,6 +474,7 @@ describe('pds-text', () => {
       ['align', 'center'],
       ['decoration', 'underline-dotted'],
       ['gutter', 'md'],
+      ['numeric', 'tabular'],
       ['size', 'lg'],
       ['weight', 'bold'],
     ])('drops its %s class without an error', async (attribute, value) => {
