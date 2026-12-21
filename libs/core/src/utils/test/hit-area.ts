@@ -42,6 +42,9 @@ export function expectTarget(measurement: HitAreaMeasurement, size: [number, num
  * Works whether the host renders a shadow root or light DOM; the target must be in that root,
  * not slotted into it. Throws when the target is missing or something covers its center.
  *
+ * Waits for web fonts first. They load with `font-display: swap`, so a label measured before its
+ * font arrives changes width afterwards and moves the control and its host's edges.
+ *
  * Embeds its arguments in a string-evaluated IIFE rather than passing a function to
  * `page.evaluate`, the same workaround `runAxe` uses: under Jest's coverage instrumentation, a
  * function reference is serialized with `cov_*` counter calls that don't exist in the browser.
@@ -51,6 +54,7 @@ export async function measureHitArea(
   hostSelector: string,
   targetSelector: string,
 ): Promise<HitAreaMeasurement> {
+  await page.evaluate('document.fonts.ready.then(() => undefined)');
   const argsJson = JSON.stringify({ hostSelector, targetSelector });
   const measurement = (await page.evaluate(`
     (() => {
