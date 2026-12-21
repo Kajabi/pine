@@ -771,10 +771,10 @@ describe('pds-combobox', () => {
     expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'cat', item: { id: 'cat', text: 'Cat' } });
   });
 
-  it('handles Space key to select option', async () => {
+  it.each(['filter', 'select-only'])('types a space in the input trigger instead of choosing the highlighted option (mode="%s")', async mode => {
     const page = await newSpecPage({
       components: [PdsCombobox],
-      html: `<pds-combobox component-id="test-combobox"></pds-combobox>`,
+      html: `<pds-combobox component-id="test-combobox" mode="${mode}"></pds-combobox>`,
     });
 
     const component = page.rootInstance;
@@ -788,13 +788,41 @@ describe('pds-combobox', () => {
     component.isOpen = true;
     component.highlightedIndex = 0;
 
-    // Test Space key
-    const spaceEvent = new KeyboardEvent('keydown', { key: ' ' });
+    const spaceEvent = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
     input?.dispatchEvent(spaceEvent);
     await page.waitForChanges();
 
-    expect(component.value).toBe('dog'); // Should be actual option value
-    expect(component.displayText).toBe('Dog'); // Should be display text
+    // Left to the text field, so the browser inserts the space.
+    expect(spaceEvent.defaultPrevented).toBe(false);
+    expect(component.value).toBeFalsy();
+    expect(component.isOpen).toBe(true);
+    expect(pdsComboboxChangeSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['button', 'chip'])('chooses the highlighted option with Space on the %s trigger', async trigger => {
+    const page = await newSpecPage({
+      components: [PdsCombobox],
+      html: `<pds-combobox component-id="test-combobox" trigger="${trigger}"></pds-combobox>`,
+    });
+
+    const component = page.rootInstance;
+    const triggerEl = page.root?.shadowRoot?.querySelector('[role="combobox"]');
+    const pdsComboboxChangeSpy = jest.spyOn(component.pdsComboboxChange, 'emit');
+
+    const mockOption = createMockOption('dog', 'Dog');
+
+    component.optionEls = [mockOption];
+    component.filteredItems = [mockOption];
+    component.isOpen = true;
+    component.highlightedIndex = 0;
+    await page.waitForChanges();
+
+    const spaceEvent = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    triggerEl?.dispatchEvent(spaceEvent);
+    await page.waitForChanges();
+
+    expect(spaceEvent.defaultPrevented).toBe(true);
+    expect(component.value).toBe('dog');
     expect(component.isOpen).toBe(false);
     expect(pdsComboboxChangeSpy).toHaveBeenCalledWith({ value: 'dog', item: { id: 'dog', text: 'Dog' } });
   });
@@ -5332,7 +5360,8 @@ describe('pds-combobox', () => {
     });
 
     it('does not choose a disabled option by click, Enter or Space', async () => {
-      const { page, component, root } = await openList(plans);
+      // The button trigger, where Space chooses; the input trigger's Space types instead.
+      const { page, component, root } = await openList(plans, 'mode="select-only" trigger="button"');
 
       (root.querySelectorAll('[role="option"]')[1] as HTMLElement).click();
       await page.waitForChanges();
