@@ -116,12 +116,12 @@ export class PdsToast {
     this.syncDismissTimer();
   }
 
-  // Removal ends hover, press and focus, but browsers don't reliably fire pointerleave or focusout for it.
-  // A move runs this once the toast is already back in the document, so it can't check isConnected.
+  // A move runs this with the toast already back in the document, and often fires no pointerleave or focusout.
+  // Hover and press can't be read back, so they're dropped; focus can, and survives a moveBefore().
   disconnectedCallback() {
     this.isHovered = false;
     this.isPressed = false;
-    this.hasFocus = false;
+    this.hasFocus = containsComposed(this.el, document.activeElement);
     this.syncDismissTimer();
   }
 
