@@ -1444,7 +1444,6 @@ describe('pds-table fixed column stacking', () => {
       return fixedCells.length === document.querySelectorAll('pds-table-head, pds-table-row').length
         && fixedCells.every((cell) => cell.classList.contains('has-scrolled'));
     }, { timeout: 5000 });
-    await page.waitForChanges();
   };
 
   // What paints at the middle of each part of the panel that lies over another fixed cell. A hit in
@@ -1538,6 +1537,7 @@ describe('pds-table fixed column stacking', () => {
 
     await openPanel(page, menu);
     await scrollTable(page);
+    await page.waitForChanges();
 
     expect(await page.evaluate(panelIsOpen, [menu.host, menu.panel])).toBe(true);
     await expectPanelOverOtherFixedCells(page, menu);
@@ -1738,7 +1738,7 @@ describe('pds-table fixed column stacking', () => {
     await scrollTable(page);
 
     const target = 'pds-table-cell[truncate]';
-    await page.waitForFunction((selector) => document.querySelector(selector).getAttribute('tabindex') === '0', {}, target);
+    await page.waitForSelector(`${target}[tabindex="0"]`);
     const shadow = () => page.$eval(target, (cell) => getComputedStyle(cell).boxShadow);
     const before = await shadow();
     expect(before).not.toBe('none');
