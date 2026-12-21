@@ -508,6 +508,9 @@ component tokens from `@kajabi-ui/styles`, whose dark values rely on
 - Use motion tokens (`--pine-motion-duration-*`, `--pine-motion-easing-*`) for
   transitions, and snap spacing to the 8px scale.
 - Prefix every component `pds-`; match JSDoc terminology to existing components.
+- Give every control a pointer can activate at least a 24 by 24px target. A control that
+  draws smaller includes the `hit-area` mixin, which grows the target without changing what's
+  drawn (see CONTRIBUTING.md § Hit areas).
 
 **Don't**
 - Hardcode hex colors, pixel spacing, raw radii, or transition timing. Stylelint
