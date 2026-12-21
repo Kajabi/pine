@@ -318,8 +318,15 @@
     background: var(--pine-color-background-muted);
   }
 
+  // Dimmed once, as in pds-combobox: the disabled checkbox greys its own box and label, and the description below
+  // greys to match. Disabled text needn't meet contrast.
   &.pds-multiselect__option--disabled {
     cursor: not-allowed;
+  }
+
+  // A chip and the create row set their own colors, so they dim with opacity, as pds-combobox's chips do.
+  &.pds-multiselect__option--disabled pds-chip,
+  &.pds-multiselect__option--create.pds-multiselect__option--disabled {
     opacity: 0.5;
   }
 
@@ -342,6 +349,10 @@
   font: var(--pine-typography-body-sm-medium);
   margin-inline-start: var(--pine-dimension-md);
   overflow-wrap: anywhere;
+
+  .pds-multiselect__option--disabled & {
+    color: var(--pine-color-text-label-disabled);
+  }
 }
 
 .pds-multiselect__option-description--code {

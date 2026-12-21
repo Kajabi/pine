@@ -67,8 +67,10 @@ input {
   }
 }
 
+// An option label, so regular weight; label.scss sets field labels to medium.
 label {
   display: flex;
+  font: var(--pine-typography-body);
   gap: var(--pine-dimension-150);
 
   // Slotted content such as a chip is taller than a line of text, so center the switch on it.
@@ -98,7 +100,7 @@ label {
 .pds-switch__message {
   color: var(--pine-color-text-message);
   font: var(--pine-typography-body-sm-medium);
-  margin-block-start: var(--pine-dimension-xs);
+  margin-block-start: var(--pine-dimension-2xs);
   margin-inline-start: var(--spacing-message-inline);
   width: 100%;
 
