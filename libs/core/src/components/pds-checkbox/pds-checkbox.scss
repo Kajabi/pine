@@ -4,7 +4,8 @@
   flex-flow: row wrap;
 }
 
-:host(.is-invalid) {
+// Disabled wins over invalid on the box, as on the pill; the label and error message are below.
+:host(.is-invalid:not(.is-disabled)) {
   input {
     border-color: var(--pine-color-border-danger);
 
@@ -27,7 +28,9 @@
       outline-color: var(--pine-color-focus-ring-danger);
     }
   }
+}
 
+:host(.is-invalid) {
   label,
   .pds-checkbox__message--error {
     color: var(--pine-color-text-message-danger);
