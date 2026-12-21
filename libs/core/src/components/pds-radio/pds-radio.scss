@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/hit-area' as *;
+
 :host {
   --sizing-check-size: 6px;
   --sizing-input-size: var(--pine-dimension-sm);
@@ -160,6 +162,12 @@ input {
     outline: var(--pine-outline-focus);
   }
 
+}
+
+// With the label hidden there's no label text to click, so the circle alone is the target: grow it
+// to 24px. The pill and image variants hide the input itself and are left out.
+label:has(> .visually-hidden) > input:not(.visually-hidden) {
+  @include hit-area;
 }
 
 label {
