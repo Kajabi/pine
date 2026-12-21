@@ -839,6 +839,7 @@ export namespace Components {
         "decoration"?: 'strikethrough' | 'underline-dotted';
         "gutter"?: '2xl' | 'xl' | 'lg' | 'md' | 'sm' | 'xs' | '2xs';
         "italic"?: boolean;
+        "numeric"?: 'tabular';
         "size"?: TextSizeType;
         "tag": | 'h1'
         | 'h2'
@@ -3202,6 +3203,7 @@ export namespace LocalJSX {
         "decoration"?: 'strikethrough' | 'underline-dotted';
         "gutter"?: '2xl' | 'xl' | 'lg' | 'md' | 'sm' | 'xs' | '2xs';
         "italic"?: boolean;
+        "numeric"?: 'tabular';
         "size"?: TextSizeType;
         "tag"?: | 'h1'
         | 'h2'
@@ -3304,6 +3306,8 @@ export namespace LocalJSX {
         "gutter": '2xl' | 'xl' | 'lg' | 'md' | 'sm' | 'xs' | '2xs';
         // (undocumented)
         "italic": boolean;
+        // (undocumented)
+        "numeric": 'tabular';
         // (undocumented)
         "size": TextSizeType;
         // (undocumented)

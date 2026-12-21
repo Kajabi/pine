@@ -2940,6 +2940,10 @@ export namespace Components {
          */
         "italic"?: boolean;
         /**
+          * Sets how digits are spaced. `tabular` gives every digit the same width, so numbers stacked in a column line up.
+         */
+        "numeric"?: 'tabular';
+        /**
           * Sets the font size.
          */
         "size"?: TextSizeType;
@@ -7113,6 +7117,10 @@ declare namespace LocalJSX {
          */
         "italic"?: boolean;
         /**
+          * Sets how digits are spaced. `tabular` gives every digit the same width, so numbers stacked in a column line up.
+         */
+        "numeric"?: 'tabular';
+        /**
           * Sets the font size.
          */
         "size"?: TextSizeType;
@@ -8000,6 +8008,7 @@ declare namespace LocalJSX {
         "decoration": 'strikethrough' | 'underline-dotted';
         "gutter": '2xl' | 'xl' | 'lg' | 'md' | 'sm' | 'xs' | '2xs';
         "italic": boolean;
+        "numeric": 'tabular';
         "size": TextSizeType;
         "weight": | 'extra-light'
     | 'light'

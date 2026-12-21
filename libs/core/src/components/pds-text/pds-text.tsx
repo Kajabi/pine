@@ -47,6 +47,11 @@ export class PdsText {
   @Prop() italic?: boolean;
 
   /**
+   * Sets how digits are spaced. `tabular` gives every digit the same width, so numbers stacked in a column line up.
+   */
+  @Prop() numeric?: 'tabular';
+
+  /**
    * Sets the font size.
    */
   @Prop() size?: TextSizeType;
@@ -209,6 +214,11 @@ export class PdsText {
       ${
         this.decoration != null && this.decoration.trim() !== ''
           ? `pds-text--decoration-${this.decoration}`
+          : ''
+      }
+      ${
+        this.numeric != null && this.numeric.trim() !== ''
+          ? `pds-text--numeric-${this.numeric}`
           : ''
       }
     `;

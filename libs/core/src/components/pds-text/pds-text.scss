@@ -138,6 +138,12 @@ $type-weights: (
 
 @include generate-type-weights($type-weights);
 
+// Numerals
+// Set on the inner tag, not the host: the font shorthand on p, h1-h6, code, pre, em and strong resets font-variant-numeric.
+.pds-text--numeric-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 // Gutter Sizes
 $type-gutters: (
   2xl: var(--pine-dimension-2xl),
