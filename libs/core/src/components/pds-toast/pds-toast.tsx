@@ -121,7 +121,8 @@ export class PdsToast {
   disconnectedCallback() {
     this.isHovered = false;
     this.isPressed = false;
-    this.hasFocus = containsComposed(this.el, document.activeElement);
+    // Inside another shadow root, document.activeElement is that root's host, not the focused element.
+    this.hasFocus = containsComposed(this.el, (this.el.getRootNode() as Document | ShadowRoot).activeElement);
     this.syncDismissTimer();
   }
 
