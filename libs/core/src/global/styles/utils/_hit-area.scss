@@ -1,0 +1,29 @@
+// Grows a control's pointer target to at least $min in each axis without changing how it draws.
+//
+// An invisible ::before, centered on the control, takes the hits around it. The inset resolves per
+// axis (block against the control's height, inline against its width), so a 20x20 control reaches
+// out 2px on every side and a 16x18 one 4px and 3px. A control already past $min gets no extension.
+// The inset is symmetric, so it reads the same in RTL.
+//
+// $min defaults to 24px, the WCAG 2.2 target-size floor. Pass $coarse to grow the target further
+// under `pointer: coarse` (touch), only where the larger area can't cover a neighboring target.
+//
+// The control becomes `position: relative` and uses its own ::before; don't include this on an
+// element that already draws with ::before. See CONTRIBUTING.md § Hit areas.
+@mixin hit-area($min: var(--pine-dimension-300), $coarse: null) {
+  position: relative;
+
+  &::before {
+    content: '';
+    inset: min(var(--pine-dimension-none), calc((100% - #{$min}) / 2));
+    position: absolute;
+  }
+
+  @if $coarse {
+    @media (pointer: coarse) {
+      &::before {
+        inset: min(var(--pine-dimension-none), calc((100% - #{$coarse}) / 2));
+      }
+    }
+  }
+}
