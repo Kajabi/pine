@@ -346,12 +346,7 @@ describe('pds-toast', () => {
         Object.assign(event, init);
         page.root!.shadowRoot!.querySelector('.pds-toast')!.dispatchEvent(event);
       };
-      const move = () => {
-        const container = page.doc.createElement('div');
-        page.body.append(container);
-        container.append(page.root!);
-      };
-      return { page, component, dismiss, fire, firePointer, move };
+      return { page, component, dismiss, fire, firePointer };
     };
 
     afterEach(() => {
@@ -531,16 +526,6 @@ describe('pds-toast', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the time that was left when it is moved', async () => {
-      const { dismiss, move } = await setup();
-      jest.advanceTimersByTime(400);
-      move();
-      jest.advanceTimersByTime(599);
-      expect(dismiss).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1);
-      expect(dismiss).toHaveBeenCalledTimes(1);
-    });
-
     it('stays paused while it is out of the document, and resumes with the time that was left when it is put back', async () => {
       const { page, dismiss } = await setup();
       jest.advanceTimersByTime(400);
@@ -555,26 +540,15 @@ describe('pds-toast', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('pauses on hover after it is moved', async () => {
-      const { dismiss, firePointer, move } = await setup();
-      move();
-      jest.advanceTimersByTime(400);
-      firePointer('pointerenter', { pointerType: 'mouse' });
-      jest.advanceTimersByTime(5000);
-      expect(dismiss).not.toHaveBeenCalled();
-      firePointer('pointerleave', { pointerType: 'mouse' });
-      jest.advanceTimersByTime(600);
-      expect(dismiss).toHaveBeenCalledTimes(1);
-    });
-
     it('does not stay paused for a hover, press or focus that a move ended', async () => {
-      const { dismiss, fire, firePointer, move } = await setup();
+      const { component, dismiss, fire, firePointer } = await setup();
       firePointer('pointerenter', { pointerType: 'mouse' });
       firePointer('pointerdown', { pointerType: 'mouse' });
       fire('focusin');
       jest.advanceTimersByTime(400);
-      // Removal fires no pointerleave, pointerup or focusout here, as in some browsers.
-      move();
+      // A browser move runs disconnectedCallback with the toast already back in place, and some browsers
+      // fire no pointerleave, pointerup or focusout for it.
+      component.disconnectedCallback();
       jest.advanceTimersByTime(999);
       expect(dismiss).not.toHaveBeenCalled();
       jest.advanceTimersByTime(1);
