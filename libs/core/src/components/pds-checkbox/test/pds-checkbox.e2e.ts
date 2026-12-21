@@ -802,6 +802,40 @@ describe('pds-checkbox disabled label', () => {
     expect(label).toBe(token);
   });
 
+  it('lets disabled win over invalid on the box border and checked fill', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-checkbox id="both" component-id="both" label="Both" disabled invalid checked error-message="Pick one"></pds-checkbox>
+      <pds-checkbox id="unchecked" component-id="unchecked" label="Unchecked" disabled invalid error-message="Pick one"></pds-checkbox>
+    `);
+
+    const style = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      const token = (value: string, prop: 'color' | 'backgroundColor') => {
+        probe.style.color = '';
+        probe.style.backgroundColor = '';
+        probe.style[prop] = value;
+        return getComputedStyle(probe)[prop];
+      };
+      const tokens = {
+        border: token('var(--pine-color-border-disabled)', 'color'),
+        fill: token('var(--pine-color-background-container-disabled)', 'backgroundColor'),
+      };
+      probe.remove();
+      const box = (id: string) => getComputedStyle(document.getElementById(id).shadowRoot.querySelector('input'));
+      return {
+        checked: { border: box('both').borderTopColor, fill: box('both').backgroundColor },
+        unchecked: { border: box('unchecked').borderTopColor },
+        tokens,
+      };
+    });
+
+    expect(style.checked.border).toBe(style.tokens.border);
+    expect(style.checked.fill).toBe(style.tokens.fill);
+    expect(style.unchecked.border).toBe(style.tokens.border);
+  });
+
   it('keeps an enabled label in the label color', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-checkbox component-id="on" label="On"></pds-checkbox>');
