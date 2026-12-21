@@ -1439,8 +1439,12 @@ describe('pds-table fixed column stacking', () => {
     await page.$eval('pds-table', (table) => {
       (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
     });
+    await page.waitForFunction(() => {
+      const fixedCells = [...document.querySelectorAll('.is-fixed')];
+      return fixedCells.length === document.querySelectorAll('pds-table-head, pds-table-row').length
+        && fixedCells.every((cell) => cell.classList.contains('has-scrolled'));
+    }, { timeout: 5000 });
     await page.waitForChanges();
-    expect(await page.$$eval('.is-fixed', (cells) => cells.length > 1 && cells.every((cell) => cell.classList.contains('has-scrolled')))).toBe(true);
   };
 
   // What paints at the middle of each part of the panel that lies over another fixed cell. A hit in
@@ -1481,13 +1485,14 @@ describe('pds-table fixed column stacking', () => {
     await (await page.find(selector)).click();
   };
 
-  const openMenuFromScript = async (page: E2EPage) => {
-    await page.$eval(menu.trigger, (trigger: HTMLElement) => trigger.click());
-    await waitForPanel(page, menu);
-  };
-
   const menuLeftOpenWithoutFocus = [
-    { how: 'a script clicks its trigger', open: openMenuFromScript },
+    {
+      how: 'a script clicks its trigger',
+      open: async (page: E2EPage) => {
+        await page.$eval(menu.trigger, (trigger: HTMLElement) => trigger.click());
+        await waitForPanel(page, menu);
+      },
+    },
     { how: 'its header is clicked', open: clickInOpenMenu('pds-dropdown-menu [slot="header"]') },
     { how: 'a separator in it is clicked', open: clickInOpenMenu('pds-dropdown-menu-separator') },
   ];
