@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
@@ -423,5 +423,18 @@ describe('pds-input native change event', () => {
     await page.waitForChanges();
 
     expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['pds-input:Ada']);
+  });
+});
+
+describe('pds-input label weight', () => {
+  const labelWeight = (page: E2EPage, selector: string) =>
+    page.$eval(selector, (el) => getComputedStyle(el.shadowRoot.querySelector('label')).fontWeight);
+
+  // Field labels keep the medium weight; option labels on checkbox, radio and switch are regular.
+  it('keeps the field label in the medium weight', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-input component-id="name" label="Name"></pds-input>');
+
+    expect(await labelWeight(page, 'pds-input')).toBe('500');
   });
 });
