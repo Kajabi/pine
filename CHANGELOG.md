@@ -1,3 +1,19 @@
+## 5.7.1 (2026-12-21)
+
+### Bug Fixes 🐛
+
+- **pds-loader:** draw the spinner as a round-capped arc on a track ([#1104](https://github.com/Kajabi/pine/pull/1104))
+- **pds-tabs:** skip disabled tabs on arrow, Home and End navigation ([#1103](https://github.com/Kajabi/pine/pull/1103))
+- **pds-toast:** pause auto-dismiss while hovered, focused, pressed or hidden ([#1105](https://github.com/Kajabi/pine/pull/1105))
+
+### Styles 🎨
+
+- **pds-chip:** enlarge dot and widen label gap ([#1102](https://github.com/Kajabi/pine/pull/1102))
+
+### ❤️ Thank You
+
+- Sam Croswell
+
 ## 5.7.0 (2026-12-18)
 
 ### Features 🚀
