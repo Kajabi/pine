@@ -1730,4 +1730,21 @@ describe('pds-table fixed column stacking', () => {
     expect(await fixedCellIsRaised(page, target)).toBe(true);
     expect(await shots(['below'])).toEqual(before);
   });
+
+  it('keeps a scrolled truncated fixed body cell in place, scroll shadow and all, when the cell itself takes focus', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: LONG_EMAIL, truncate: true }));
+    await page.waitForChanges();
+    await scrollTable(page);
+
+    const target = 'pds-table-cell[truncate]';
+    await page.waitForFunction((selector) => document.querySelector(selector).getAttribute('tabindex') === '0', {}, target);
+    const shadow = () => page.$eval(target, (cell) => getComputedStyle(cell).boxShadow);
+    const before = await shadow();
+    expect(before).not.toBe('none');
+
+    expect(await focus(page, target)).toBe(true);
+    expect(await fixedCellIsRaised(page, target)).toBe(false);
+    expect(await shadow()).toBe(before);
+  });
 });
