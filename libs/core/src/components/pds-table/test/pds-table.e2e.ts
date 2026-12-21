@@ -1714,17 +1714,19 @@ describe('pds-table fixed column stacking', () => {
     expect(await shots()).toEqual(before);
   });
 
-  it('raises a scrolled truncated fixed body cell when a link in it takes focus, with no shadow on the fixed cell below', async () => {
+  it.each([
+    { when: 'a link in it takes focus', body: `<a href="#">${LONG_EMAIL}</a>`, target: 'pds-table-cell[truncate] a', raise: focus },
+    { when: 'a popup trigger in it is expanded', body: popupTrigger(), target: 'pds-table-cell[truncate] button', raise: expand },
+  ])('raises a scrolled truncated fixed body cell when $when, with no shadow on the fixed cell below', async ({ body, target, raise }) => {
     const page = await newE2EPage();
-    await page.setContent(fixedColumnTable({ body: `<a href="#">${LONG_EMAIL}</a>`, truncate: true }));
+    await page.setContent(fixedColumnTable({ body, truncate: true }));
     await page.waitForChanges();
     await scrollTable(page);
 
-    const target = 'pds-table-cell[truncate] a';
     const shots = await shadowShots(page, target);
     const before = await shots(['below']);
 
-    expect(await focus(page, target)).toBe(true);
+    expect(await raise(page, target)).toBe(true);
     expect(await fixedCellIsRaised(page, target)).toBe(true);
     expect(await shots(['below'])).toEqual(before);
   });
