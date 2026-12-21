@@ -1129,6 +1129,10 @@ const chipBounds = (page: E2EPage) =>
     return { textEnd: rtl ? text.left : text.right, chipEnd: rtl ? box.left : box.right };
   });
 
+// Layout positions snap to 1/64px, so the chip's edge and the button's edge can land up to that far
+// from where their CSS puts them. Comparing them as whole pixels instead can flip by a pixel.
+const LAYOUT_SLOP = 1 / 64;
+
 describe('pds-chip remove hit area', () => {
   it('draws the medium remove button at 20px and takes hits across 24px', async () => {
     const page = await newE2EPage();
@@ -1149,8 +1153,8 @@ describe('pds-chip remove hit area', () => {
     expect(measurement.box).toEqual([16, 16]);
     // 4px toward the label and 2px toward the end edge: 22px wide, in whole pixels.
     expect(measurement.target[0]).toBe(Math.ceil(left + width + 2) - Math.floor(left - 4));
-    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.textEnd));
-    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.chipEnd + 1));
+    expect(left - 4).toBeGreaterThanOrEqual(bounds.textEnd - LAYOUT_SLOP);
+    expect(left + width + 2).toBeLessThanOrEqual(bounds.chipEnd + 1 + LAYOUT_SLOP);
     expect(measurement.target[1]).toBe(24 + (measurement.rect[1] % 1 === 0 ? 0 : 1));
   });
 
@@ -1160,9 +1164,11 @@ describe('pds-chip remove hit area', () => {
 
     const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
     const bounds = await chipBounds(page);
+    const [left, , width] = measurement.rect;
     // In RTL the label sits to the right of the button and the chip's end edge to its left.
-    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.textEnd));
-    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.chipEnd - 1));
+    expect(measurement.target[0]).toBe(Math.ceil(left + width + 4) - Math.floor(left - 2));
+    expect(left + width + 4).toBeLessThanOrEqual(bounds.textEnd + LAYOUT_SLOP);
+    expect(left - 2).toBeGreaterThanOrEqual(bounds.chipEnd - 1 - LAYOUT_SLOP);
   });
 
   it('keeps the medium remove button\'s target clear of the label and within 1px of the chip\'s end', async () => {
@@ -1171,8 +1177,10 @@ describe('pds-chip remove hit area', () => {
 
     const measurement = await measureHitArea(page, 'pds-chip', '.pds-chip__close');
     const bounds = await chipBounds(page);
-    expect(measurement.edges[0]).toBeGreaterThanOrEqual(Math.floor(bounds.textEnd));
-    expect(measurement.edges[1]).toBeLessThanOrEqual(Math.ceil(bounds.chipEnd + 1));
+    const [left, , width] = measurement.rect;
+    expect(measurement.target[0]).toBe(Math.ceil(left + width + 2) - Math.floor(left - 2));
+    expect(left - 2).toBeGreaterThanOrEqual(bounds.textEnd - LAYOUT_SLOP);
+    expect(left + width + 2).toBeLessThanOrEqual(bounds.chipEnd + 1 + LAYOUT_SLOP);
   });
 
   it('emits pdsTagCloseClick on a click 2px outside the drawn button, on the label side', async () => {
