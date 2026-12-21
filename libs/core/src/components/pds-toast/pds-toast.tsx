@@ -112,8 +112,18 @@ export class PdsToast {
     }
   }
 
+  // A toast taken out of the document pauses, and resumes with the time that was left when it's put back.
+  connectedCallback() {
+    this.syncDismissTimer();
+  }
+
+  // Removal ends hover, press and focus, but browsers don't reliably fire pointerleave or focusout for it.
+  // A move runs this once the toast is already back in the document, so it can't check isConnected.
   disconnectedCallback() {
-    this.cleanup();
+    this.isHovered = false;
+    this.isPressed = false;
+    this.hasFocus = false;
+    this.syncDismissTimer();
   }
 
   @Watch('duration')
@@ -252,7 +262,9 @@ export class PdsToast {
   };
 
   private isTimerPaused(): boolean {
-    return this.isHovered || this.isPressed || this.hasFocus || (typeof document !== 'undefined' && document.hidden);
+    return (
+      !this.el.isConnected || this.isHovered || this.isPressed || this.hasFocus || (typeof document !== 'undefined' && document.hidden)
+    );
   }
 
   /** Runs or pauses the auto-dismiss timer to match whether the toast is paused. */
