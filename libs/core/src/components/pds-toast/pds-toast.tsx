@@ -112,7 +112,6 @@ export class PdsToast {
     }
   }
 
-  // A toast taken out of the document pauses, and resumes with the time that was left when it's put back.
   connectedCallback() {
     this.syncDismissTimer();
   }
