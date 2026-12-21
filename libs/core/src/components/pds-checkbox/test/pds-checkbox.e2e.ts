@@ -882,13 +882,15 @@ describe('pds-checkbox disabled helper message', () => {
     expect(helper).toBe(token);
   });
 
-  it('greys the helper when a disabled fieldset disables the checkbox', async () => {
+  it('greys the label and helper when a disabled fieldset disables the checkbox', async () => {
     const page = await newE2EPage();
     await page.setContent('<fieldset disabled><pds-checkbox component-id="fs" label="Archived" helper-message="Hidden from members"></pds-checkbox></fieldset>');
     await page.waitForChanges();
 
     const { helper, token } = await messageAndToken(page, 'pds-checkbox');
+    const label = await page.$eval('pds-checkbox', (el) => getComputedStyle(el.shadowRoot.querySelector('label')).color);
     expect(helper).toBe(token);
+    expect(label).toBe(token);
   });
 
   it('keeps the error message color when disabled and invalid', async () => {

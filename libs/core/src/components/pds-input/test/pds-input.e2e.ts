@@ -438,3 +438,16 @@ describe('pds-input label weight', () => {
     expect(await labelWeight(page, 'pds-input')).toBe('500');
   });
 });
+
+describe('pds-input helper message', () => {
+  it('sits 4px under the field in the small medium type, as on checkbox, radio and switch', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-input component-id="name" label="Name" helper-message="Shown on your profile"></pds-input>');
+
+    const style = await page.$eval('pds-input', (el) => {
+      const message = getComputedStyle(el.shadowRoot.querySelector('.pds-input__helper-message'));
+      return { marginTop: message.marginTop, fontSize: message.fontSize, fontWeight: message.fontWeight };
+    });
+    expect(style).toEqual({ marginTop: '4px', fontSize: '12px', fontWeight: '500' });
+  });
+});
