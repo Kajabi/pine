@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-drawer', () => {
@@ -648,6 +648,61 @@ describe('pds-drawer', () => {
       await page.keyboard.press('Escape');
       await page.waitForChanges();
       expect(closeSpy).toHaveReceivedEvent();
+    });
+
+    describe('one event per open and close', () => {
+      type LogWindow = Window & { drawerEvents?: string[] };
+      type Closing = [string, (page: E2EPage, drawer: E2EElement) => Promise<unknown> | void];
+      const afterOpenDelay = () => new Promise((resolve) => setTimeout(resolve, 150));
+      const firstEvent = (page: E2EPage) => page.waitForFunction(() => (window as LogWindow).drawerEvents!.length > 0);
+      const events = (page: E2EPage) => page.evaluate(() => (window as LogWindow).drawerEvents!.splice(0));
+
+      const openDrawer = async (attrs: string) => {
+        const page = await newE2EPage();
+        await page.setContent(`
+          <pds-drawer component-id="counted" ${attrs}><pds-drawer-content><button id="inside">Inside</button></pds-drawer-content></pds-drawer>
+        `);
+        await page.evaluate(() => {
+          const log: string[] = [];
+          (window as LogWindow).drawerEvents = log;
+          for (const name of ['pdsDrawerOpen', 'pdsDrawerClose']) document.addEventListener(name, () => log.push(name));
+        });
+        const drawer = await page.find('pds-drawer');
+        drawer.setProperty('open', true);
+        await page.waitForChanges();
+        return { page, drawer };
+      };
+
+      const settingOpenToFalse: Closing = ['setting open to false', (_page, drawer) => drawer.setProperty('open', false)];
+      const escape: Closing = ['Escape', (page) => page.keyboard.press('Escape')];
+      const clickOutside = (page: E2EPage) => page.mouse.click(10, 10);
+      const closeRequest = (page: E2EPage) =>
+        page.evaluate(() => document.querySelector('pds-drawer dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })));
+      const modes: [string, string, Closing[]][] = [
+        ['non-modal', '', [settingOpenToFalse, escape, ['a pointerdown outside', clickOutside]]],
+        ['modal', 'modal', [settingOpenToFalse, escape, ['a click on its backdrop', clickOutside], ["the browser's close request", closeRequest]]],
+      ];
+
+      for (const [mode, attrs, closings] of modes) {
+        it(`emits pdsDrawerOpen once on setting open (${mode})`, async () => {
+          const { page } = await openDrawer(attrs);
+          await afterOpenDelay();
+          expect(await events(page)).toEqual(['pdsDrawerOpen']);
+        });
+
+        for (const [path, close] of closings) {
+          it(`emits pdsDrawerClose once on ${path} (${mode})`, async () => {
+            const { page, drawer } = await openDrawer(attrs);
+            await firstEvent(page);
+            await events(page);
+
+            await close(page, drawer);
+            await page.waitForChanges();
+            expect(await drawer.getProperty('open')).toBe(false);
+            expect(await events(page)).toEqual(['pdsDrawerClose']);
+          });
+        }
+      }
     });
   });
 

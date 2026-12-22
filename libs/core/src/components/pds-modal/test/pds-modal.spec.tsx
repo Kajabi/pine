@@ -286,7 +286,7 @@ describe('pds-modal', () => {
       await page.rootInstance.showModal();
       await new Promise((resolve) => setTimeout(resolve, 150));
 
-      expect(setInitialFocus).toHaveBeenCalled();
+      expect(setInitialFocus).toHaveBeenCalledTimes(1);
     });
 
     it('skips moving initial focus when set', async () => {
@@ -303,6 +303,35 @@ describe('pds-modal', () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
 
       expect(setInitialFocus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('hideModal()', () => {
+    it('restores focus and emits pdsModalClose once', async () => {
+      const page = await newSpecPage({
+        components: [PdsModal],
+        html: `<pds-modal></pds-modal>`,
+      });
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      (page.rootInstance as any).modalRef = {
+        show: jest.fn(),
+        showModal: jest.fn(),
+        close: jest.fn(),
+        children: [],
+        contains: () => true,
+      };
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+      page.rootInstance.open = true;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      const focusTopModal = jest.spyOn(page.rootInstance as any, 'focusTopModal').mockImplementation(() => undefined);
+      const closed = jest.fn();
+      page.root?.addEventListener('pdsModalClose', closed);
+
+      await page.rootInstance.hideModal();
+
+      expect(focusTopModal).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledTimes(1);
     });
   });
 

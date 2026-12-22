@@ -142,8 +142,8 @@ Unlike the modal's subcomponents, these add their own padding and layout, so the
 
 - A trigger only sets `open` to `true`. The drawer closes itself (Escape, a
   click outside) and sets its own `open` to `false`, so listen for
-  `pdsDrawerClose` to update your state. It can fire twice for one close, so
-  keep its handler safe to run again. A toggle-style trigger
+  `pdsDrawerClose` to update your state. It fires once for each close. A
+  toggle-style trigger
   (`open = !open`) fights light dismiss: clicking it while the drawer is open
   closes the drawer on `pointerdown`, then the trigger's own click handler
   opens it again.
