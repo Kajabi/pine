@@ -26,12 +26,12 @@ Pine's controls share one rule for hover and press, so they respond the same way
 
 - **Hover eases.** Color, background color and border color change over `--pine-motion-duration-fast` (120ms) on `--pine-motion-easing-out`.
 - **Hover needs a mouse or trackpad.** Hover styles sit inside `@media (hover: hover) and (pointer: fine)`, so a tap on a touch screen doesn't leave one stuck on, even on a touch device that reports hover.
+- **Press shows the hover style, instantly.** While a control is pressed it takes its hover style, with no transition and nothing beyond hover. The press rule isn't gated, so a tap on a touch screen shows the hover color while the finger is down.
 - **Menu rows highlight instantly.** A dropdown menu item's hover highlight has no transition, so it keeps up with the pointer as it sweeps down the list.
-- **Press is an instant tint.** While a control is pressed, a layer of its own text color at 8% opacity sits over its surface, one step past hover. Filled buttons (primary, accent and destructive) use a black layer at 12% instead, because their light text would lighten the fill; pressed then reads deeper than hover in both themes. The tint has no transition, so press feels immediate and release doesn't linger.
 
-Button, chip, link, dropdown menu item, tab and accordion follow this rule. Links and tabs ease and gate their hover but have no press tint: a link is inline text, and a tab's selected state is already its strongest feedback.
+Button, chip, link, dropdown menu item, tab and accordion follow this rule.
 
-Inside Pine, component SCSS gets the rule from three Sass mixins in `global/styles/utils/interaction.scss`:
+Inside Pine, component SCSS gets the rule from two Sass mixins in `global/styles/utils/interaction.scss`:
 
 <pds-table component-id="motion-interaction-mixins" compact row-dividers>
   <pds-table-head>
@@ -40,16 +40,12 @@ Inside Pine, component SCSS gets the rule from three Sass mixins in `global/styl
   </pds-table-head>
   <pds-table-body>
     <pds-table-row>
-      <pds-table-cell><code>pds-hover-transition($extra)</code></pds-table-cell>
-      <pds-table-cell>Eases color, background color and border color, plus any properties in <code>$extra</code>.</pds-table-cell>
+      <pds-table-cell><code>pds-hover-transition($extra, $instant-press)</code></pds-table-cell>
+      <pds-table-cell>Eases color, background color and border color, plus any properties in <code>$extra</code>, and drops the duration to 0s on <code>:active</code>. Pass <code>$instant-press: false</code> on a pseudo-element.</pds-table-cell>
     </pds-table-row>
     <pds-table-row>
-      <pds-table-cell><code>pds-hover-gate</code></pds-table-cell>
-      <pds-table-cell>Wraps its content in <code>@media (hover: hover) and (pointer: fine)</code>. Put the <code>:hover</code> rule inside it.</pds-table-cell>
-    </pds-table-row>
-    <pds-table-row>
-      <pds-table-cell><code>pds-press-tint($opacity, $inset, $pseudo, $color)</code></pds-table-cell>
-      <pds-table-cell>Adds the <code>::before</code> press layer and sets <code>position: relative</code> on the control. A negative <code>$inset</code> extends the layer over the control's border. Pass <code>$pseudo: after</code> when <code>::before</code> is taken, as it is by <code>hit-area</code>, and a dark <code>$color</code> for a filled control.</pds-table-cell>
+      <pds-table-cell><code>pds-hover-press</code></pds-table-cell>
+      <pds-table-cell>Emits its content twice: with <code>:hover</code> inside <code>@media (hover: hover) and (pointer: fine)</code>, and with <code>:active</code> ungated. Its content receives the state, <code>:hover</code> or <code>:active</code>, to put where the selector says <code>:hover</code>.</pds-table-cell>
     </pds-table-row>
   </pds-table-body>
 </pds-table>
@@ -61,6 +57,11 @@ To match Pine in your own CSS, use the same tokens:
   transition-duration: var(--pine-motion-duration-fast);
   transition-property: color, background-color, border-color;
   transition-timing-function: var(--pine-motion-easing-out);
+}
+
+.my-control:active {
+  background-color: var(--pine-color-secondary-hover);
+  transition-duration: 0s;
 }
 
 @media (hover: hover) and (pointer: fine) {
