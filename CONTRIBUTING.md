@@ -235,8 +235,8 @@ entry fails too: when a listed selector stops truncating, remove its entry.
 
 A new control a pointer can activate takes hits across at least 24 by 24px, the WCAG 2.2
 target-size floor, even when it draws smaller. Some existing controls don't meet it yet: a
-checkbox, radio or switch with a visible one-line label takes hits across the label's line,
-about 20px tall. A control that draws under 24px includes the
+plain checkbox, radio or switch with a visible one-line label takes hits across the label's
+line, about 20px tall. A control that draws under 24px includes the
 `hit-area` mixin (`libs/core/src/global/styles/utils/_hit-area.scss`), which adds an invisible
 `::before` centered on the control and leaves its drawn size alone:
 
@@ -249,9 +249,10 @@ about 20px tall. A control that draws under 24px includes the
 ```
 
 - `$min` sets the floor and defaults to `--pine-dimension-300` (24px).
-- `$max-reach` caps how far the target reaches past the control on each side. A hidden-label
-  radio passes half its radio group's gap, so in a group with a gap under 8px the radios'
-  targets meet instead of overlapping, and each stays under 24px.
+- `$max-reach` caps how far the target reaches past the control on each side. The reach counts
+  from inside the control's border, like any inset, so add the control's border width to it. A
+  hidden-label radio passes half its radio group's gap plus its 1px border, so in a group with a
+  gap under 8px the radios' targets meet instead of overlapping, and each stays under 24px.
 - `$coarse` grows the target further under `pointer: coarse` (touch). Pass it only where the
   larger area can't cover another target. The alert dismiss takes 44px; the chip remove and the
   sortable handle don't, because 44px would reach the chip's label and the next row's handle.

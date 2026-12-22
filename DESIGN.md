@@ -512,7 +512,7 @@ component tokens from `@kajabi-ui/styles`, whose dark values rely on
 - Prefix every component `pds-`; match JSDoc terminology to existing components.
 - Give a new control a pointer can activate at least a 24 by 24px target. A control that draws
   smaller includes the `hit-area` mixin, which grows the target without changing what's drawn.
-  Known exceptions, such as a checkbox with a visible one-line label (about 20px tall), are in
+  Known exceptions, such as a plain checkbox with a visible one-line label (about 20px tall), are in
   CONTRIBUTING.md § Hit areas.
 
 **Don't**
