@@ -1,6 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
-import { emulateNoHover, expectHoverTransition, expectNoPressTint } from '../../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint } from '../../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../../utils/test/reduced-motion';
 
 describe('pds-tab', () => {
@@ -264,6 +264,7 @@ describe('pds-tab interaction states', () => {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.setContent(HTML);
     const rest = await hoverStyleOf(page);
+    await ensureHoverStyles(page);
     await page.hover(HOVER_TARGET);
     const hovered = await hoverStyleOf(page);
     expect(hovered).not.toBe(rest);

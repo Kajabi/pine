@@ -1,5 +1,6 @@
 import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { ensureHoverStyles } from '../../../utils/test/interaction';
 
 describe('pds-combobox', () => {
   it('keeps the input icon one step below the open listbox', async () => {
@@ -5881,6 +5882,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
   });
 
   const hoveredBackground = async (page: E2EPage, host: string, shadowSelector?: string) => {
+    await ensureHoverStyles(page);
     await (await page.find(shadowSelector ? `${host} >>> ${shadowSelector}` : host)).hover();
     return page.$eval(
       host,

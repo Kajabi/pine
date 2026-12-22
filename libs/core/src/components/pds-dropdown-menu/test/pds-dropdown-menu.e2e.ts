@@ -1,5 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { ensureHoverStyles } from '../../../utils/test/interaction';
 
 describe('pds-dropdown-menu', () => {
   it('renders', async () => {
@@ -803,6 +804,7 @@ describe('pds-dropdown-menu informational items', () => {
     `);
     // The hover background eases in; reduced motion reads it at its end state.
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await ensureHoverStyles(page);
     const hoveredBackground = async (selector: string) => {
       await page.hover(selector);
       return page.$eval(selector, (el) =>

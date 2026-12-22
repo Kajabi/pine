@@ -2,7 +2,7 @@ import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
-import { emulateNoHover, expectHoverTransition, expectPressTint } from '../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressTint } from '../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 const LONG_LABEL = 'A very long label that would otherwise overflow the chip';
@@ -877,6 +877,7 @@ describe('pds-chip subtle and solid sentiments', () => {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.setContent('<pds-chip sentiment="solid" variant="dropdown">Menu</pds-chip>');
 
+    await ensureHoverStyles(page);
     await (await page.find('pds-chip')).hover();
 
     // The hover fill sits on the button, whose 1px shadow covers the host's transparent border.
@@ -1160,6 +1161,7 @@ describe('pds-chip interaction states', () => {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.setContent(HTML);
     const rest = await hoverStyleOf(page);
+    await ensureHoverStyles(page);
     await page.hover(HOVER_TARGET);
     const hovered = await hoverStyleOf(page);
     expect(hovered).not.toBe(rest);

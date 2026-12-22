@@ -118,3 +118,34 @@ export async function emulateNoHover(page: E2EPage): Promise<boolean> {
   await page.waitForChanges();
   return page.evaluate(`!window.matchMedia('(hover: hover)').matches`) as Promise<boolean>;
 }
+
+/**
+ * Makes `@media (hover: hover)` rules apply on a host whose headless Chrome
+ * reports no hover-capable pointer, as Linux CI runners do, so a test can check
+ * a hover style there. Chrome offers no way to emulate a hover-capable pointer,
+ * so this rewrites the media of every `(hover: hover)` rule on the page,
+ * including the stylesheets in shadow roots, to `all`. Where `(hover: hover)`
+ * already matches it changes nothing. Call it after the components render.
+ */
+export async function ensureHoverStyles(page: E2EPage): Promise<void> {
+  await page.evaluate(`(() => {
+    if (window.matchMedia('(hover: hover)').matches) return;
+    const visit = (rules) => {
+      for (const rule of Array.from(rules)) {
+        if (rule instanceof CSSMediaRule && rule.media.mediaText.includes('hover: hover')) {
+          rule.media.mediaText = 'all';
+        }
+        if (rule.cssRules) visit(rule.cssRules);
+      }
+    };
+    const sheetsOf = (root) => [...Array.from(root.styleSheets || []), ...(root.adoptedStyleSheets || [])];
+    const walk = (root) => {
+      for (const sheet of sheetsOf(root)) visit(sheet.cssRules);
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+  })()`);
+  await page.waitForChanges();
+}

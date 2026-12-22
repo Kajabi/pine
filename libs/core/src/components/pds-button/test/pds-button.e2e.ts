@@ -1,7 +1,7 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { caretDown, addCircle, favorite } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
-import { emulateNoHover, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-button', () => {
@@ -1080,6 +1080,7 @@ describe('pds-button', () => {
       await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
       await page.setContent('<pds-button variant="secondary">Save</pds-button>');
       const rest = await backgroundOf(page);
+      await ensureHoverStyles(page);
       await page.hover('pds-button');
       expect(await backgroundOf(page)).not.toBe(rest);
     });
