@@ -1667,6 +1667,10 @@ describe('pds-table fixed column stacking', () => {
   // Screenshots of where the shadow of the fixed cell holding `selector` falls: beside it and on the fixed cell below.
   const shadowShots = async (page: E2EPage, selector: string) => {
     const areas = await page.evaluate(async ({ selector, reach }) => {
+      // Chrome on Linux redraws scrolled text with subpixel antialiasing a moment after a scroll, which would change the shots.
+      for (const cell of document.querySelectorAll<HTMLElement>('pds-table-head-cell:not(.is-fixed), pds-table-cell:not(.is-fixed)')) {
+        cell.style.color = 'transparent';
+      }
       // A web font arriving late narrows the fixed column, which would move the shadow between shots.
       await document.fonts.ready;
       const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
