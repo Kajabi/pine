@@ -1,7 +1,7 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { caretDown, addCircle, favorite } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-button', () => {
@@ -1059,39 +1059,24 @@ describe('pds-button', () => {
       await expectRespectsReducedMotion(page, 'pds-button', '.pds-button');
     });
 
-    it.each(['secondary', 'tertiary', 'filter'])(
-      'shows an instant text-color press tint on the %s variant',
-      async (variant) => {
-        const page = await newE2EPage();
-        await page.setContent(`<pds-button variant="${variant}">Save</pds-button>`);
-        const textColor = await page.evaluate(
-          `getComputedStyle(document.querySelector('pds-button').shadowRoot.querySelector('.pds-button')).color`,
-        );
-        await expectPressTint(page, 'pds-button', '.pds-button', 'before', { color: textColor as string });
-      },
-    );
-
-    it.each(['primary', 'accent', 'destructive'])(
-      'shows an instant dark press tint on the %s variant',
-      async (variant) => {
-        const page = await newE2EPage();
-        await page.setContent(`<pds-button variant="${variant}">Save</pds-button>`);
-        await expectPressTint(page, 'pds-button', '.pds-button', 'before', { color: 'rgb(0, 0, 0)', opacity: '0.12' });
-      },
-    );
-
-    // A black layer darkens any fill, so pressed reads deeper than hover in dark mode too, where
-    // primary and accent are light.
-    it.each(['primary', 'accent', 'destructive'])('keeps the dark press tint on the %s variant in dark mode', async (variant) => {
-      const page = await newE2EPage();
-      await page.setContent(`<div data-theme="dark"><pds-button variant="${variant}">Save</pds-button></div>`);
-      await expectPressTint(page, 'pds-button', '.pds-button', 'before', { color: 'rgb(0, 0, 0)', opacity: '0.12' });
-    });
-
-    it('has no press tint on the unstyled variant', async () => {
-      const page = await newE2EPage();
-      await page.setContent('<pds-button variant="unstyled">Save</pds-button>');
-      await expectNoPressTint(page, 'pds-button', '.pds-button');
+    // Press shows the hover style, instantly and on touch screens too.
+    it.each([
+      ['primary', 'light', 'background-color'],
+      ['secondary', 'light', 'background-color'],
+      ['tertiary', 'light', 'background-color'],
+      ['accent', 'light', 'background-color'],
+      ['destructive', 'light', 'background-color'],
+      ['filter', 'light', 'color'],
+      ['primary', 'dark', 'background-color'],
+      ['secondary', 'dark', 'background-color'],
+      ['destructive', 'dark', 'background-color'],
+    ])('shows the hover style while the %s variant is pressed in %s mode', async (variant, theme, property) => {
+      await expectPressShowsHover(
+        `<div data-theme="${theme}"><pds-button variant="${variant}">Save</pds-button></div>`,
+        'pds-button',
+        '.pds-button',
+        property,
+      );
     });
 
     it('applies the hover background on a hover-capable pointer', async () => {

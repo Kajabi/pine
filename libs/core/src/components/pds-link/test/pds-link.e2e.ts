@@ -1,6 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint } from '../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-link', () => {
@@ -145,12 +145,15 @@ describe('pds-link external label', () => {
 });
 
 describe('pds-link interaction states', () => {
-  it('eases its color on the fast token and has no press tint', async () => {
+  it('eases its color on the fast token', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-link href="#">Docs</pds-link>');
     await expectHoverTransition(page, 'pds-link', '.pds-link');
-    await expectNoPressTint(page, 'pds-link', '.pds-link');
     await expectRespectsReducedMotion(page, 'pds-link', '.pds-link');
+  });
+
+  it('shows the hover color while pressed', async () => {
+    await expectPressShowsHover('<pds-link href="#" color="accent">Docs</pds-link>', 'pds-link', '.pds-link', 'color');
   });
 
   const HTML = `<pds-link href="#" color="accent">Docs</pds-link>`;

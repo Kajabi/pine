@@ -1,6 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint } from '../../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../../utils/test/reduced-motion';
 
 describe('pds-tab', () => {
@@ -246,12 +246,20 @@ describe('pds-tab', () => {
 });
 
 describe('pds-tab interaction states', () => {
-  it('eases on the fast token and has no press tint', async () => {
+  it('eases on the fast token', async () => {
     const page = await newE2EPage();
     await page.setContent(`<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`);
     await expectHoverTransition(page, 'pds-tab[name="b"]', '.pds-tab');
-    await expectNoPressTint(page, 'pds-tab[name="b"]', '.pds-tab');
     await expectRespectsReducedMotion(page, 'pds-tab[name="b"]', '.pds-tab');
+  });
+
+  it('shows the hover color while an unselected tab is pressed', async () => {
+    await expectPressShowsHover(
+      `<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`,
+      'pds-tab[name="b"]',
+      '.pds-tab',
+      'color',
+    );
   });
 
   const HTML = `<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`;

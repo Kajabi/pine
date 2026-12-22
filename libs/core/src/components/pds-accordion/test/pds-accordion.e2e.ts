@@ -1,6 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressTint } from '../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-accordion', () => {
@@ -96,12 +96,15 @@ describe('pds-accordion accessibility', () => {
 });
 
 describe('pds-accordion interaction states', () => {
-  it('eases the summary on the fast token and tints it on press', async () => {
+  it('eases the summary on the fast token', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-accordion><span slot="label">Shipping</span><p>Body</p></pds-accordion>');
     await expectHoverTransition(page, 'pds-accordion', 'summary');
-    await expectPressTint(page, 'pds-accordion', 'summary');
     await expectRespectsReducedMotion(page, 'pds-accordion', 'summary');
+  });
+
+  it('shows the hover style while the summary is pressed', async () => {
+    await expectPressShowsHover('<pds-accordion><span slot="label">Shipping</span><p>Body</p></pds-accordion>', 'pds-accordion', 'summary', 'background-color');
   });
 
   const HTML = `<pds-accordion><span slot="label">Shipping</span><p>Body</p></pds-accordion>`;

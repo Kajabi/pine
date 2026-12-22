@@ -1,7 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { trash } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectNoPressTint, expectPressTint } from '../../../../utils/test/interaction';
+import { emulateNoHover, ensureHoverStyles, expectPressShowsHover } from '../../../../utils/test/interaction';
 
 describe('pds-dropdown-menu-item', () => {
   it('renders', async () => {
@@ -445,16 +445,20 @@ describe('pds-dropdown-menu-item interaction states', () => {
     ['button', '<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>'],
     ['link', '<pds-dropdown-menu-item href="#">Open</pds-dropdown-menu-item>'],
     ['destructive', '<pds-dropdown-menu-item destructive>Delete</pds-dropdown-menu-item>'],
-  ])('shows an instant press tint on a %s item', async (_kind, html) => {
-    const page = await newE2EPage();
-    await page.setContent(html);
-    await expectPressTint(page, 'pds-dropdown-menu-item', CONTENT);
+  ])('shows the hover highlight while a %s item is pressed', async (_kind, html) => {
+    await expectPressShowsHover(html, 'pds-dropdown-menu-item', CONTENT, 'background-color');
   });
 
-  it('has no press tint on an informational item', async () => {
+  it('shows no highlight while an informational item is pressed', async () => {
     const page = await newE2EPage();
+    expect(await emulateNoHover(page)).toBe(true);
     await page.setContent('<pds-dropdown-menu-item informational>Signed in as Ada</pds-dropdown-menu-item>');
-    await expectNoPressTint(page, 'pds-dropdown-menu-item', CONTENT);
+    const background = `getComputedStyle(document.querySelector('pds-dropdown-menu-item').shadowRoot.querySelector('${CONTENT}')).backgroundColor`;
+    const rest = await page.evaluate(background);
+    await page.hover('pds-dropdown-menu-item');
+    await page.mouse.down();
+    expect(await page.evaluate(background)).toBe(rest);
+    await page.mouse.up();
   });
 
   const HTML = `<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>`;

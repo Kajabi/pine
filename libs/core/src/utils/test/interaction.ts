@@ -1,11 +1,11 @@
 /* istanbul ignore file -- page.evaluate runs in the browser; coverage globals are unavailable there */
-import type { E2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 
 /**
  * Assertions for the shared interaction rule in
  * `global/styles/utils/interaction.scss`: hover eases color, background and
- * border, hover only applies on hover-capable devices, and press shows an
- * instant tint layer.
+ * border, hover only applies on hover-capable devices, and press shows the
+ * hover style at once, on every device.
  *
  * Like `reduced-motion.ts`, the browser-side code is a string-evaluated IIFE
  * rather than a function passed to `page.$eval`, so Jest's coverage
@@ -54,32 +54,9 @@ export async function expectHoverTransition(page: E2EPage, hostTag: string, inne
   expect(style['transition-timing-function']).toContain('cubic-bezier(0.23, 1, 0.32, 1)');
 }
 
-/**
- * Asserts that pressing the target shows the tint layer at once: its
- * `::before` (or `::after`, for a control whose `::before` is a hit area) is
- * transparent at rest, turns opaque to 0.08 (or `expected.opacity`) while the
- * pointer is down, has no transition, and clears on release. Pass
- * `expected.color` to check the layer's color too.
- */
-export async function expectPressTint(
-  page: E2EPage,
-  hostTag: string,
-  innerSelector: string | null = null,
-  pseudo: 'before' | 'after' = 'before',
-  expected: { opacity?: string; color?: string } = {},
-): Promise<void> {
-  const target = { hostTag, innerSelector };
-  const pseudoElement = `::${pseudo}`;
-
-  const rest = await readStyle(page, target, pseudoElement, ['opacity', 'transition-duration', 'content', 'background-color']);
-  if (expected.color) expect(rest['background-color']).toBe(expected.color);
-  expect(rest['content']).not.toBe('none');
-  expect(rest['opacity']).toBe('0');
-  // `transition: none` computes to a zero duration; any non-zero value would fade the tint.
-  expect(rest['transition-duration'].split(',').every((part) => parseFloat(part) === 0)).toBe(true);
-
+async function centerOf(page: E2EPage, target: Target): Promise<{ x: number; y: number }> {
   const argsJson = JSON.stringify(target);
-  const box = (await page.evaluate(`
+  return page.evaluate(`
     (() => {
       const args = ${argsJson};
       const host = document.querySelector(args.hostTag);
@@ -88,27 +65,49 @@ export async function expectPressTint(
       const rect = target.getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     })()
-  `)) as { x: number; y: number };
-
-  await page.mouse.move(box.x, box.y);
-  await page.mouse.down();
-  const pressed = await readStyle(page, target, pseudoElement, ['opacity']);
-  await page.mouse.up();
-  const released = await readStyle(page, target, pseudoElement, ['opacity']);
-
-  expect(pressed['opacity']).toBe(expected.opacity ?? '0.08');
-  expect(released['opacity']).toBe('0');
+  `) as Promise<{ x: number; y: number }>;
 }
 
 /**
- * Asserts that the target has no press layer: its `::before` doesn't render.
+ * Asserts that pressing the target shows its hover style at once, even on a
+ * device that can't hover. It reads the hover value of `property` on a
+ * hover-capable page, then emulates a touch screen, where hover styles don't
+ * apply, and presses the target there: while the pointer is down the property
+ * equals the hover value and the transition duration is 0s.
  */
-export async function expectNoPressTint(page: E2EPage, hostTag: string, innerSelector: string | null = null): Promise<void> {
-  const style = await readStyle(page, { hostTag, innerSelector }, '::before', ['content']);
-  expect(style['content']).toBe('none');
+export async function expectPressShowsHover(
+  html: string,
+  hostTag: string,
+  innerSelector: string | null,
+  property: string,
+): Promise<void> {
+  const target = { hostTag, innerSelector };
+
+  const hoverPage = await newE2EPage();
+  // Reduced motion, so the hover value is read at its end state rather than mid-transition.
+  await hoverPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await hoverPage.setContent(html);
+  await ensureHoverStyles(hoverPage);
+  const hoverCenter = await centerOf(hoverPage, target);
+  await hoverPage.mouse.move(hoverCenter.x, hoverCenter.y);
+  const hovered = (await readStyle(hoverPage, target, null, [property]))[property];
+
+  const page = await newE2EPage();
+  expect(await emulateNoHover(page)).toBe(true);
+  await page.setContent(html);
+  const center = await centerOf(page, target);
+  await page.mouse.move(center.x, center.y);
+  const rest = (await readStyle(page, target, null, [property]))[property];
+  await page.mouse.down();
+  const pressed = await readStyle(page, target, null, [property, 'transition-duration']);
+  await page.mouse.up();
+
+  expect(rest).not.toBe(hovered);
+  expect(pressed[property]).toBe(hovered);
+  expect(pressed['transition-duration'].split(',').every((part) => parseFloat(part) === 0)).toBe(true);
 }
 
-/** The media query `pds-hover-gate` wraps hover styles in. */
+/** The media query `pds-hover-press` wraps hover styles in. */
 const HOVER_GATE = '(hover: hover) and (pointer: fine)';
 
 /**
