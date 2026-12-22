@@ -1,0 +1,333 @@
+/*
+ * Layout for the Foundations/Palette review story. Scoped to .palette-review and
+ * built from semantic tokens, so inside a .palette-proposed panel it takes on the
+ * proposed palette.
+ *
+ * Every rule sits under .palette-review so it outranks Storybook's .sb-unstyled
+ * element rules (preview-body.html), which set heading fonts, heading and paragraph
+ * margins, list margins and an h2 underline.
+ */
+
+.palette-review {
+  background: var(--pine-color-background-app);
+  color: var(--pine-color-text);
+  font: var(--pine-typography-body);
+  padding: var(--pine-dimension-xl) var(--pine-dimension-lg);
+}
+
+.palette-review code {
+  font: var(--pine-typography-body-sm-mono);
+}
+
+.palette-review .pr-header {
+  margin-block-end: var(--pine-dimension-xl);
+  max-width: 72ch;
+}
+
+.palette-review .pr-header__title {
+  font: var(--pine-typography-heading-1);
+  letter-spacing: var(--pine-letter-spacing-heading-1);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.palette-review .pr-header__lede,
+.palette-review .pr-section__lede {
+  color: var(--pine-color-text-secondary);
+  margin: 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+.palette-review .pr-section {
+  margin-block-end: var(--pine-dimension-2xl);
+}
+
+.palette-review .pr-section__title {
+  border: 0;
+  font: var(--pine-typography-heading-3);
+  letter-spacing: var(--pine-letter-spacing-heading-3);
+  margin: 0;
+  padding: 0;
+  text-wrap: balance;
+}
+
+.palette-review .pr-section__lede {
+  margin-block-end: var(--pine-dimension-md);
+}
+
+/* Swatches */
+
+.palette-review .pr-scale {
+  margin-block-end: var(--pine-dimension-md);
+}
+
+.palette-review .pr-scale__title {
+  font: var(--pine-typography-heading-6);
+  margin: 0 0 var(--pine-dimension-xs);
+  text-transform: capitalize;
+}
+
+.palette-review .pr-scale__family {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body);
+  text-transform: none;
+}
+
+.palette-review .pr-ramp-row {
+  align-items: start;
+  display: grid;
+  gap: var(--pine-dimension-sm);
+  grid-template-columns: 5rem 1fr;
+  margin-block-end: var(--pine-dimension-xs);
+}
+
+/* On narrow screens the Today/Proposed label sits above its ramp. */
+@media (width < 40rem) {
+  .palette-review {
+    padding: var(--pine-dimension-md) var(--pine-dimension-sm);
+  }
+
+  .palette-review .pr-ramp-row {
+    gap: var(--pine-dimension-2xs);
+    grid-template-columns: 1fr;
+  }
+}
+
+.palette-review .pr-ramp-row__label {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body-sm-medium);
+  padding-block-start: var(--pine-dimension-xs);
+}
+
+.palette-review .pr-ramp {
+  display: grid;
+  gap: var(--pine-dimension-2xs);
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+}
+
+.palette-review .pr-swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pine-dimension-025);
+  min-width: 0;
+}
+
+.palette-review .pr-swatch__chip {
+  block-size: 2.5rem;
+  border-radius: var(--pine-border-radius-xs);
+  box-shadow: inset 0 0 0 1px var(--pine-color-border-subtle);
+}
+
+.palette-review .pr-swatch__step {
+  font: var(--pine-typography-body-sm-medium);
+}
+
+.palette-review .pr-swatch__value {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body-sm-mono);
+  font-variant-numeric: tabular-nums;
+  min-block-size: 1lh;
+}
+
+/* Panels */
+
+.palette-review .pr-panels {
+  display: grid;
+  gap: var(--pine-dimension-md);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+}
+
+.palette-review .pr-panel {
+  background: var(--pine-color-background-app);
+  border-radius: var(--pine-border-radius-md);
+  color: var(--pine-color-text);
+  padding: var(--pine-dimension-md);
+}
+
+.palette-review .pr-panel__title {
+  font: var(--pine-typography-heading-5);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.palette-review .pr-panel__caption {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body-sm);
+  margin: 0 0 var(--pine-dimension-sm);
+  text-wrap: pretty;
+}
+
+.palette-review .pr-card {
+  background: var(--pine-color-background-container);
+  border: var(--pine-border);
+  border-radius: var(--pine-border-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pine-dimension-md);
+  padding: var(--pine-dimension-md);
+}
+
+.palette-review .pr-group__title {
+  font: var(--pine-typography-heading-6);
+  margin: 0 0 var(--pine-dimension-xs);
+}
+
+.palette-review .pr-group__note {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body-sm);
+  text-wrap: pretty;
+}
+
+.palette-review .pr-tiers {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pine-dimension-2xs) var(--pine-dimension-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.palette-review .pr-tiers li {
+  margin: 0;
+}
+
+.palette-review .pr-chip-grid,
+.palette-review .pr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pine-dimension-xs);
+}
+
+.palette-review .pr-chip-row,
+.palette-review .pr-inline {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pine-dimension-xs);
+}
+
+.palette-review .pr-input-grid {
+  display: grid;
+  gap: var(--pine-dimension-sm);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+/* A static focus ring: pds-input's field has no part to force :focus-visible on.
+   Sizes, radius and text color copy .pds-input__field. */
+.palette-review .pr-focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pine-dimension-2xs);
+}
+
+.palette-review .pr-focus__label {
+  color: var(--pine-color-text-label);
+  font: var(--pine-typography-body-medium);
+}
+
+.palette-review .pr-focus__field {
+  background: var(--pine-color-background-container);
+  border: var(--pine-border-width) solid var(--pine-color-border-active);
+  border-radius: var(--pine-dimension-125);
+  box-sizing: border-box;
+  color: var(--pine-color-text-strong);
+  min-height: var(--pine-dimension-450);
+  outline: var(--pine-outline-focus);
+  outline-offset: var(--pine-border-width);
+  padding: calc(var(--pine-dimension-xs) - var(--pine-border-width)) var(--pine-dimension-150);
+}
+
+/* Stand-in for pds-dropdown-menu's open panel, using the same tokens. */
+.palette-review .pr-menu {
+  background-color: var(--pine-color-background-overlay);
+  border-radius: var(--pine-dimension-xs);
+  box-shadow: var(--pine-box-shadow-100);
+  max-width: 15rem;
+  min-width: 170px;
+  padding: var(--pine-dimension-xs);
+}
+
+.palette-review .pr-panel[data-theme="dark"] .pr-menu {
+  border: var(--pine-border);
+}
+
+/* Forced hover states */
+.palette-review .pr-force-hover[sentiment="success"] {
+  --pine-chip-color-success: var(--pine-chip-color-success-hover);
+}
+
+.palette-review .pr-force-hover[sentiment="warning"] {
+  --pine-chip-color-warning: var(--pine-chip-color-warning-hover);
+}
+
+.palette-review .pr-force-hover[sentiment="danger"] {
+  --pine-chip-color-danger: var(--pine-chip-color-danger-hover);
+}
+
+.palette-review .pr-force-hover[sentiment="info"] {
+  --pine-chip-color-info: var(--pine-chip-color-info-hover);
+}
+
+.palette-review .pr-force-hover[sentiment="accent"] {
+  --pine-chip-color-accent: var(--pine-chip-color-accent-hover);
+}
+
+.palette-review .pr-force-hover-item::part(button) {
+  background-color: var(--pine-color-background-muted);
+  color: var(--pine-color-text-hover);
+}
+
+/* Live hover would light a second row next to the forced one. */
+.palette-review .pr-table {
+  pointer-events: none;
+}
+
+.palette-review .pr-force-hover-row,
+.palette-review .pr-force-hover-row pds-table-cell {
+  background: var(--color-background-interactive);
+}
+
+/* Contrast tables */
+
+.palette-review .pr-contrast-grid {
+  display: grid;
+  gap: var(--pine-dimension-lg);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+}
+
+.palette-review .pr-contrast__title {
+  font: var(--pine-typography-heading-5);
+  margin: 0 0 var(--pine-dimension-xs);
+  text-wrap: balance;
+}
+
+.palette-review .pr-contrast__table {
+  border-collapse: collapse;
+  font: var(--pine-typography-body-sm);
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.palette-review .pr-contrast__table th,
+.palette-review .pr-contrast__table td {
+  border-block-end: var(--pine-border-width-thin) solid var(--pine-color-border-subtle);
+  padding: var(--pine-dimension-2xs) var(--pine-dimension-xs);
+  text-align: start;
+  vertical-align: top;
+}
+
+.pr-contrast__table thead th {
+  color: var(--pine-color-text-tertiary);
+  font: var(--pine-typography-body-sm-medium);
+}
+
+.pr-contrast__table tbody th {
+  font-weight: var(--pine-font-weight-regular);
+}
+
+.palette-review .pr-contrast__fail {
+  color: var(--pine-color-text-danger);
+  font-weight: var(--pine-font-weight-medium);
+}
