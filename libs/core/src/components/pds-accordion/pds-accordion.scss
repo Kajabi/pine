@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/interaction' as *;
+
 :host {
   display: block;
 }
@@ -27,9 +29,13 @@ details[open] {
 }
 
 summary {
+  @include pds-hover-transition;
+  @include pds-press-tint;
+
   background-color: var(--pine-color-background-container);
   border-radius: var(--pine-dimension-xs);
   color: var(--pine-color-text-muted);
+  cursor: pointer;
   font-family: var(--pine-font-family-body);
   font-size: var(--pine-font-size-body-md);
   font-weight: var(--pine-font-weight-medium);
@@ -44,20 +50,20 @@ summary {
   align-items: center;
   display: flex;
 
+  @include pds-hover-gate {
+    &:hover {
+      background: var(--pine-color-background-container-hover);
+      color: var(--pine-color-text);
+    }
+  }
+
   // Removes marker on Safari
   &::-webkit-details-marker {
     display: none;
   }
 
-  &:hover {
-    background: var(--pine-color-background-container-hover);
-    color: var(--pine-color-text);
-    cursor: pointer;
-  }
-
   &:focus-visible {
     outline: var(--pine-outline-focus);
-    position: relative;
   }
 
   pds-icon {

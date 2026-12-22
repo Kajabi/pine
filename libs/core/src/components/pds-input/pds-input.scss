@@ -85,6 +85,7 @@
 :host([has-prepend]) ::slotted(pds-button[slot="prepend"]) {
   --pds-button-background: var(--pds-input-addon-background);
   --pds-button-border: var(--pine-border-width-none);
+  --pds-button-press-inset: var(--pine-border-width-none);
   --pds-button-border-radius: var(--pine-dimension-none);
   --pds-button-border-radius-end-end: var(--pine-dimension-none);
   --pds-button-border-radius-start-end: var(--pine-dimension-none);
@@ -99,6 +100,7 @@
 :host([has-append]) ::slotted(pds-button[slot="append"]) {
   --pds-button-background: var(--pds-input-addon-background);
   --pds-button-border: var(--pine-border-width-none);
+  --pds-button-press-inset: var(--pine-border-width-none);
   --pds-button-border-radius: var(--pine-dimension-none);
   --pds-button-border-radius-end-start: var(--pine-dimension-none);
   --pds-button-border-radius-start-start: var(--pine-dimension-none);
@@ -240,7 +242,7 @@
   min-height: var(--pds-input-field-min-height);
   min-width: var(--pine-dimension-none);
   padding: var(--pds-input-padding-y) var(--pds-input-padding-x);
-  transition: border-color var(--pine-motion-duration-base) ease;
+  transition: border-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   width: 100%;
 
   &:hover:not(:disabled) {

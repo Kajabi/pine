@@ -175,7 +175,7 @@ pds-input {
   padding: 0;
   position: relative;
   text-align: center;
-  transition: background var(--pine-motion-duration-fast) var(--pine-motion-easing-in);
+  transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   width: var(--pds-datepicker-day-size);
 
   &:hover {
@@ -341,7 +341,7 @@ pds-input {
   justify-content: space-between;
   padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
   text-align: start;
-  transition: background var(--pine-motion-duration-fast) var(--pine-motion-easing-in);
+  transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   width: 100%;
 
   &:hover:not(:disabled) {

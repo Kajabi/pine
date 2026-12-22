@@ -277,8 +277,9 @@ label:has(input:disabled) {
     justify-content: center;
     overflow: hidden;
     position: relative;
-    // Eased visibility would keep the image hidden just after its host shows, and shown after it hides.
-    transition: all var(--pine-motion-duration-base) ease, visibility 0s;
+    transition-duration: var(--pine-motion-duration-fast);
+    transition-property: border-color, box-shadow;
+    transition-timing-function: var(--pine-motion-easing-out);
 
     &:hover {
       border-color: var(--pine-color-border-hover);
@@ -360,7 +361,7 @@ label:has(input:disabled) {
     font: var(--pine-typography-body);
     min-block-size: var(--pine-dimension-xl);
     padding: 0 var(--pine-dimension-sm);
-    transition: border-color var(--pine-motion-duration-fast) ease;
+    transition: border-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
 
     // The label text is a flex item, whose default min-width keeps it at its intrinsic width;
     // an unbroken string (a URL, a long word) would then run past the pill's border instead of

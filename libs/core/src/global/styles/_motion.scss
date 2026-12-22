@@ -23,9 +23,9 @@
   --pine-motion-duration-slow: 300ms;
 
   // Easing curves (match the bands documented in Guides/Motion)
-  --pine-motion-easing-out: cubic-bezier(0, 0, 0.2, 1);
-  --pine-motion-easing-in: cubic-bezier(0.4, 0, 1, 1);
-  --pine-motion-easing-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --pine-motion-easing-out: cubic-bezier(0.23, 1, 0.32, 1); // ease-out-quint: entering, hover, exits
+  --pine-motion-easing-in: cubic-bezier(0.4, 0, 1, 1); // rarely needed; see Guides/Motion
+  --pine-motion-easing-in-out: cubic-bezier(0.77, 0, 0.175, 1); // ease-in-out-quart: moves both ways
 }
 
 // Honor user preference for reduced motion. Components that opt-in to

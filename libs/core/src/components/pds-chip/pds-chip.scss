@@ -1,4 +1,5 @@
 @use 'sass:map';
+@use '../../global/styles/utils/interaction' as *;
 
 :host {
   --sizing-close: var(--pine-dimension-125);
@@ -56,6 +57,9 @@ $pds-chip-sentiment-hover: (
 
 @each $sentiment, $value in $pds-chip-sentiment {
   :host(.pds-chip--#{$sentiment}) {
+    /* stylelint-disable-next-line */
+    --pds-chip-color-hover: #{map.get($pds-chip-sentiment-hover, $sentiment)};
+
     background: $value;
     border: var(--pine-border-width) solid var(--pine-chip-color-#{$sentiment}-hover);
 
@@ -70,22 +74,28 @@ $pds-chip-sentiment-hover: (
       color: map.get($pds-chip-sentiment-text, $sentiment);
       font-weight: var(--pine-font-weight-medium);
     }
-
-    // tag close hover colors
-    .pds-chip__close:hover {
-      /* stylelint-disable-next-line */
-      background: map.get($pds-chip-sentiment-hover, $sentiment);
-    }
   }
-  // dropdown hover colors
-  :host(.pds-chip--#{$sentiment}.pds-chip--dropdown:hover) {
-    /* stylelint-disable-next-line */
-    background: map.get($pds-chip-sentiment-hover, $sentiment);
+}
+
+// Dropdown and tag close hover colors. The dropdown's hover fills its button, which covers the
+// chip inside its border, rather than the host: a transition on the host would also run when its
+// classes arrive on hydration or come back after a DOM morph. Hover colors are opaque, so the
+// result matches painting the host. The 1px shadow paints the border ring too, which matters for
+// solid, whose border is transparent.
+@include pds-hover-gate {
+  .pds-chip__button:hover {
+    background: var(--pds-chip-color-hover);
+    box-shadow: 0 0 0 var(--pine-border-width) var(--pds-chip-color-hover);
+  }
+
+  .pds-chip__close:hover {
+    background: var(--pds-chip-color-hover);
   }
 }
 
 // Solid has no visible edge. A transparent border shows the background beneath
-// it, so it keeps matching on dropdown hover; the hover token stays hover-only.
+// it, and on dropdown hover the button's 1px shadow fills it with the hover
+// color; the hover token stays hover-only.
 :host(.pds-chip--solid) {
   border-color: transparent;
 }
@@ -155,14 +165,27 @@ $pds-chip-sentiment-hover: (
 }
 
 .pds-chip__button {
+  @include pds-hover-transition(box-shadow);
+  // Covers the host's border ring too, which hover fills with its 1px shadow.
+  @include pds-press-tint($inset: calc(var(--pine-border-width) * -1));
+
   align-items: center;
+  align-self: stretch;
   appearance: none;
   background: transparent;
   border: var(--pine-dimension-none);
-  border-radius: var(--pine-dimension-sm);
+  // The host's radius less its border, so the button's corners sit flush inside it.
+  border-radius: calc(var(--pine-dimension-sm) - var(--pine-border-width));
   cursor: pointer;
   display: flex;
+  // Fills the chip even when a parent stretches it, since the hover fill and press tint paint here.
+  flex: 1 1 auto;
   padding: var(--pine-dimension-025) var(--pine-dimension-100);
+
+  // The tint reaches the host's outer edge, so it takes the host's radius.
+  &::before {
+    border-radius: var(--pine-dimension-sm);
+  }
 
   &:focus-visible {
     outline: var(--pine-outline-focus);
@@ -180,6 +203,9 @@ $pds-chip-sentiment-hover: (
 }
 
 .pds-chip__close {
+  @include pds-hover-transition;
+  @include pds-press-tint;
+
   appearance: none;
   background: transparent;
   border: 0;
@@ -189,7 +215,6 @@ $pds-chip-sentiment-hover: (
   margin-inline-end: calc(var(--pine-dimension-xs) * -1);
   margin-inline-start: var(--pine-dimension-2xs);
   padding: var(--sizing-close);
-  position: relative;
   width: var(--sizing-close);
 
   pds-icon {
@@ -260,6 +285,14 @@ $pds-chip-sentiment-hover: (
   padding: 1px;
   position: relative;
 
+  // tag close hover colors
+  @include pds-hover-gate {
+    .pds-chip__close:hover {
+      /* stylelint-disable-next-line pine-design-system/no-hardcoded-colors */
+      background: rgba(255, 255, 255, 0.8);
+    }
+  }
+
   .pds-chip__label {
     /* stylelint-disable-next-line pine-design-system/no-hardcoded-colors */
     background: rgba(255, 255, 255, 0.9);
@@ -288,11 +321,5 @@ $pds-chip-sentiment-hover: (
     pds-icon:first-child {
       margin-inline-end: var(--pine-dimension-2xs);
     }
-  }
-
-  // tag close hover colors
-  .pds-chip__close:hover {
-    /* stylelint-disable-next-line pine-design-system/no-hardcoded-colors */
-    background: rgba(255, 255, 255, 0.8);
   }
 }

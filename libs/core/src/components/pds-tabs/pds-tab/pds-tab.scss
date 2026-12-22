@@ -1,3 +1,5 @@
+@use '../../../global/styles/utils/interaction' as *;
+
 pds-tab {
   /**
    * @prop --pds-tab-padding-block-start: The padding above the tab's label. Set it on `pds-tabs` so every tab in that strip matches. A `pds-tab` with its own value is taller than the rest, and the rest center beside it instead of sitting on the strip's bottom edge. A tab strip nested in a `pds-tabpanel` doesn't inherit it. Defaults to `--pine-dimension-xs` in the availability and filter variants and `0` in the primary variant. Pill tabs, which have a fixed height, ignore it.
@@ -28,6 +30,7 @@ pds-tab {
 
 .pds-tab {
   @include pds-button-style-reset();
+  @include pds-hover-transition;
 
   align-items: center;
   color: var(--pine-color-text-secondary);
@@ -39,6 +42,12 @@ pds-tab {
   text-decoration: none;
   white-space: nowrap;
 
+  @include pds-hover-gate {
+    &:hover:not(:disabled, .is-disabled) {
+      color: var(--pine-color-text);
+    }
+  }
+
   &.is-active,
   &[aria-selected='true'] {
     color: var(--pine-color-text);
@@ -46,10 +55,6 @@ pds-tab {
     .pds-tab__content::after {
       opacity: 1;
     }
-  }
-
-  &:hover:not(:disabled, .is-disabled) {
-    color: var(--pine-color-text);
   }
 
   &:focus {
@@ -105,6 +110,13 @@ pds-tab {
     padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
     padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
+    @include pds-hover-gate {
+      &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
+        --color-background-tab: var(--pine-color-secondary-hover);
+        color: var(--pine-color-text);
+      }
+    }
+
     &.is-active,
     &[aria-selected='true'] {
       --color-background-tab: var(--pine-color-secondary);
@@ -117,11 +129,6 @@ pds-tab {
       .pds-tab-edge {
         z-index: var(--pine-z-index-raised);
       }
-    }
-
-    &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
-      --color-background-tab: var(--pine-color-secondary-hover);
-      color: var(--pine-color-text);
     }
 
     &:focus-visible {
@@ -149,6 +156,8 @@ pds-tab {
     width: 8px;
 
     &::before {
+      @include pds-hover-transition(box-shadow);
+
       border-radius: 50%;
       bottom: 0;
       box-shadow: 4px 4px 0 0 var(--color-background-tab);
@@ -182,19 +191,23 @@ pds-tab {
     padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
     padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
+    @include pds-hover-gate {
+      &.is-active:hover:not(:disabled, .is-disabled),
+      &[aria-selected='true']:hover:not(:disabled, .is-disabled) {
+        background-color: var(--pine-color-primary-hover);
+      }
+    }
+
+    @include pds-hover-gate {
+      &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
+        background-color: var(--pine-color-border-disabled);
+      }
+    }
+
     &.is-active,
     &[aria-selected='true'] {
       background-color: var(--pine-color-primary);
       color: var(--pine-color-text-primary);
-    }
-
-    &.is-active:hover:not(:disabled, .is-disabled),
-    &[aria-selected='true']:hover:not(:disabled, .is-disabled) {
-      background-color: var(--pine-color-primary-hover);
-    }
-
-    &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
-      background-color: var(--pine-color-border-disabled);
     }
 
     &:disabled,
@@ -222,6 +235,9 @@ pds-tab {
   --color-background-tab: transparent;
 
   .pds-tab {
+    // The selected pill gains a shadow with its background and border, so it eases with them.
+    @include pds-hover-transition(box-shadow);
+
     background-color: var(--color-background-tab);
     border: var(--pine-border-width-thin) solid transparent;
     border-radius: var(--pine-dimension-xs);

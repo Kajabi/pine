@@ -1,0 +1,71 @@
+@use 'sass:list';
+
+////
+/// Shared interaction states for Pine controls: hover eases in, hover only
+/// applies to devices that can hover, and press shows an instant tint.
+///
+/// Use with `@use '../../global/styles/utils/interaction' as *;` (adjust the
+/// relative path). These are Sass mixins, so the partial emits no CSS on its own.
+///
+/// @group pine
+////
+
+/// Eases a control's hover color change over `--pine-motion-duration-fast` on
+/// `--pine-motion-easing-out`. The duration token collapses to `0ms` under
+/// `prefers-reduced-motion: reduce`, so no extra media query is needed.
+///
+/// @param {List} $extra - Properties to ease as well as color, background-color
+///   and border-color.
+@mixin pds-hover-transition($extra: ()) {
+  transition-duration: var(--pine-motion-duration-fast);
+  /* stylelint-disable-next-line function-no-unknown -- Sass module function, resolved at compile time */
+  transition-property: list.join((color, background-color, border-color), $extra, $separator: comma);
+  transition-timing-function: var(--pine-motion-easing-out);
+}
+
+/// Applies its content only on devices whose primary pointer can hover, so a
+/// tap on a touch screen doesn't leave a hover style stuck on. Wrap the
+/// `:hover` selector, which can then be `&:hover` or a `:host(...:hover)`.
+///
+/// @example scss
+///   @include pds-hover-gate {
+///     &:hover { background-color: var(--pine-color-secondary-hover); }
+///   }
+@mixin pds-hover-gate {
+  @media (hover: hover) {
+    @content;
+  }
+}
+
+/// Darkens or lightens a control one step past its hover color while it's
+/// pressed, with a `::before` layer of the control's text color at low
+/// opacity. It works on every variant, including ones whose hover color has
+/// no deeper token step, and it changes instantly: the layer declares no
+/// transition (a pseudo-element doesn't inherit one), so press feels immediate
+/// and release doesn't linger.
+///
+/// The control must be its own containing block (`position: relative` is set
+/// here) and its content must paint above the layer: positioned children
+/// (`position: relative`) do. Text drawn directly in the control sits under
+/// the layer, which is invisible because the layer is the text's own color.
+///
+/// @param {Number} $opacity - Strength of the tint layer.
+/// @param {Length} $inset - Where the layer's edges sit. `0` covers the padding
+///   box; pass a negative border width to cover a control's border too.
+@mixin pds-press-tint($opacity: 0.08, $inset: 0) {
+  position: relative;
+
+  &::before {
+    background-color: currentColor;
+    border-radius: inherit;
+    content: '';
+    inset: $inset;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  &:active:not(:disabled, [aria-disabled='true'], [aria-busy='true'])::before {
+    opacity: $opacity;
+  }
+}
