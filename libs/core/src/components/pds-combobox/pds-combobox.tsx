@@ -112,7 +112,7 @@ export class PdsCombobox implements BasePdsProps {
   @Prop({ reflect: true }) name?: string;
 
   /**
-   * Enable custom layout content for options. Options with data-layout attribute will render their HTML content.
+   * Enable custom layout content for options. Options with data-layout attribute will render a copy of their HTML content, so only attributes carry over.
    * ⚠️ Security Warning: Only use with trusted content. Basic XSS protection is applied, but avoid user-generated content.
    * @default false
    */

@@ -729,6 +729,8 @@ The combobox supports custom layouts for both the button trigger and dropdown op
 
 > **🔒 Security Warning**: Only use custom layouts with trusted, developer-controlled content. While basic XSS protection is applied (script tags, event handlers, and dangerous protocols are removed), you should never use this feature with user-generated content.
 
+Layout options are rendered, in the list and in the trigger once picked, from a copy of each `<option>`'s HTML, so only attributes carry over and a value set only as a property is lost. Set every value a layout needs as an attribute. React 19 sets values on custom elements as properties: the `@pine-ds/react` components also set string values as attributes, but a boolean or number value, or a value on a raw `pds-*` tag, can be lost. The `trigger-content` slot isn't copied, so its content keeps every value.
+
 #### Combined Custom Trigger and Option Layouts
 
 For the most dynamic experience, combine both `customTriggerContent` and `customOptionLayouts`. The trigger will start with your custom slot content and then update to show the selected option's layout.
@@ -923,18 +925,38 @@ import { ban, cardPaypal, cardStripe, caretDown } from '@pine-ds/icons/icons';
 </PdsCombobox>`,
   }}
 >
-  <pds-combobox
-    component-id="combobox-combined-custom"
-    custom-trigger-content
-    custom-option-layouts
-    label="Payment Method"
-    trigger="button"
-    trigger-variant="secondary"
-    trigger-width="500px"
-    mode="select-only"
-    dropdown-width="400px"
-  >
-    <pds-box slot="trigger-content" align-items="center" gap="sm">
+  <div dangerouslySetInnerHTML={{ __html: `<pds-combobox
+  component-id="combobox-combined-custom"
+  custom-trigger-content
+  custom-option-layouts
+  label="Payment Method"
+  trigger="button"
+  trigger-variant="secondary"
+  trigger-width="500px"
+  mode="select-only"
+  dropdown-width="400px"
+>
+  <pds-box slot="trigger-content" align-items="center" gap="sm">
+    <pds-box
+      align-items="center"
+      align-self="center"
+      background-color="var(--pine-color-background-inset)"
+      border-radius="md"
+      flex="shrink"
+      justify-content="center"
+      min-height="var(--pine-dimension-2xl)"
+      min-width="var(--pine-dimension-2xl)"
+    >
+      <pds-icon icon="ban" color="var(--pine-color-text-neutral)"></pds-icon>
+    </pds-box>
+    <pds-box direction="column">
+      <pds-text size="md" weight="semibold">Payment Method</pds-text>
+      <pds-text size="sm">Choose a payment option</pds-text>
+    </pds-box>
+    <pds-icon icon="caret-down"></pds-icon>
+  </pds-box>
+  <option value="" data-layout data-search-text="None">
+    <pds-box align-items="center" gap="sm">
       <pds-box
         align-items="center"
         align-self="center"
@@ -948,72 +970,52 @@ import { ban, cardPaypal, cardStripe, caretDown } from '@pine-ds/icons/icons';
         <pds-icon icon="ban" color="var(--pine-color-text-neutral)"></pds-icon>
       </pds-box>
       <pds-box direction="column">
-        <pds-text size="md" weight="semibold">Payment Method</pds-text>
-        <pds-text size="sm">Choose a payment option</pds-text>
+        <pds-text size="md" weight="semibold">None</pds-text>
+        <pds-text size="sm">No debit/credit card payments</pds-text>
       </pds-box>
-      <pds-icon icon="caret-down"></pds-icon>
     </pds-box>
-    <option value="" data-layout data-search-text="None">
-      <pds-box align-items="center" gap="sm">
-        <pds-box
-          align-items="center"
-          align-self="center"
-          background-color="var(--pine-color-background-inset)"
-          border-radius="md"
-          flex="shrink"
-          justify-content="center"
-          min-height="var(--pine-dimension-2xl)"
-          min-width="var(--pine-dimension-2xl)"
-        >
-          <pds-icon icon="ban" color="var(--pine-color-text-neutral)"></pds-icon>
-        </pds-box>
-        <pds-box direction="column">
-          <pds-text size="md" weight="semibold">None</pds-text>
-          <pds-text size="sm">No debit/credit card payments</pds-text>
-        </pds-box>
+  </option>
+  <option value="stripe" data-layout data-search-text="Stripe credit card payment">
+    <pds-box align-items="center" gap="sm">
+      <pds-box
+        align-items="center"
+        align-self="center"
+        background-color="var(--pine-color-background-inset)"
+        border-radius="md"
+        flex="shrink"
+        justify-content="center"
+        min-height="var(--pine-dimension-2xl)"
+        min-width="var(--pine-dimension-2xl)"
+      >
+        <pds-icon icon="card-stripe"></pds-icon>
       </pds-box>
-    </option>
-    <option value="stripe" data-layout data-search-text="Stripe credit card payment">
-      <pds-box align-items="center" gap="sm">
-        <pds-box
-          align-items="center"
-          align-self="center"
-          background-color="var(--pine-color-background-inset)"
-          border-radius="md"
-          flex="shrink"
-          justify-content="center"
-          min-height="var(--pine-dimension-2xl)"
-          min-width="var(--pine-dimension-2xl)"
-        >
-          <pds-icon icon="card-stripe"></pds-icon>
-        </pds-box>
-        <pds-box direction="column">
-          <pds-text size="md" weight="semibold">Stripe</pds-text>
-          <pds-text size="sm">Accept debit/credit cards through Stripe.</pds-text>
-        </pds-box>
+      <pds-box direction="column">
+        <pds-text size="md" weight="semibold">Stripe</pds-text>
+        <pds-text size="sm">Accept debit/credit cards through Stripe.</pds-text>
       </pds-box>
-    </option>
-    <option value="paypal" data-layout data-search-text="PayPal digital payments">
-      <pds-box align-items="center" gap="sm">
-        <pds-box
-          align-items="center"
-          align-self="center"
-          background-color="var(--pine-color-background-inset)"
-          border-radius="md"
-          flex="shrink"
-          justify-content="center"
-          min-height="var(--pine-dimension-2xl)"
-          min-width="var(--pine-dimension-2xl)"
-        >
-          <pds-icon icon="card-paypal"></pds-icon>
-        </pds-box>
-        <pds-box direction="column">
-          <pds-text size="md" weight="semibold">PayPal</pds-text>
-          <pds-text size="sm">Accept payments through PayPal.</pds-text>
-        </pds-box>
+    </pds-box>
+  </option>
+  <option value="paypal" data-layout data-search-text="PayPal digital payments">
+    <pds-box align-items="center" gap="sm">
+      <pds-box
+        align-items="center"
+        align-self="center"
+        background-color="var(--pine-color-background-inset)"
+        border-radius="md"
+        flex="shrink"
+        justify-content="center"
+        min-height="var(--pine-dimension-2xl)"
+        min-width="var(--pine-dimension-2xl)"
+      >
+        <pds-icon icon="card-paypal"></pds-icon>
       </pds-box>
-    </option>
-  </pds-combobox>
+      <pds-box direction="column">
+        <pds-text size="md" weight="semibold">PayPal</pds-text>
+        <pds-text size="sm">Accept payments through PayPal.</pds-text>
+      </pds-box>
+    </pds-box>
+  </option>
+</pds-combobox>` }} />
 </DocCanvas>
 
 The trigger content's `slot` is `trigger-content` in React too; `slot="triggerContent"` matches no slot, so the trigger stays empty. In development, React warns that `<pds-box>` can't be a child of `<option>`; the layout options still render.
