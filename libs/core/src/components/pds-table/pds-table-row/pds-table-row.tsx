@@ -2,6 +2,7 @@ import { Component, Element, Host, h, Event, EventEmitter, Prop, State } from '@
 
 import { CheckboxChangeEventDetail } from '../../pds-checkbox/checkbox-interface';
 import { closest } from '../../../utils/closest';
+import { ExpandedControlWatcher } from '../expanded-control';
 
 const DEFAULT_SELECT_LABEL = 'Select Row';
 
@@ -20,6 +21,7 @@ export class PdsTableRow {
   private tableRef: HTMLPdsTableElement;
   private observer: MutationObserver | null = null;
   private bodyObserver: MutationObserver | null = null;
+  private fixedCellWatcher = new ExpandedControlWatcher();
   private checkboxId: string;
 
   /**
@@ -101,7 +103,13 @@ export class PdsTableRow {
     // This ensures we pick up changes to parent table props
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
-    this.hostElement.querySelector('pds-table-cell')?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+    const firstCell = this.firstCell;
+    firstCell?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+    this.fixedCellWatcher.watch(firstCell);
+  }
+
+  private get firstCell() {
+    return this.hostElement.querySelector('pds-table-cell');
   }
 
   componentWillLoad() {
@@ -123,10 +131,12 @@ export class PdsTableRow {
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
     this.setupObservers();
     this.updateDividerState();
+    this.fixedCellWatcher.watch(this.firstCell);
   }
 
   disconnectedCallback() {
     this.cleanupObservers();
+    this.fixedCellWatcher.disconnect();
   }
 
   private cleanupObservers() {

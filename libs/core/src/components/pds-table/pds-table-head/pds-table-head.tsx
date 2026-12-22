@@ -1,5 +1,6 @@
 import { Component, Element, Event, EventEmitter, Host, h, Prop } from '@stencil/core';
 import { closest } from '@utils/closest';
+import { ExpandedControlWatcher } from '../expanded-control';
 
 const DEFAULT_SELECT_ALL_LABEL = 'Select All Rows';
 
@@ -18,6 +19,7 @@ export class PdsTableHead {
   private tableRef: HTMLPdsTableElement
   private checkboxId: string;
   private selectAllCheckbox: HTMLPdsCheckboxElement | null = null;
+  private fixedCellWatcher = new ExpandedControlWatcher();
 
    /**
     * Determines if the select all checkbox is in an indeterminate state.
@@ -94,7 +96,21 @@ export class PdsTableHead {
   componentWillRender() {
     this.tableRef = this.hostElement.closest('pds-table') as HTMLPdsTableElement;
 
-    this.hostElement.querySelector('pds-table-head-cell:first-child')?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+    const firstCell = this.firstCell;
+    firstCell?.classList.toggle('is-fixed', !!this.tableRef?.fixedColumn);
+    this.fixedCellWatcher.watch(firstCell);
+  }
+
+  connectedCallback() {
+    this.fixedCellWatcher.watch(this.firstCell);
+  }
+
+  disconnectedCallback() {
+    this.fixedCellWatcher.disconnect();
+  }
+
+  private get firstCell() {
+    return this.hostElement.querySelector('pds-table-head-cell:first-child');
   }
 
   componentDidLoad() {

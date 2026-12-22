@@ -1,4 +1,4 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 
 describe('pds-table', () => {
@@ -1362,5 +1362,394 @@ describe('pds-table accessibility', () => {
       expect(await checkboxNames(page)).toEqual(['Seleccionar todas las filas', 'Seleccionar Jane Doe', 'Seleccionar John Roe']);
       expect(formatViolations(await runAxe(page))).toBe('');
     });
+  });
+});
+
+describe('pds-table fixed column stacking', () => {
+  const LONG_EMAIL = 'someone.with.a.long.address@example.com';
+
+  const fixedColumnTable = ({ head = 'Name', body = 'Row 1', truncate = false, fixed = true } = {}) => `
+    <div style="width: 360px;">
+      <pds-table responsive ${fixed ? 'fixed-column' : ''} component-id="people">
+        <pds-table-head>
+          <pds-table-head-cell>${head}</pds-table-head-cell>
+          <pds-table-head-cell>Email</pds-table-head-cell>
+        </pds-table-head>
+        <pds-table-body>
+          ${[body, 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].map((first, row) => `
+            <pds-table-row>
+              <pds-table-cell ${truncate && row === 0 ? 'truncate' : ''}>${first}</pds-table-cell>
+              <pds-table-cell>${LONG_EMAIL}</pds-table-cell>
+            </pds-table-row>
+          `).join('')}
+        </pds-table-body>
+      </pds-table>
+    </div>
+  `;
+
+  const OPTIONS = ['Marketing', 'Sales', 'Support', 'Engineering', 'VIP', 'Archived']
+    .map((label, index) => `<option value="${index + 1}">${label}</option>`)
+    .join('');
+
+  const panels = [
+    {
+      host: 'pds-multiselect',
+      markup: `<pds-multiselect component-id="tags" label="Tags" hide-label>${OPTIONS}</pds-multiselect>`,
+      trigger: 'pds-multiselect >>> .pds-multiselect__trigger',
+      panel: '.pds-multiselect__panel',
+    },
+    {
+      host: 'pds-dropdown-menu',
+      markup: `
+        <pds-dropdown-menu component-id="actions">
+          <pds-button slot="trigger" size="small" variant="secondary">Actions</pds-button>
+          <pds-text slot="header" size="sm">Row actions</pds-text>
+          <pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>
+          <pds-dropdown-menu-item>Duplicate</pds-dropdown-menu-item>
+          <pds-dropdown-menu-separator></pds-dropdown-menu-separator>
+          <pds-dropdown-menu-item>Delete</pds-dropdown-menu-item>
+        </pds-dropdown-menu>
+      `,
+      trigger: 'pds-dropdown-menu pds-button',
+      panel: '.pds-dropdown-menu--panel',
+    },
+    {
+      host: 'pds-combobox',
+      markup: `<pds-combobox component-id="team" label="Team" hide-label>${OPTIONS}</pds-combobox>`,
+      trigger: 'pds-combobox >>> .pds-combobox__input',
+      panel: '.pds-combobox__listbox',
+    },
+  ];
+
+  const panelIsOpen = ([hostSelector, panelSelector]: string[]) => {
+    const hostEl = document.querySelector(hostSelector);
+    const box = hostEl?.shadowRoot?.querySelector(panelSelector)?.getBoundingClientRect();
+    return !!box && box.height > 0 && box.top >= hostEl.getBoundingClientRect().bottom - 1;
+  };
+
+  const waitForPanel = (page: E2EPage, { host, panel }: (typeof panels)[number]) =>
+    page.waitForFunction(panelIsOpen, {}, [host, panel]);
+
+  const openPanel = async (page: E2EPage, floating: (typeof panels)[number]) => {
+    await (await page.find(floating.trigger)).click();
+    await waitForPanel(page, floating);
+  };
+
+  const scrollTable = async (page: E2EPage) => {
+    await page.$eval('pds-table', (table) => {
+      (table.shadowRoot.querySelector('.pds-table-responsive-container') as HTMLElement).scrollLeft = 120;
+    });
+    await page.waitForFunction(() => {
+      const fixedCells = [...document.querySelectorAll('.is-fixed')];
+      return fixedCells.length === document.querySelectorAll('pds-table-head, pds-table-row').length
+        && fixedCells.every((cell) => cell.classList.contains('has-scrolled'));
+    }, { timeout: 5000 });
+  };
+
+  // What paints at the middle of each part of the panel that lies over another fixed cell. A hit in
+  // the panel retargets to its component's host, or to a slotted item of it.
+  const whatPaintsOverOtherFixedCells = (page: E2EPage, { host, panel }: (typeof panels)[number]) =>
+    page.evaluate(([hostSelector, panelSelector]) => {
+      const hostEl = document.querySelector(hostSelector);
+      const panelBox = hostEl.shadowRoot.querySelector(panelSelector).getBoundingClientRect();
+      const otherFixedCells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')]
+        .filter((cell) => !cell.contains(hostEl));
+
+      return otherFixedCells.flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        const left = Math.max(box.left, panelBox.left);
+        const right = Math.min(box.right, panelBox.right);
+        const top = Math.max(box.top, panelBox.top);
+        const bottom = Math.min(box.bottom, panelBox.bottom);
+        if (right - left < 2 || bottom - top < 2) return [];
+
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        return [hostEl.contains(hit) ? 'panel' : hit?.localName ?? 'nothing'];
+      });
+    }, [host, panel]);
+
+  const expectPanelOverOtherFixedCells = async (page: E2EPage, floating: (typeof panels)[number]) => {
+    const painted = await whatPaintsOverOtherFixedCells(page, floating);
+    expect(painted.length).toBeGreaterThan(1);
+    expect([...new Set(painted)]).toEqual(['panel']);
+  };
+
+  // A host-mounted combobox list is absolutely positioned, so a truncated cell's overflow clips it.
+  const escapesTruncation = panels.filter(({ host }) => host !== 'pds-combobox');
+
+  const menu = panels.find(({ host }) => host === 'pds-dropdown-menu');
+
+  const clickInOpenMenu = (selector: string) => async (page: E2EPage) => {
+    await openPanel(page, menu);
+    await (await page.find(selector)).click();
+  };
+
+  const menuLeftOpenWithoutFocus = [
+    {
+      how: 'a script clicks its trigger',
+      open: async (page: E2EPage) => {
+        await page.$eval(menu.trigger, (trigger: HTMLElement) => trigger.click());
+        await waitForPanel(page, menu);
+      },
+    },
+    { how: 'its header is clicked', open: clickInOpenMenu('pds-dropdown-menu [slot="header"]') },
+    { how: 'a separator in it is clicked', open: clickInOpenMenu('pds-dropdown-menu-separator') },
+  ];
+
+  describe.each([
+    { where: 'fixed body cell', cell: (markup: string) => ({ body: markup }), floating: panels },
+    { where: 'truncated fixed body cell', cell: (markup: string) => ({ body: markup, truncate: true }), floating: escapesTruncation },
+    { where: 'truncated fixed body cell of a scrolled table', cell: (markup: string) => ({ body: markup, truncate: true }), floating: escapesTruncation, scrolled: true },
+    { where: 'fixed head cell', cell: (markup: string) => ({ head: markup }), floating: panels },
+  ])('with a floating panel in the $where', ({ cell, floating, scrolled }) => {
+    const loadTable = async (markup: string) => {
+      const page = await newE2EPage();
+      await page.setContent(fixedColumnTable(cell(markup)));
+      await page.waitForChanges();
+      if (scrolled) await scrollTable(page);
+      return page;
+    };
+
+    it.each(floating)('draws an open $host over the fixed cells of the rows below', async (panel) => {
+      const page = await loadTable(panel.markup);
+
+      await openPanel(page, panel);
+
+      await expectPanelOverOtherFixedCells(page, panel);
+    });
+
+    it.each(menuLeftOpenWithoutFocus)('draws a dropdown menu over the fixed cells of the rows below after $how', async ({ open }) => {
+      const page = await loadTable(menu.markup);
+
+      await open(page);
+      await page.waitForChanges();
+
+      expect(await page.evaluate(panelIsOpen, [menu.host, menu.panel])).toBe(true);
+      expect(await page.$eval('pds-dropdown-menu', (dropdown) => dropdown.closest('.is-fixed').matches(':focus-within'))).toBe(false);
+      await expectPanelOverOtherFixedCells(page, menu);
+    });
+  });
+
+  it('keeps a dropdown menu in a truncated fixed body cell over the fixed cells below when the table scrolls while it is open', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: menu.markup, truncate: true }));
+    await page.waitForChanges();
+
+    await openPanel(page, menu);
+    await scrollTable(page);
+    await page.waitForChanges();
+
+    expect(await page.evaluate(panelIsOpen, [menu.host, menu.panel])).toBe(true);
+    await expectPanelOverOtherFixedCells(page, menu);
+  });
+
+  const popupTrigger = (expanded = false) =>
+    `<button type="button" aria-haspopup="menu" aria-expanded="${expanded}">Actions</button>`;
+
+  const fixedCellIsRaised = (page: E2EPage, selector = 'pds-table-cell.is-fixed') =>
+    page.$eval(selector, (element) => {
+      const style = getComputedStyle(element.closest('.is-fixed'));
+      return style.zIndex === style.getPropertyValue('--pine-z-index-alert').trim();
+    });
+
+  const setExpanded = (page: E2EPage, expanded: boolean, control = 'pds-table-cell.is-fixed button') =>
+    page.$eval(control, (button, value) => button.setAttribute('aria-expanded', String(value)), expanded);
+
+  it('raises a fixed cell whose control is already expanded when the table loads', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: popupTrigger(true) }));
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page)).toBe(true);
+  });
+
+  it.each([
+    { control: 'a disclosure without a popup', markup: '<button type="button" aria-expanded="true">Details</button>' },
+    { control: 'a trigger whose popup is turned off', markup: '<button type="button" aria-haspopup="false" aria-expanded="true">Details</button>' },
+  ])('leaves the fixed cell in place while $control is expanded', async ({ markup }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: markup }));
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page)).toBe(false);
+  });
+
+  it('lowers the fixed cell again when its expanded control collapses or is removed', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: popupTrigger() }));
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+
+    await setExpanded(page, true);
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(true);
+
+    await setExpanded(page, false);
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+
+    await setExpanded(page, true);
+    await page.$eval('pds-table-cell.is-fixed button', (button) => button.remove());
+    await page.waitForChanges();
+    expect(await fixedCellIsRaised(page)).toBe(false);
+  });
+
+  it.each([
+    {
+      what: 'its row moves',
+      table: { body: popupTrigger() },
+      control: 'pds-table-cell.is-fixed button',
+      move: (page: E2EPage) => page.$eval('pds-table-body', (body) => body.append(body.querySelector('pds-table-row'))),
+    },
+    {
+      what: 'the table head is re-attached',
+      table: { head: popupTrigger() },
+      control: 'pds-table-head-cell.is-fixed button',
+      move: (page: E2EPage) => page.$eval('pds-table-head', (head) => head.parentElement.prepend(head)),
+    },
+  ])('keeps watching the fixed cell after $what', async ({ table, control, move }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable(table));
+    await page.waitForChanges();
+
+    await move(page);
+    await page.waitForChanges();
+    await setExpanded(page, true, control);
+    await page.waitForChanges();
+
+    expect(await fixedCellIsRaised(page, control)).toBe(true);
+  });
+
+  it('watches the first cell only while fixed-column is on', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: popupTrigger(true), fixed: false }));
+    await page.waitForChanges();
+    const isMarked = () => page.$eval('pds-table-cell', (cell) => cell.classList.contains('has-expanded-control'));
+    const setFixedColumn = async (fixed: boolean) => {
+      await page.$eval('pds-table', (table: HTMLPdsTableElement, value) => { table.fixedColumn = value; }, fixed);
+      await page.waitForChanges();
+    };
+    expect(await isMarked()).toBe(false);
+
+    await setFixedColumn(true);
+    expect(await fixedCellIsRaised(page)).toBe(true);
+
+    await setFixedColumn(false);
+    expect(await isMarked()).toBe(false);
+    await setExpanded(page, false, 'pds-table-cell button');
+    await setExpanded(page, true, 'pds-table-cell button');
+    await page.waitForChanges();
+    expect(await isMarked()).toBe(false);
+  });
+
+  it('keeps every fixed cell over the column scrolled under it when nothing is open', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable());
+    await page.waitForChanges();
+
+    await scrollTable(page);
+
+    const fixedCellsOnTop = await page.evaluate(() =>
+      [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')].map((cell) => {
+        const box = cell.getBoundingClientRect();
+        const x = box.right - 4;
+        const y = box.top + box.height / 2;
+        const scrolledUnder = cell.nextElementSibling.getBoundingClientRect().left < x;
+        return scrolledUnder && document.elementFromPoint(x, y) === cell;
+      }),
+    );
+    expect(fixedCellsOnTop.length).toBeGreaterThan(1);
+    expect(fixedCellsOnTop).not.toContain(false);
+  });
+
+  const SHADOW_REACH = 7;
+
+  // Screenshots of where the shadow of the fixed cell holding `selector` falls: beside it and on the fixed cell below.
+  const shadowShots = async (page: E2EPage, selector: string) => {
+    // Chrome on Linux redraws scrolled text with subpixel antialiasing a moment after a scroll, which would change the shots.
+    await page.addStyleTag({ content: 'pds-table-head-cell:not(.is-fixed), pds-table-cell:not(.is-fixed) { color: transparent; }' });
+    const areas = await page.evaluate(async ({ selector, reach }) => {
+      // A web font arriving late narrows the fixed column, which would move the shadow between shots.
+      await document.fonts.ready;
+      const cells = [...document.querySelectorAll('pds-table-head-cell.is-fixed, pds-table-cell.is-fixed')];
+      const index = cells.findIndex((cell) => cell.contains(document.querySelector(selector)));
+      const cell = cells[index].getBoundingClientRect();
+      const below = cells[index + 1].getBoundingClientRect();
+      return {
+        beside: { x: Math.ceil(cell.right), y: Math.round(cell.top), width: reach, height: Math.round(cell.height) },
+        below: { x: Math.ceil(below.left), y: Math.round(below.top), width: Math.floor(below.right) - Math.ceil(below.left), height: reach },
+      };
+    }, { selector, reach: SHADOW_REACH });
+    return (only: (keyof typeof areas)[] = ['beside', 'below']) =>
+      Promise.all(only.map((area) => page.screenshot({ clip: areas[area], encoding: 'base64' })));
+  };
+
+  const BUTTON = '<pds-button size="small" variant="secondary">Edit</pds-button>';
+
+  const focus = async (page: E2EPage, target: string) => {
+    await page.$eval(target, (element: HTMLElement) => element.focus());
+    await page.waitForChanges();
+    return page.$eval(target, (element) => document.activeElement === element);
+  };
+
+  const expand = async (page: E2EPage, target: string) => {
+    await setExpanded(page, true, target);
+    await page.waitForChanges();
+    return fixedCellIsRaised(page, target);
+  };
+
+  it.each([
+    { when: 'a button in the fixed head cell takes focus', table: { head: BUTTON }, target: 'pds-table-head-cell pds-button', raise: focus },
+    { when: 'a button in a fixed body cell takes focus', table: { body: BUTTON }, target: 'pds-table-row pds-button', raise: focus },
+    { when: 'a popup trigger in the fixed head cell is expanded', table: { head: popupTrigger() }, target: 'pds-table-head-cell button', raise: expand },
+    { when: 'a popup trigger in a fixed body cell is expanded', table: { body: popupTrigger() }, target: 'pds-table-row button', raise: expand },
+  ])('keeps the scroll shadow off the fixed cell below when $when', async ({ table, target, raise }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable(table));
+    await page.waitForChanges();
+    await scrollTable(page);
+
+    const shots = await shadowShots(page, target);
+    const before = await shots();
+
+    expect(await raise(page, target)).toBe(true);
+    expect(await shots()).toEqual(before);
+  });
+
+  it.each([
+    { when: 'a link in it takes focus', body: `<a href="#">${LONG_EMAIL}</a>`, target: 'pds-table-cell[truncate] a', raise: focus },
+    { when: 'a popup trigger in it is expanded', body: popupTrigger(), target: 'pds-table-cell[truncate] button', raise: expand },
+  ])('raises a scrolled truncated fixed body cell when $when, with no shadow on the fixed cell below', async ({ body, target, raise }) => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body, truncate: true }));
+    await page.waitForChanges();
+    await scrollTable(page);
+
+    const shots = await shadowShots(page, target);
+    const before = await shots(['below']);
+
+    expect(await raise(page, target)).toBe(true);
+    expect(await fixedCellIsRaised(page, target)).toBe(true);
+    expect(await shots(['below'])).toEqual(before);
+  });
+
+  it('keeps a scrolled truncated fixed body cell that takes focus itself in place, scroll shadow and all, until a popup trigger in it is expanded', async () => {
+    const page = await newE2EPage();
+    await page.setContent(fixedColumnTable({ body: `${popupTrigger()} ${LONG_EMAIL}`, truncate: true }));
+    await page.waitForChanges();
+    await scrollTable(page);
+
+    const target = 'pds-table-cell[truncate]';
+    await page.waitForSelector(`${target}[tabindex="0"]`);
+    const shadow = () => page.$eval(target, (cell) => getComputedStyle(cell).boxShadow);
+    const before = await shadow();
+    expect(before).not.toBe('none');
+
+    expect(await focus(page, target)).toBe(true);
+    expect(await fixedCellIsRaised(page, target)).toBe(false);
+    expect(await shadow()).toBe(before);
+
+    expect(await expand(page, `${target} button`)).toBe(true);
+    expect(await page.$eval(target, (cell) => document.activeElement === cell)).toBe(true);
   });
 });
