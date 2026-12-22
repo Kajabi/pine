@@ -57,6 +57,14 @@ FontSize.args = {
   tag: 'p',
 };
 
+const TEXT_SIZES = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs', '2xs', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
+// `p` and `h2` match on every row. `span` takes only the font size and inherits the rest.
+export const SizeOnAnyTag = () => html`
+<div style="align-items: baseline; display: grid; gap: var(--pine-dimension-md); grid-template-columns: repeat(3, max-content);">
+  ${TEXT_SIZES.map((size) => ['p', 'h2', 'span'].map((tag) => html`<pds-text tag="${tag}" size="${size}">${tag} ${size}</pds-text>`))}
+</div>`;
+
 export const FontWeight = BaseTemplate.bind();
 FontWeight.args = {
   slot: 'Hello World',

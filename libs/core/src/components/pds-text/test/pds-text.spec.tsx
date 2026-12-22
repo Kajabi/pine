@@ -79,6 +79,15 @@ describe('pds-text', () => {
     `)
   });
 
+  it('renders a heading size class on a body tag', async () => {
+    const page = await newSpecPage({
+      components: [PdsText],
+      html: `<pds-text tag="p" size="h3"></pds-text>`,
+    });
+
+    expect(page.root!.shadowRoot!.querySelector('p')).toHaveClass('pds-text--size-h3');
+  });
+
   it('renders with weight class when prop is set', async ()=> {
     const page = await newSpecPage({
       components: [PdsText],

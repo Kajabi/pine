@@ -296,6 +296,72 @@ describe('pds-text inside a focusable control', () => {
   );
 });
 
+describe('size applies the full type role', () => {
+  const typeStyles = async (...texts: string[]) => {
+    const page = await newE2EPage();
+    await page.setContent(texts.join(''));
+
+    return page.$$eval('pds-text', (els) =>
+      els.map((el) => {
+        const { fontFamily, fontSize, fontStyle, fontWeight, letterSpacing, lineHeight } = getComputedStyle(
+          el.shadowRoot.querySelector('.pds-text'),
+        );
+        return { fontFamily, fontSize, fontStyle, fontWeight, letterSpacing, lineHeight };
+      }),
+    );
+  };
+
+  it.each([
+    ['h1 at sm', '<pds-text tag="h1" size="sm">Text</pds-text>', 'p at sm', '<pds-text tag="p" size="sm">Text</pds-text>'],
+    ['h2 at md', '<pds-text tag="h2" size="md">Text</pds-text>', 'p at md', '<pds-text tag="p" size="md">Text</pds-text>'],
+    ['p at h1', '<pds-text tag="p" size="h1">Text</pds-text>', 'a plain h1', '<pds-text tag="h1">Text</pds-text>'],
+    ['h3 at h5', '<pds-text tag="h3" size="h5">Text</pds-text>', 'a plain h5', '<pds-text tag="h5">Text</pds-text>'],
+  ])('renders %s the same as %s', async (_name, text, _matchName, match) => {
+    const [actual, expected] = await typeStyles(text, match);
+    expect(actual).toEqual(expected);
+  });
+
+  it('leaves a tag without size at its own role', async () => {
+    const [h1, h5, code, strong] = await typeStyles(
+      '<pds-text tag="h1">Text</pds-text>',
+      '<pds-text tag="h5">Text</pds-text>',
+      '<pds-text tag="code">Text</pds-text>',
+      '<pds-text tag="strong">Text</pds-text>',
+    );
+    expect(h1).toMatchObject({ fontSize: '28px', fontWeight: '600', letterSpacing: '-0.7px', lineHeight: '35px' });
+    expect(h5).toMatchObject({ fontSize: '18px', fontWeight: '500', lineHeight: '22.5px' });
+    expect(code).toMatchObject({ fontFamily: 'monospace', fontSize: '14px', fontWeight: '400', lineHeight: '14px' });
+    expect(strong).toMatchObject({ fontSize: '14px', fontWeight: '700' });
+  });
+
+  it('lets weight and italic override the role', async () => {
+    const [bold, boldStrong, italic] = await typeStyles(
+      '<pds-text tag="h1" size="sm" weight="bold">Text</pds-text>',
+      '<pds-text tag="strong" size="sm" weight="medium">Text</pds-text>',
+      '<pds-text tag="p" size="h2" italic>Text</pds-text>',
+    );
+    expect(bold).toMatchObject({ fontSize: '12px', fontWeight: '700' });
+    expect(boldStrong).toMatchObject({ fontSize: '12px', fontWeight: '500' });
+    expect(italic).toMatchObject({ fontSize: '26px', fontStyle: 'italic' });
+  });
+
+  it('keeps strong bold and code monospace', async () => {
+    const [strong, code] = await typeStyles(
+      '<pds-text tag="strong" size="lg">Text</pds-text>',
+      '<pds-text tag="code" size="lg">Text</pds-text>',
+    );
+    expect(strong).toMatchObject({ fontSize: '16px', fontWeight: '700' });
+    expect(code).toMatchObject({ fontFamily: 'monospace', fontSize: '16px', lineHeight: '16px' });
+  });
+
+  it('sets only the font size on a span', async () => {
+    const [span] = await typeStyles(
+      '<div style="font-weight: 600; line-height: 2;"><pds-text tag="span" size="sm">Text</pds-text></div>',
+    );
+    expect(span).toMatchObject({ fontSize: '12px', fontWeight: '600', lineHeight: '24px' });
+  });
+});
+
 describe('pds-text accessibility', () => {
   it('has no axe violations', async () => {
     const page = await newE2EPage();

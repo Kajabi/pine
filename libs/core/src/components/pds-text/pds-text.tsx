@@ -47,7 +47,7 @@ export class PdsText {
   @Prop() italic?: boolean;
 
   /**
-   * Sets the font size.
+   * Sets the type style: font size, line height, weight and letter spacing. On `span`, sets only the font size; `code`, `pre` and `strong` keep part of their own style.
    */
   @Prop() size?: TextSizeType;
 

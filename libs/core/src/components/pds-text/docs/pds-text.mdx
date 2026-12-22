@@ -214,7 +214,7 @@ Text decoration can be set to underline-dotted or strikethrough.
 
 ### Font Size
 
-The `size` prop changes the font size without changing the tag. It accepts two scales:
+The `size` prop sets the whole type style: font size, line height, weight and letter spacing. The `tag` then only sets the semantics, so the same `size` looks the same on a heading and a paragraph. `size` accepts two scales:
 
 - Body sizes: `2xs`, `xs`, `sm`, `md`, `lg`, `xl` and `2xl`
 - Heading sizes: `h1` through `h6`
@@ -227,7 +227,7 @@ The `size` prop changes the font size without changing the tag. It accepts two s
   <pds-text size="2xl" tag="p">Hello World!</pds-text>
 </DocCanvas>
 
-To make a heading bigger, keep the tag that fits the page's heading outline and raise `size` instead. This `h2` uses the `h1` font size:
+To make a heading bigger, keep the tag that fits the page's heading outline and raise `size` instead. This `h2` looks like an `h1`:
 
 <DocCanvas
   mdxSource={{
@@ -236,6 +236,24 @@ To make a heading bigger, keep the tag that fits the page's heading outline and 
 }}>
   <pds-text tag="h2" size="h1">Section title</pds-text>
 </DocCanvas>
+
+It works the other way too. This `h3` reads as a small label but stays in the heading outline:
+
+<DocCanvas
+  mdxSource={{
+    react: `<PdsText tag="h3" size="sm" weight="semibold">Section label</PdsText>`,
+    webComponent: `<pds-text tag="h3" size="sm" weight="semibold">Section label</pds-text>`
+}}>
+  <pds-text tag="h3" size="sm" weight="semibold">Section label</pds-text>
+</DocCanvas>
+
+Body sizes use the regular weight, so add `weight="semibold"` to keep a heading bold at a body size.
+
+Some tags keep part of their own style:
+
+- `span` takes only the font size and inherits the rest from the text around it. For a full heading or body style, use another tag.
+- `code` and `pre` keep their monospace font, line height and letter spacing.
+- `strong` stays bold.
 
 ### Font Weight
 
