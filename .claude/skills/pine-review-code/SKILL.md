@@ -46,11 +46,10 @@ components. Provide structured, actionable feedback.
 - **Public `@Prop` / `@Event` / `@Method` without JSDoc** — Public API
   surface must be documented. JSDoc on these decorators feeds Storybook
   docs and consumer-facing TypeScript types.
-- **JSDoc terminology inconsistent with sibling components** — Per Pine
-  CLAUDE.md: "When adding a prop or event that exists in a similar form
-  on another component, match the wording and phrasing of the existing
-  description." `componentId`, `disabled`, `size`, `variant`, etc. should
-  read identically across components.
+- **JSDoc terminology inconsistent with sibling components** — Per
+  AGENTS.md § Documentation, a description matches the wording of similar
+  members on other components. `componentId`, `disabled`, `size`,
+  `variant`, etc. should read identically across components.
 - **Breaking change without `BREAKING CHANGE:` footer** — Removing or
   renaming a public `@Prop`, `@Event`, `@Method`, or changing a default
   value without a `BREAKING CHANGE:` block in the commit body.
