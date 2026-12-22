@@ -50,7 +50,13 @@
   @include pds-hover-transition;
   // Covers the border too, so a filled variant's border tints with its surface. A context that
   // removes the border (pds-input's addons) sets --pds-button-press-inset to 0 so it doesn't spill.
-  @include pds-press-tint($inset: calc(var(--pds-button-press-inset, var(--pine-border-width)) * -1));
+  // Filled variants swap the text-color layer for a dark one (see --pds-button-press-tint-*), because
+  // their light text would lighten the fill and undo the hover step.
+  @include pds-press-tint(
+    $opacity: var(--pds-button-press-tint-opacity, 0.08),
+    $inset: calc(var(--pds-button-press-inset, var(--pine-border-width)) * -1),
+    $color: var(--pds-button-press-tint-color, currentColor)
+  );
 
   align-items: center;
   background-color: var(--pds-button-background, var(--pds-button-color-background-default));
@@ -100,6 +106,10 @@
 }
 
 .pds-button--primary {
+  // A dark press layer, so pressed reads deeper than hover in both themes.
+  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
+  --pds-button-press-tint-color: var(--pine-color-black);
+  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-primary);
   --pds-button-color-background-hover: var(--pine-color-primary-hover);
   --pds-button-color-background-disabled: var(--pine-color-primary-disabled);
@@ -112,6 +122,10 @@
 }
 
 .pds-button--accent {
+  // A dark press layer, so pressed reads deeper than hover in both themes.
+  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
+  --pds-button-press-tint-color: var(--pine-color-black);
+  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-accent);
   --pds-button-color-background-hover: var(--pine-color-accent-hover);
   --pds-button-color-background-disabled: var(--pine-color-accent-disabled);
@@ -124,6 +138,10 @@
 }
 
 .pds-button--destructive {
+  // A dark press layer, so pressed reads deeper than hover in both themes.
+  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
+  --pds-button-press-tint-color: var(--pine-color-black);
+  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-danger);
   --pds-button-color-background-hover: var(--pine-color-danger-hover);
   --pds-button-color-background-disabled: var(--pine-color-danger-disabled);

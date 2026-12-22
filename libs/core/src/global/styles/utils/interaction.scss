@@ -23,8 +23,9 @@
   transition-timing-function: var(--pine-motion-easing-out);
 }
 
-/// Applies its content only on devices whose primary pointer can hover, so a
-/// tap on a touch screen doesn't leave a hover style stuck on. Wrap the
+/// Applies its content only on devices whose primary pointer can hover and is
+/// fine (a mouse or trackpad), so a tap on a touch screen doesn't leave a hover
+/// style stuck on, even on a touch device that reports hover. Wrap the
 /// `:hover` selector, which can then be `&:hover` or a `:host(...:hover)`.
 ///
 /// @example scss
@@ -32,7 +33,7 @@
 ///     &:hover { background-color: var(--pine-color-secondary-hover); }
 ///   }
 @mixin pds-hover-gate {
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     @content;
   }
 }
@@ -52,13 +53,15 @@
 /// @param {Number} $opacity - Strength of the tint layer.
 /// @param {Length} $inset - Where the layer's edges sit. `0` covers the padding
 ///   box; pass a negative border width to cover a control's border too.
+/// @param {Color} $color - The layer's color. Defaults to the text color; a
+///   filled control can pass a dark color so press always deepens its fill.
 /// @param {String} $pseudo - `before` or `after`. Use `after` on a control whose
 ///   `::before` is taken, such as one that includes `hit-area`.
-@mixin pds-press-tint($opacity: 0.08, $inset: 0, $pseudo: before) {
+@mixin pds-press-tint($opacity: 0.08, $inset: 0, $pseudo: before, $color: currentColor) {
   position: relative;
 
   &::#{$pseudo} {
-    background-color: currentColor;
+    background-color: $color;
     border-radius: inherit;
     content: '';
     inset: $inset;

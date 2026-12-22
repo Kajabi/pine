@@ -18,7 +18,8 @@
 }
 
 .pds-dropdown-menu-item__content {
-  @include pds-hover-transition;
+  // No hover transition: a row's highlight changes at once, so it keeps up with the pointer as it
+  // sweeps down the list instead of trailing it.
   @include pds-press-tint;
 
   align-items: center;
