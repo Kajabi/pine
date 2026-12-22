@@ -141,7 +141,7 @@ input {
 }
 
 // With the label hidden there's no label text to click, so the box alone is the target: grow it to
-// 24px. The pill and image variants hide the input itself and are left out.
+// 24px. The pill variant hides the input itself and is left out.
 label:has(> .visually-hidden) > input:not(.visually-hidden) {
   @include hit-area;
 }
