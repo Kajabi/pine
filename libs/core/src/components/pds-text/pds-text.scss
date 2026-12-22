@@ -52,18 +52,8 @@ code, em, p, pre, strong {
 }
 /* stylelint-enable */
 
-code, pre {
-  font-family: monospace;
-  letter-spacing: 0;
-  line-height: 1;
-}
-
 em {
   font-style: normal;
-}
-
-strong {
-  font-weight: bolder;
 }
 
 // Inline hosts ignore width entirely, and flex/grid items refuse to shrink below content width — both defeat the width contract below.
@@ -91,32 +81,53 @@ strong {
   margin: var(--pine-dimension-none);
 }
 
-// Font Sizes
-$type-sizes: (
-  2xl: var(--pine-font-size-body-2xl),
-  xl: var(--pine-font-size-body-xl),
-  lg: var(--pine-font-size-body-lg),
-  md: var(--pine-font-size-body-md),
-  sm: var(--pine-font-size-body-sm),
-  xs: var(--pine-font-size-body-xs),
-  2xs: var(--pine-font-size-body-2xs),
-  h1: var(--pine-font-size-heading-1),
-  h2: var(--pine-font-size-heading-2),
-  h3: var(--pine-font-size-heading-3),
-  h4: var(--pine-font-size-heading-4),
-  h5: var(--pine-font-size-heading-5),
-  h6: var(--pine-font-size-heading-6),
+// Type Roles: size, font, font size, tracking
+// Only `body` and `body-sm` exist as full body roles, so the other body sizes take `body` with their own font size.
+$type-roles: (
+  2xl var(--pine-typography-body) var(--pine-font-size-body-2xl) var(--pine-letter-spacing),
+  xl var(--pine-typography-body) var(--pine-font-size-body-xl) var(--pine-letter-spacing),
+  lg var(--pine-typography-body) var(--pine-font-size-body-lg) var(--pine-letter-spacing),
+  md var(--pine-typography-body) var(--pine-font-size-body-md) var(--pine-letter-spacing),
+  sm var(--pine-typography-body-sm) var(--pine-font-size-body-sm) var(--pine-letter-spacing),
+  xs var(--pine-typography-body) var(--pine-font-size-body-xs) var(--pine-letter-spacing),
+  2xs var(--pine-typography-body) var(--pine-font-size-body-2xs) var(--pine-letter-spacing),
+  h1 var(--pine-typography-heading-1) var(--pine-font-size-heading-1) var(--pine-letter-spacing-heading-1),
+  h2 var(--pine-typography-heading-2) var(--pine-font-size-heading-2) var(--pine-letter-spacing-heading-2),
+  h3 var(--pine-typography-heading-3) var(--pine-font-size-heading-3) var(--pine-letter-spacing-heading-3),
+  h4 var(--pine-typography-heading-4) var(--pine-font-size-heading-4) var(--pine-letter-spacing-heading-4),
+  h5 var(--pine-typography-heading-5) var(--pine-font-size-heading-5) var(--pine-letter-spacing-heading-5),
+  h6 var(--pine-typography-heading-6) var(--pine-font-size-heading-6) var(--pine-letter-spacing-heading-6),
 );
 
-@mixin generate-type-sizes($type-sizes) {
-  @each $key, $value in $type-sizes {
+@mixin generate-type-roles($type-roles) {
+  @each $key, $font, $font-size, $tracking in $type-roles {
+    // `span` is inline text, so it keeps the weight, leading and family it inherits.
+    // `:where()` holds this at one class, so the weight classes below still win.
+    .pds-text--size-#{$key}:where(:not(span)) {
+      font: $font;
+      letter-spacing: $tracking;
+    }
+
+    // Comes after the shorthand, which would otherwise reset it.
     .pds-text--size-#{$key} {
-      font-size: $value;
+      font-size: $font-size;
     }
   }
 }
 
-@include generate-type-sizes($type-sizes);
+@include generate-type-roles($type-roles);
+
+// These sit between the size and weight classes, at the same specificity: they restore what
+// the size shorthand resets, and `weight` still overrides them.
+.pds-text:where(code, pre) {
+  font-family: monospace;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.pds-text:where(strong) {
+  font-weight: bolder;
+}
 
 // Font Weights
 $type-weights: (

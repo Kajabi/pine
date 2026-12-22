@@ -2940,7 +2940,7 @@ export namespace Components {
          */
         "italic"?: boolean;
         /**
-          * Sets the font size.
+          * Sets the type size: font size, line height, weight and letter spacing, whatever the tag. On `span`, sets only the font size.
          */
         "size"?: TextSizeType;
         /**
@@ -7113,7 +7113,7 @@ declare namespace LocalJSX {
          */
         "italic"?: boolean;
         /**
-          * Sets the font size.
+          * Sets the type size: font size, line height, weight and letter spacing, whatever the tag. On `span`, sets only the font size.
          */
         "size"?: TextSizeType;
         /**
