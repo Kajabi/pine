@@ -1,5 +1,6 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 
 describe('pds-alert', () => {
   it('renders', async () => {
@@ -117,5 +118,40 @@ describe('pds-alert truncation', () => {
     const page = await narrowSmallAlert();
 
     expect(formatViolations(await runAxe(page))).toBe('');
+  });
+});
+
+describe('pds-alert dismiss hit area', () => {
+  it('draws the dismiss button at 20px and takes hits across 24px', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-alert dismissible="true">Message</pds-alert>');
+
+    const measurement = await measureHitArea(page, 'pds-alert', '.pds-alert__dismiss');
+    expect(measurement.box).toEqual([20, 20]);
+    expectTarget(measurement, [24, 24]);
+  });
+
+  it('emits pdsAlertDismissClick on a click 2px outside the drawn button', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-alert dismissible="true">Message</pds-alert>');
+    const eventSpy = await page.spyOnEvent('pdsAlertDismissClick');
+
+    const { center } = await measureHitArea(page, 'pds-alert', '.pds-alert__dismiss');
+    await page.mouse.click(center[0], center[1] + 11.5);
+    await page.waitForChanges();
+
+    expect(eventSpy).toHaveReceivedEvent();
+  });
+
+  it('takes hits across 44px on a coarse pointer, without changing the drawn size', async () => {
+    const page = await newE2EPage();
+    // Touch emulation is what makes Chrome match `pointer: coarse`.
+    await page.setViewport({ width: 800, height: 600, hasTouch: true, isMobile: false });
+    await page.setContent('<pds-alert dismissible="true">Message</pds-alert>');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+
+    const measurement = await measureHitArea(page, 'pds-alert', '.pds-alert__dismiss');
+    expect(measurement.box).toEqual([20, 20]);
+    expectTarget(measurement, [44, 44]);
   });
 });

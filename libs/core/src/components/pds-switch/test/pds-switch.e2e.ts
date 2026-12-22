@@ -1,6 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-switch', () => {
@@ -502,5 +503,45 @@ describe('pds-switch helper message', () => {
       return { marginTop: message.marginTop, fontSize: message.fontSize, fontWeight: message.fontWeight };
     });
     expect(style).toEqual({ marginTop: '4px', fontSize: '12px', fontWeight: '500' });
+  });
+});
+
+describe('pds-switch hit area with a hidden label', () => {
+  it('draws the track at 36x20 and takes hits across 36x24', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-switch component-id="hidden" label="Notifications" hide-label />');
+
+    const measurement = await measureHitArea(page, 'pds-switch', 'input');
+    expect(measurement.box).toEqual([36, 20]);
+    expectTarget(measurement, [36, 24]);
+  });
+
+  it('toggles on a click 1.5px below the drawn track', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-switch component-id="hidden" label="Notifications" hide-label />');
+
+    const { center } = await measureHitArea(page, 'pds-switch', 'input');
+    // 10px from the center is the drawn edge; 11.5px lands inside the 2px extension.
+    await page.mouse.click(center[0], center[1] + 11.5);
+    await page.waitForChanges();
+
+    expect(await page.$eval('pds-switch', (el) => el.shadowRoot.querySelector('input').checked)).toBe(true);
+  });
+
+  it('keeps the label as the target, with no grown track, when the label shows', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-switch component-id="shown" label="Notifications" />');
+
+    const content = await page.$eval('pds-switch', (el) =>
+      getComputedStyle(el.shadowRoot.querySelector('input'), '::before').content,
+    );
+    expect(content).toBe('none');
+  });
+
+  it('has no axe violations with a hidden label', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-switch component-id="hidden" label="Notifications" hide-label />');
+
+    expect(formatViolations(await runAxe(page))).toBe('');
   });
 });

@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/hit-area' as *;
+
 :host {
 // Need discussions
   --sizing-input-toggle-size: calc(var(--pine-dimension-250) - (var(--pine-dimension-025) * 2));
@@ -65,6 +67,12 @@ input {
     transition: inset-inline-start var(--number-transition-timing);
     width: var(--sizing-input-toggle-size);
   }
+}
+
+// With the label hidden there's no label text to click, so the track alone is the target: grow it to
+// 24px tall. It's 36px wide already, so it grows only in the block axis.
+label:has(> .visually-hidden) > input {
+  @include hit-area;
 }
 
 // An option label, so regular weight; label.scss sets field labels to medium.

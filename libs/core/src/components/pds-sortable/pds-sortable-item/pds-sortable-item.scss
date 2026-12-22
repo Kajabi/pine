@@ -1,3 +1,5 @@
+@use '../../../global/styles/utils/hit-area' as *;
+
 :host(.pds-sortable-item) {
   align-items: center;
   display: flex;
@@ -22,6 +24,11 @@
     &:focus-visible {
       outline: var(--pine-outline-focus);
       outline-offset: var(--pine-border-width);
+    }
+
+    // Draws 16x18; the target is 24px. The hidden handle below has no pointer target to grow.
+    &:not(.pds-sortable-item__handle--hidden) {
+      @include hit-area;
     }
   }
 

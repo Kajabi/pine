@@ -1,4 +1,5 @@
 @use 'sass:map';
+@use '../../global/styles/utils/hit-area' as *;
 
 :host {
   --sizing-close: var(--pine-dimension-125);
@@ -180,6 +181,9 @@ $pds-chip-sentiment-hover: (
 }
 
 .pds-chip__close {
+  // Draws 20px; the target is 24px, reaching 1px past the chip's end edge and stopping short of the label.
+  @include hit-area;
+
   appearance: none;
   background: transparent;
   border: 0;
@@ -189,7 +193,6 @@ $pds-chip-sentiment-hover: (
   margin-inline-end: calc(var(--pine-dimension-xs) * -1);
   margin-inline-start: var(--pine-dimension-2xs);
   padding: var(--sizing-close);
-  position: relative;
   width: var(--sizing-close);
 
   pds-icon {
@@ -214,6 +217,14 @@ $pds-chip-sentiment-hover: (
   .pds-chip__label, .pds-chip__button {
     font: var(--pine-typography-body-sm-medium);
     letter-spacing: var(--pine-letter-spacing);
+  }
+
+  // Draws 16px. A centered 24px target would reach 3px past the chip's end edge, so it grows only as
+  // far as the room allows: to the label (the button's start margin) and 1px past the chip's end
+  // edge (its 1px border plus 1px). That's 22px wide by 24px tall.
+  .pds-chip__close::before {
+    inset-inline-end: calc(var(--pine-dimension-025) * -1);
+    inset-inline-start: calc(var(--pine-dimension-2xs) * -1);
   }
 }
 
