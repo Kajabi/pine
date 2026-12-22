@@ -47,7 +47,7 @@ export class PdsText {
   @Prop() italic?: boolean;
 
   /**
-   * Sets the type size: font size, line height, weight and letter spacing, whatever the tag. On `span`, sets only the font size.
+   * Sets the type size: font size, line height, weight and letter spacing. On `span`, sets only the font size.
    */
   @Prop() size?: TextSizeType;
 
