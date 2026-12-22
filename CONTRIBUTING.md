@@ -231,6 +231,50 @@ When it reports a selector as `MISSING`, call `setupTruncationTooltip` from that
 `scripts/check-truncation-tooltip.mjs` with the reason, for review like any exemption. A stale
 entry fails too: when a listed selector stops truncating, remove its entry.
 
+### Hit areas
+
+A new control a pointer can activate takes hits across at least 24 by 24px, the WCAG 2.2
+target-size floor, even when it draws smaller. Some existing controls don't meet it yet: a
+plain checkbox, radio or switch with a visible one-line label takes hits across the label's
+line, about 20px tall. A control that draws under 24px includes the
+`hit-area` mixin (`libs/core/src/global/styles/utils/_hit-area.scss`), which adds an invisible
+`::before` centered on the control and leaves its drawn size alone:
+
+```scss
+@use '../../global/styles/utils/hit-area' as *;
+
+.pds-alert__dismiss {
+  @include hit-area($coarse: var(--pine-dimension-550));
+}
+```
+
+- `$min` sets the floor and defaults to `--pine-dimension-300` (24px).
+- `$max-reach` caps how far the target reaches past the control on each side. The reach counts
+  from inside the control's border, like any inset, so add the control's border width to it. A
+  hidden-label radio passes half its radio group's gap plus its 1px border, so in a group with a
+  gap under 8px the radios' targets meet instead of overlapping, and each stays under 24px.
+- `$coarse` grows the target further under `pointer: coarse` (touch). Pass it only where the
+  larger area can't cover another target. The alert dismiss takes 44px; the chip remove and the
+  sortable handle don't, because 44px would reach the chip's label and the next row's handle.
+- The mixin makes the control `position: relative` and uses its own `::before`, so don't include
+  it on an element that already draws with `::before`.
+- Where a centered target would cover a neighbor or reach well past its container, override the
+  `::before` insets to grow it only as far as the room allows. The small chip's remove button does
+  this: 22 by 24px, up to the label and 1px past the chip's end edge. WCAG 2.2's spacing exception
+  covers an undersized target only when a 24px circle centered on it doesn't intersect another
+  target or its circle, so it depends on the layout. The small chip passes on its own, but not in
+  a `pds-multiselect` with inline pills, where a click 11.5px from the remove button's center
+  opens the panel.
+- The invisible area counts as the control's overflow. Leave room around the control: in an
+  unpadded `overflow: auto` box it adds scroll, under `overflow: hidden` it's clipped back under
+  24px, and inside `pds-text truncate` it makes the text count as cut off.
+
+When a control needs a target of a different shape, give it its own. The toast dismiss takes hits
+across the toast's full height, from the end of the message to the toast's edge
+(`pds-toast.scss`). Either way, cover the target in the component's e2e spec with
+`measureHitArea` (`libs/core/src/utils/test/hit-area.ts`), which walks out from the control's
+center with `elementFromPoint` and returns its drawn size and its target size.
+
 ### Accessibility gate
 
 Every Storybook story is rendered in headless Chromium and audited with

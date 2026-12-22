@@ -1,5 +1,6 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 
 describe('pds-radio-group', () => {
   it('renders', async () => {
@@ -479,5 +480,41 @@ describe('pds-radio-group accessibility', () => {
 
     const group = findRole(await page.accessibility.snapshot({ interestingOnly: false }), 'radiogroup');
     expect(group?.name).toBe('Billing plan');
+  });
+});
+
+describe('pds-radio-group hit areas with hidden labels', () => {
+  const groupWithGap = (gap: string) => `
+    <pds-radio-group name="choice" direction="row" gap="${gap}">
+      <pds-radio component-id="first" label="First" value="1" hide-label></pds-radio>
+      <pds-radio component-id="second" label="Second" value="2" hide-label></pds-radio>
+    </pds-radio-group>
+  `;
+
+  it.each([
+    ['xs', 24],
+    ['xxs', 20],
+    ['none', 16],
+  ])('reaches at most half the gap past each circle with gap="%s"', async (gap, size) => {
+    const page = await newE2EPage();
+    await page.setContent(groupWithGap(gap));
+
+    const measurement = await measureHitArea(page, 'pds-radio', 'input');
+    expect(measurement.box).toEqual([16, 16]);
+    expectTarget(measurement, [size, size]);
+  });
+
+  it('selects the first radio on a click 2px inside its circle\'s end edge with gap="none"', async () => {
+    const page = await newE2EPage();
+    await page.setContent(groupWithGap('none'));
+
+    const { center } = await measureHitArea(page, 'pds-radio', 'input');
+    await page.mouse.click(center[0] + 6, center[1]);
+    await page.waitForChanges();
+
+    const checked = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('pds-radio input')).map((input) => (input as HTMLInputElement).checked),
+    );
+    expect(checked).toEqual([true, false]);
   });
 });

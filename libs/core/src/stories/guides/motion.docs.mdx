@@ -47,8 +47,8 @@ Inside Pine, component SCSS gets the rule from three Sass mixins in `global/styl
       <pds-table-cell>Wraps its content in <code>@media (hover: hover)</code>. Put the <code>:hover</code> rule inside it.</pds-table-cell>
     </pds-table-row>
     <pds-table-row>
-      <pds-table-cell><code>pds-press-tint($opacity, $inset)</code></pds-table-cell>
-      <pds-table-cell>Adds the <code>::before</code> press layer and sets <code>position: relative</code> on the control. A negative <code>$inset</code> extends the layer over the control's border.</pds-table-cell>
+      <pds-table-cell><code>pds-press-tint($opacity, $inset, $pseudo)</code></pds-table-cell>
+      <pds-table-cell>Adds the <code>::before</code> press layer and sets <code>position: relative</code> on the control. A negative <code>$inset</code> extends the layer over the control's border. Pass <code>$pseudo: after</code> when <code>::before</code> is taken, as it is by <code>hit-area</code>.</pds-table-cell>
     </pds-table-row>
   </pds-table-body>
 </pds-table>

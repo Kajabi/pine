@@ -1,6 +1,7 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 
 describe('pds-sortable', () => {
   it('renders', async () => {
@@ -494,5 +495,39 @@ describe('pds-sortable-item after its host classes and styles are stripped', () 
     await page.setContent('<pds-sortable><pds-sortable-item class="consumer">Item</pds-sortable-item></pds-sortable>');
 
     await expectStylingSurvivesStrip(page, 'pds-sortable-item');
+  });
+});
+
+describe('pds-sortable handle hit area', () => {
+  it('draws a visible handle under 24px and takes hits across 24px', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-sortable handle-type="handle">
+        <pds-sortable-item>One</pds-sortable-item>
+        <pds-sortable-item>Two</pds-sortable-item>
+      </pds-sortable>
+    `);
+
+    const measurement = await measureHitArea(page, 'pds-sortable-item', '.pds-sortable-item__handle');
+    // The handle is a 16px icon on a line box, so its height follows the font's line metrics.
+    expect(measurement.box[0]).toBe(16);
+    expect(measurement.box[1]).toBeLessThan(24);
+    expectTarget(measurement, [24, 24]);
+  });
+
+  it('leaves the hidden handle without a grown hit area', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`
+      <pds-sortable>
+        <pds-sortable-item>One</pds-sortable-item>
+        <pds-sortable-item>Two</pds-sortable-item>
+      </pds-sortable>
+    `);
+
+    const content = await page.evaluate(() => {
+      const handle = document.querySelector('pds-sortable-item .pds-sortable-item__handle--hidden');
+      return handle ? getComputedStyle(handle, '::before').content : 'no hidden handle';
+    });
+    expect(content).toBe('none');
   });
 });

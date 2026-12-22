@@ -240,7 +240,7 @@ export class PdsRadioGroup {
   private getGapValue(): string {
     // Map t-shirt sizes to dimension tokens
     const gapMap: Record<string, string> = {
-      none: '0',
+      none: 'var(--pine-dimension-none)',
       xxs: 'var(--pine-dimension-2xs)',
       xs: 'var(--pine-dimension-xs)',
       sm: 'var(--pine-dimension-sm)',

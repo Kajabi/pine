@@ -56,13 +56,20 @@ export async function expectHoverTransition(page: E2EPage, hostTag: string, inne
 
 /**
  * Asserts that pressing the target shows the tint layer at once: its
- * `::before` is transparent at rest, turns opaque to 0.08 while the pointer is
- * down, has no transition, and clears on release.
+ * `::before` (or `::after`, for a control whose `::before` is a hit area) is
+ * transparent at rest, turns opaque to 0.08 while the pointer is down, has no
+ * transition, and clears on release.
  */
-export async function expectPressTint(page: E2EPage, hostTag: string, innerSelector: string | null = null): Promise<void> {
+export async function expectPressTint(
+  page: E2EPage,
+  hostTag: string,
+  innerSelector: string | null = null,
+  pseudo: 'before' | 'after' = 'before',
+): Promise<void> {
   const target = { hostTag, innerSelector };
+  const pseudoElement = `::${pseudo}`;
 
-  const rest = await readStyle(page, target, '::before', ['opacity', 'transition-duration', 'content']);
+  const rest = await readStyle(page, target, pseudoElement, ['opacity', 'transition-duration', 'content']);
   expect(rest['content']).not.toBe('none');
   expect(rest['opacity']).toBe('0');
   // `transition: none` computes to a zero duration; any non-zero value would fade the tint.
@@ -82,9 +89,9 @@ export async function expectPressTint(page: E2EPage, hostTag: string, innerSelec
 
   await page.mouse.move(box.x, box.y);
   await page.mouse.down();
-  const pressed = await readStyle(page, target, '::before', ['opacity']);
+  const pressed = await readStyle(page, target, pseudoElement, ['opacity']);
   await page.mouse.up();
-  const released = await readStyle(page, target, '::before', ['opacity']);
+  const released = await readStyle(page, target, pseudoElement, ['opacity']);
 
   expect(pressed['opacity']).toBe('0.08');
   expect(released['opacity']).toBe('0');

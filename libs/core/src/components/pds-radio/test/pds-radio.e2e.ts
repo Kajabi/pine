@@ -1,6 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
 import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-radio', () => {
@@ -746,6 +747,46 @@ describe('pds-radio pill variant', () => {
 
     expect(after.width).toBe(before.width);
     expect(after.height).toBe(before.height);
+  });
+});
+
+describe('pds-radio hit area with a hidden label', () => {
+  it('draws the circle at 16px and takes hits across 24px', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="hidden" name="choice" label="Option" hide-label />');
+
+    const measurement = await measureHitArea(page, 'pds-radio', 'input');
+    expect(measurement.box).toEqual([16, 16]);
+    expectTarget(measurement, [24, 24]);
+  });
+
+  it('checks on a click 3px outside the drawn circle', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="hidden" name="choice" label="Option" hide-label />');
+
+    const { center } = await measureHitArea(page, 'pds-radio', 'input');
+    await page.mouse.click(center[0] + 11, center[1]);
+    await page.waitForChanges();
+
+    expect(await page.evaluate(() => (document.querySelector('pds-radio input') as HTMLInputElement).checked)).toBe(true);
+  });
+
+  it('keeps the label as the target, with no grown circle, when the label shows', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="shown" name="choice" label="Option" />');
+
+    const content = await page.evaluate(() =>
+      // pds-radio is scoped, so its input is in light DOM.
+      getComputedStyle(document.querySelector('pds-radio input'), '::before').content,
+    );
+    expect(content).toBe('none');
+  });
+
+  it('has no axe violations with a hidden label', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-radio component-id="hidden" name="choice" label="Option" hide-label />');
+
+    expect(formatViolations(await runAxe(page))).toBe('');
   });
 });
 

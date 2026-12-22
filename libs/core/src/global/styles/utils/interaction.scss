@@ -38,7 +38,7 @@
 }
 
 /// Darkens or lightens a control one step past its hover color while it's
-/// pressed, with a `::before` layer of the control's text color at low
+/// pressed, with a `::before` (or `::after`) layer of the control's text color at low
 /// opacity. It works on every variant, including ones whose hover color has
 /// no deeper token step, and it changes instantly: the layer declares no
 /// transition (a pseudo-element doesn't inherit one), so press feels immediate
@@ -52,10 +52,12 @@
 /// @param {Number} $opacity - Strength of the tint layer.
 /// @param {Length} $inset - Where the layer's edges sit. `0` covers the padding
 ///   box; pass a negative border width to cover a control's border too.
-@mixin pds-press-tint($opacity: 0.08, $inset: 0) {
+/// @param {String} $pseudo - `before` or `after`. Use `after` on a control whose
+///   `::before` is taken, such as one that includes `hit-area`.
+@mixin pds-press-tint($opacity: 0.08, $inset: 0, $pseudo: before) {
   position: relative;
 
-  &::before {
+  &::#{$pseudo} {
     background-color: currentColor;
     border-radius: inherit;
     content: '';
@@ -65,7 +67,7 @@
     position: absolute;
   }
 
-  &:active:not(:disabled, [aria-disabled='true'], [aria-busy='true'])::before {
+  &:active:not(:disabled, [aria-disabled='true'], [aria-busy='true'])::#{$pseudo} {
     opacity: $opacity;
   }
 }
