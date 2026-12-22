@@ -1,8 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { trash } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
-import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../../utils/test/interaction';
-import { expectRespectsReducedMotion } from '../../../../utils/test/reduced-motion';
+import { emulateNoHover, ensureHoverStyles, expectNoPressTint, expectPressTint } from '../../../../utils/test/interaction';
 
 describe('pds-dropdown-menu-item', () => {
   it('renders', async () => {
@@ -433,11 +432,13 @@ describe('pds-dropdown-menu-item', () => {
 describe('pds-dropdown-menu-item interaction states', () => {
   const CONTENT = '.pds-dropdown-menu-item__content';
 
-  it('eases on the fast token', async () => {
+  it('changes its hover highlight instantly, with no transition', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>');
-    await expectHoverTransition(page, 'pds-dropdown-menu-item', CONTENT);
-    await expectRespectsReducedMotion(page, 'pds-dropdown-menu-item', CONTENT);
+    const duration = await page.evaluate(
+      `getComputedStyle(document.querySelector('pds-dropdown-menu-item').shadowRoot.querySelector('${CONTENT}')).transitionDuration`,
+    );
+    expect(duration).toBe('0s');
   });
 
   it.each([

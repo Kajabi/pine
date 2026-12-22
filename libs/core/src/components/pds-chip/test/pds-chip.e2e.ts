@@ -1146,8 +1146,33 @@ describe('pds-chip interaction states', () => {
   it('shows an instant press tint on the dropdown button and the close button', async () => {
     const page = await newE2EPage();
     await page.setContent('<pds-chip variant="dropdown">Filter</pds-chip><pds-chip variant="tag">Tag</pds-chip>');
-    await expectPressTint(page, 'pds-chip[variant="dropdown"]', '.pds-chip__button');
-    await expectPressTint(page, 'pds-chip[variant="tag"]', '.pds-chip__close', 'after');
+    await expectPressTint(page, 'pds-chip[variant="dropdown"]', '.pds-chip__button', 'before', { opacity: '0.12' });
+    await expectPressTint(page, 'pds-chip[variant="tag"]', '.pds-chip__close', 'after', { opacity: '0.12' });
+  });
+
+  // The layer draws at 0.12; its color's alpha brings that to 0.08 in light mode and leaves it at
+  // 0.12 in dark mode. Solid inverts the theme's colors, so it follows the theme the same way.
+  it.each([
+    ['neutral', 'light', 0.08],
+    ['solid', 'light', 0.08],
+    ['danger', 'light', 0.08],
+    ['neutral', 'dark', 0.12],
+    ['solid', 'dark', 0.12],
+    ['danger', 'dark', 0.12],
+  ])('presses the %s chip at %s-mode strength', async (sentiment, theme, strength) => {
+    const page = await newE2EPage();
+    await page.setContent(
+      `<div data-theme="${theme}"><pds-chip variant="dropdown" sentiment="${sentiment}">Filter</pds-chip><pds-chip variant="tag" sentiment="${sentiment}">Tag</pds-chip></div>`,
+    );
+    const alphas = (await page.evaluate(`(() => {
+      const alpha = (color) => { const m = color.match(/\\/\\s*([\\d.]+)\\)$/); return m ? Number(m[1]) : 1; };
+      const chips = document.querySelectorAll('pds-chip');
+      return [
+        alpha(getComputedStyle(chips[0].shadowRoot.querySelector('.pds-chip__button'), '::before').backgroundColor),
+        alpha(getComputedStyle(chips[1].shadowRoot.querySelector('.pds-chip__close'), '::after').backgroundColor),
+      ];
+    })()`)) as number[];
+    for (const alpha of alphas) expect(alpha * 0.12).toBeCloseTo(strength, 3);
   });
 
   const HTML = `<pds-chip variant="dropdown" sentiment="neutral">Filter</pds-chip>`;

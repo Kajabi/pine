@@ -57,19 +57,22 @@ export async function expectHoverTransition(page: E2EPage, hostTag: string, inne
 /**
  * Asserts that pressing the target shows the tint layer at once: its
  * `::before` (or `::after`, for a control whose `::before` is a hit area) is
- * transparent at rest, turns opaque to 0.08 while the pointer is down, has no
- * transition, and clears on release.
+ * transparent at rest, turns opaque to 0.08 (or `expected.opacity`) while the
+ * pointer is down, has no transition, and clears on release. Pass
+ * `expected.color` to check the layer's color too.
  */
 export async function expectPressTint(
   page: E2EPage,
   hostTag: string,
   innerSelector: string | null = null,
   pseudo: 'before' | 'after' = 'before',
+  expected: { opacity?: string; color?: string } = {},
 ): Promise<void> {
   const target = { hostTag, innerSelector };
   const pseudoElement = `::${pseudo}`;
 
-  const rest = await readStyle(page, target, pseudoElement, ['opacity', 'transition-duration', 'content']);
+  const rest = await readStyle(page, target, pseudoElement, ['opacity', 'transition-duration', 'content', 'background-color']);
+  if (expected.color) expect(rest['background-color']).toBe(expected.color);
   expect(rest['content']).not.toBe('none');
   expect(rest['opacity']).toBe('0');
   // `transition: none` computes to a zero duration; any non-zero value would fade the tint.
@@ -93,7 +96,7 @@ export async function expectPressTint(
   await page.mouse.up();
   const released = await readStyle(page, target, pseudoElement, ['opacity']);
 
-  expect(pressed['opacity']).toBe('0.08');
+  expect(pressed['opacity']).toBe(expected.opacity ?? '0.08');
   expect(released['opacity']).toBe('0');
 }
 
@@ -105,31 +108,34 @@ export async function expectNoPressTint(page: E2EPage, hostTag: string, innerSel
   expect(style['content']).toBe('none');
 }
 
+/** The media query `pds-hover-gate` wraps hover styles in. */
+const HOVER_GATE = '(hover: hover) and (pointer: fine)';
+
 /**
  * Emulates a touch screen, whose primary pointer can't hover, so
- * `@media (hover: hover)` stops matching. Puppeteer's `emulateMediaFeatures`
+ * `@media (hover: hover) and (pointer: fine)` stops matching. Puppeteer's `emulateMediaFeatures`
  * doesn't accept `hover`, and Chrome ignores a `hover` entry in
  * `Emulation.setEmulatedMedia`, so this turns on touch emulation through the
- * DevTools protocol instead. Returns whether `(hover: hover)` stopped matching.
+ * DevTools protocol instead. Returns whether the hover gate stopped matching.
  */
 export async function emulateNoHover(page: E2EPage): Promise<boolean> {
   const session = await page.createCDPSession();
   await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await page.waitForChanges();
-  return page.evaluate(`!window.matchMedia('(hover: hover)').matches`) as Promise<boolean>;
+  return page.evaluate(`!window.matchMedia('${HOVER_GATE}').matches`) as Promise<boolean>;
 }
 
 /**
- * Makes `@media (hover: hover)` rules apply on a host whose headless Chrome
- * reports no hover-capable pointer, as Linux CI runners do, so a test can check
+ * Makes the hover gate's `@media (hover: hover) and (pointer: fine)` rules
+ * apply on a host whose headless Chrome reports no fine, hover-capable pointer, as Linux CI runners do, so a test can check
  * a hover style there. Chrome offers no way to emulate a hover-capable pointer,
- * so this rewrites the media of every `(hover: hover)` rule on the page,
- * including the stylesheets in shadow roots, to `all`. Where `(hover: hover)`
- * already matches it changes nothing. Call it after the components render.
+ * so this rewrites the media of every hover-gated rule on the page, including
+ * the stylesheets in shadow roots, to `all`. Where the gate already matches it
+ * changes nothing. Call it after the components render.
  */
 export async function ensureHoverStyles(page: E2EPage): Promise<void> {
   await page.evaluate(`(() => {
-    if (window.matchMedia('(hover: hover)').matches) return;
+    if (window.matchMedia('${HOVER_GATE}').matches) return;
     const visit = (rules) => {
       for (const rule of Array.from(rules)) {
         if (rule instanceof CSSMediaRule && rule.media.mediaText.includes('hover: hover')) {
