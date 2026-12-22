@@ -801,6 +801,8 @@ describe('pds-dropdown-menu informational items', () => {
       <pds-dropdown-menu-item id="action">Remove tag</pds-dropdown-menu-item>
       <pds-dropdown-menu-item id="info" informational>2 forms</pds-dropdown-menu-item>
     `);
+    // The hover background eases in; reduced motion reads it at its end state.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     const hoveredBackground = async (selector: string) => {
       await page.hover(selector);
       return page.$eval(selector, (el) =>

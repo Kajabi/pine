@@ -5899,7 +5899,8 @@ describe('pds-combobox chip trigger fallback colors', () => {
 
     for (const sentiment of SENTIMENTS) {
       const trigger = await hoveredBackground(page, `pds-combobox[chip-sentiment="${sentiment}"]`, '.pds-combobox__chip-trigger');
-      const chip = await hoveredBackground(page, `pds-chip[sentiment="${sentiment}"]`);
+      // A dropdown chip paints its hover fill on its button, which covers the chip inside its border.
+      const chip = await hoveredBackground(page, `pds-chip[sentiment="${sentiment}"]`, '.pds-chip__button');
 
       expect({ sentiment, background: trigger }).toEqual({ sentiment, background: chip });
       expect(chip).not.toBe(restingChips[sentiment].background);

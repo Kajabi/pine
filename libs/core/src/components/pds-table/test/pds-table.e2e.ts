@@ -684,6 +684,8 @@ describe('pds-table column widths', () => {
       );
     expect(await rightShadowOpacity()).toBe('0');
 
+    // The shadow fades in; reduced motion reads it at its end state.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.evaluate(() => {
       const head = document.querySelector('pds-table-head');
       const cell = document.createElement('pds-table-head-cell');

@@ -1,6 +1,8 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { caretDown, addCircle, favorite } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { emulateNoHover, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-button', () => {
   it('renders', async () => {
@@ -1038,6 +1040,59 @@ describe('pds-button', () => {
       await page.waitForChanges();
 
       expect(await isEndEmpty()).toBe(true);
+    });
+  });
+
+  describe('interaction states', () => {
+    const backgroundOf = (page) =>
+      page.evaluate(`getComputedStyle(document.querySelector('pds-button').shadowRoot.querySelector('.pds-button')).backgroundColor`);
+
+    it('eases color, background and border on the fast token', async () => {
+      const page = await newE2EPage();
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      await expectHoverTransition(page, 'pds-button', '.pds-button');
+    });
+
+    it('drops the hover transition under reduced motion', async () => {
+      const page = await newE2EPage();
+      await page.setContent('<pds-button>Save</pds-button>');
+      await expectRespectsReducedMotion(page, 'pds-button', '.pds-button');
+    });
+
+    it.each(['primary', 'secondary', 'accent', 'destructive', 'tertiary', 'filter'])(
+      'shows an instant press tint on the %s variant',
+      async (variant) => {
+        const page = await newE2EPage();
+        await page.setContent(`<pds-button variant="${variant}">Save</pds-button>`);
+        await expectPressTint(page, 'pds-button', '.pds-button');
+      },
+    );
+
+    it('has no press tint on the unstyled variant', async () => {
+      const page = await newE2EPage();
+      await page.setContent('<pds-button variant="unstyled">Save</pds-button>');
+      await expectNoPressTint(page, 'pds-button', '.pds-button');
+    });
+
+    it('applies the hover background on a hover-capable pointer', async () => {
+      const page = await newE2EPage();
+      // Reduced motion first, so no transition is still running when the styles are read.
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      const rest = await backgroundOf(page);
+      await page.hover('pds-button');
+      expect(await backgroundOf(page)).not.toBe(rest);
+    });
+
+    it('skips the hover background on a device that can\'t hover', async () => {
+      const page = await newE2EPage();
+      // Reduced motion first, so no transition is still running when the styles are read.
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      expect(await emulateNoHover(page)).toBe(true);
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      const rest = await backgroundOf(page);
+      await page.hover('pds-button');
+      expect(await backgroundOf(page)).toBe(rest);
     });
   });
 });

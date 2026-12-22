@@ -1,6 +1,8 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { trash } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
+import { emulateNoHover, expectHoverTransition, expectNoPressTint, expectPressTint } from '../../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../../utils/test/reduced-motion';
 
 describe('pds-dropdown-menu-item', () => {
   it('renders', async () => {
@@ -362,6 +364,8 @@ describe('pds-dropdown-menu-item', () => {
 
     it('shows on each item the arrow keys reach', async () => {
       const page = await setUp();
+      // The destructive focus background eases in; reduced motion reads it at its end state.
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
       await page.focus('button[slot="trigger"]');
       await page.keyboard.press('Enter');
       await page.waitForChanges();
@@ -423,5 +427,54 @@ describe('pds-dropdown-menu-item', () => {
       expect(await isFocused(page, 'link')).toBe(true);
       expect((await ring(page, 'link')).style).toBe('solid');
     });
+  });
+});
+
+describe('pds-dropdown-menu-item interaction states', () => {
+  const CONTENT = '.pds-dropdown-menu-item__content';
+
+  it('eases on the fast token', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>');
+    await expectHoverTransition(page, 'pds-dropdown-menu-item', CONTENT);
+    await expectRespectsReducedMotion(page, 'pds-dropdown-menu-item', CONTENT);
+  });
+
+  it.each([
+    ['button', '<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>'],
+    ['link', '<pds-dropdown-menu-item href="#">Open</pds-dropdown-menu-item>'],
+    ['destructive', '<pds-dropdown-menu-item destructive>Delete</pds-dropdown-menu-item>'],
+  ])('shows an instant press tint on a %s item', async (_kind, html) => {
+    const page = await newE2EPage();
+    await page.setContent(html);
+    await expectPressTint(page, 'pds-dropdown-menu-item', CONTENT);
+  });
+
+  it('has no press tint on an informational item', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-dropdown-menu-item informational>Signed in as Ada</pds-dropdown-menu-item>');
+    await expectNoPressTint(page, 'pds-dropdown-menu-item', CONTENT);
+  });
+
+  const HTML = `<pds-dropdown-menu-item>Edit</pds-dropdown-menu-item>`;
+  const HOVER_TARGET = 'pds-dropdown-menu-item';
+  const hoverStyleOf = (page: E2EPage) => page.evaluate(`getComputedStyle(document.querySelector('pds-dropdown-menu-item').shadowRoot.querySelector('.pds-dropdown-menu-item__content')).backgroundColor`) as Promise<string>;
+
+  it('skips the hover style on a device that can\'t hover', async () => {
+    const page = await newE2EPage();
+    // Reduced motion first, so no transition is still running when the styles are read.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setContent(HTML);
+    const rest = await hoverStyleOf(page);
+    await page.hover(HOVER_TARGET);
+    const hovered = await hoverStyleOf(page);
+    expect(hovered).not.toBe(rest);
+
+    const touchPage = await newE2EPage();
+    await touchPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    expect(await emulateNoHover(touchPage)).toBe(true);
+    await touchPage.setContent(HTML);
+    await touchPage.hover(HOVER_TARGET);
+    expect(await hoverStyleOf(touchPage)).toBe(rest);
   });
 });
