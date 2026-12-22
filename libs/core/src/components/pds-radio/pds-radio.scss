@@ -164,9 +164,13 @@ input {
 }
 
 // With the label hidden there's no label text to click, so the circle alone is the target: grow it
-// to 24px. The pill and image variants hide the input itself and are left out.
+// to 24px. The pill and image variants hide the input itself and are left out. In a radio group,
+// each target reaches at most half the group's gap, so neighbors' targets meet instead of
+// overlapping when the gap is under 8px. The reach counts from inside the circle's border.
 label:has(> .visually-hidden) > input:not(.visually-hidden) {
-  @include hit-area;
+  @include hit-area(
+    $max-reach: calc(var(--pds-radio-group-gap, var(--pine-dimension-300)) / 2 + var(--pine-border-width-thin))
+  );
 }
 
 // An option label, so regular weight; label.scss sets field labels to medium.
