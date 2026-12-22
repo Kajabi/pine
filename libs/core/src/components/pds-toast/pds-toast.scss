@@ -1,6 +1,7 @@
 :host {
   --animation-duration: var(--pine-motion-duration-slow);
-  --animation-timing: var(--pine-motion-easing-in-out);
+  // Ease-out, so the toast arrives and leaves at once; the in-out curve starts too slowly for an enter.
+  --animation-timing: var(--pine-motion-easing-out);
   --padding-inline: var(--pine-dimension-sm);
   --color-text: var(--pine-color-text-primary);
   --dismiss-gap: var(--pine-dimension-150);

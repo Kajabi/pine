@@ -56,8 +56,7 @@
     justify-content: space-between;
     padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
     position: relative;
-    /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- 0.15s off-grid micro-transition; no exact motion token */
-    transition: background 0.15s;
+    transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
 
     &:focus-visible {
       outline: 0;
@@ -242,8 +241,7 @@
     gap: var(--pine-dimension-xs);
     justify-content: space-between;
     padding: var(--pine-dimension-xs) var(--pine-dimension-150);
-    /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- matches .pds-combobox__option's 0.15s micro-transition */
-    transition: background 0.15s;
+    transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   }
 
   // As with options, holding the selection doesn't fill a group: the fill follows the pointer and
@@ -529,8 +527,7 @@
       content: '';
       inset: var(--pine-dimension-2xs);
       position: absolute;
-      /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- matches .pds-combobox__option's 0.15s micro-transition */
-      transition: background 0.15s;
+      transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
       z-index: -1;
     }
   }

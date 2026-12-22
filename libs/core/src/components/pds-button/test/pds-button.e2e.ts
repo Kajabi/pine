@@ -1,6 +1,8 @@
 import { newE2EPage } from '@stencil/core/testing';
 import { caretDown, addCircle, favorite } from '@pine-ds/icons/icons';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-button', () => {
   it('renders', async () => {
@@ -1038,6 +1040,65 @@ describe('pds-button', () => {
       await page.waitForChanges();
 
       expect(await isEndEmpty()).toBe(true);
+    });
+  });
+
+  describe('interaction states', () => {
+    const backgroundOf = (page) =>
+      page.evaluate(`getComputedStyle(document.querySelector('pds-button').shadowRoot.querySelector('.pds-button')).backgroundColor`);
+
+    it('eases color, background and border on the fast token', async () => {
+      const page = await newE2EPage();
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      await expectHoverTransition(page, 'pds-button', '.pds-button');
+    });
+
+    it('drops the hover transition under reduced motion', async () => {
+      const page = await newE2EPage();
+      await page.setContent('<pds-button>Save</pds-button>');
+      await expectRespectsReducedMotion(page, 'pds-button', '.pds-button');
+    });
+
+    // Press shows the hover style, instantly and on touch screens too.
+    it.each([
+      ['primary', 'light', 'background-color'],
+      ['secondary', 'light', 'background-color'],
+      ['tertiary', 'light', 'background-color'],
+      ['accent', 'light', 'background-color'],
+      ['destructive', 'light', 'background-color'],
+      ['filter', 'light', 'color'],
+      ['primary', 'dark', 'background-color'],
+      ['secondary', 'dark', 'background-color'],
+      ['destructive', 'dark', 'background-color'],
+    ])('shows the hover style while the %s variant is pressed in %s mode', async (variant, theme, property) => {
+      await expectPressShowsHover(
+        `<div data-theme="${theme}"><pds-button variant="${variant}">Save</pds-button></div>`,
+        'pds-button',
+        '.pds-button',
+        property,
+      );
+    });
+
+    it('applies the hover background on a hover-capable pointer', async () => {
+      const page = await newE2EPage();
+      // Reduced motion first, so no transition is still running when the styles are read.
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      const rest = await backgroundOf(page);
+      await ensureHoverStyles(page);
+      await page.hover('pds-button');
+      expect(await backgroundOf(page)).not.toBe(rest);
+    });
+
+    it('skips the hover background on a device that can\'t hover', async () => {
+      const page = await newE2EPage();
+      // Reduced motion first, so no transition is still running when the styles are read.
+      await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      expect(await emulateNoHover(page)).toBe(true);
+      await page.setContent('<pds-button variant="secondary">Save</pds-button>');
+      const rest = await backgroundOf(page);
+      await page.hover('pds-button');
+      expect(await backgroundOf(page)).toBe(rest);
     });
   });
 });

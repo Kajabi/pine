@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/interaction' as *;
+
 :host {
   display: inline;
 
@@ -7,11 +9,20 @@
 }
 
 .pds-link {
+  @include pds-hover-transition;
+
   align-items: center;
   // Priority: 1) explicit --color prop, 2) context variable, 3) default
   color: var(--color, var(--pds-context-link-color, var(--pine-color-text)));
   display: inline-flex;
   font-weight: var(--pine-font-weight-medium);
+
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
+      text-decoration: none;
+    }
+  }
 
   // `isolation` keeps the focus ring painted above neighbouring elements. `position: relative`
   // did that too, but it also made the anchor the containing block for its own ::after, so a
@@ -23,32 +34,33 @@
     outline-offset: var(--pine-border-width-thick);
   }
 
-  &:hover {
-    color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
-    text-decoration: none;
-  }
-
   :host([color="secondary"]) & {
     color: var(--pine-color-text-primary);
 
-    &:hover {
-      color: var(--pine-color-text-inverse-secondary);
+    @include pds-hover-press using ($state) {
+      &#{$state} {
+        color: var(--pine-color-text-inverse-secondary);
+      }
     }
   }
 
   :host([color="accent"]) & {
     color: var(--pine-color-accent);
 
-    &:hover {
-      color: var(--pine-color-accent-hover);
+    @include pds-hover-press using ($state) {
+      &#{$state} {
+        color: var(--pine-color-accent-hover);
+      }
     }
   }
 
   :host([color="danger"]) & {
     color: var(--pine-color-danger);
 
-    &:hover {
-      color: var(--pine-color-danger-hover);
+    @include pds-hover-press using ($state) {
+      &#{$state} {
+        color: var(--pine-color-danger-hover);
+      }
     }
   }
 }
@@ -86,9 +98,11 @@
 .pds-link--plain {
   text-decoration: none;
 
-  &:hover {
-    color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
-    text-decoration: underline;
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
+      text-decoration: underline;
+    }
   }
 }
 
@@ -104,7 +118,9 @@
   text-decoration: underline;
 }
 
-:host([active]) .pds-link:hover {
-  color: var(--pds-context-link-color-hover, var(--pine-color-text-strong));
-  text-decoration: underline;
+@include pds-hover-press using ($state) {
+  :host([active]) .pds-link#{$state} {
+    color: var(--pds-context-link-color-hover, var(--pine-color-text-strong));
+    text-decoration: underline;
+  }
 }

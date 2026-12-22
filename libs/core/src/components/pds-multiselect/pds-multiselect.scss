@@ -46,7 +46,7 @@
   padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
   position: relative;
   text-align: start;
-  transition: border-color var(--pine-motion-duration-base) ease, box-shadow var(--pine-motion-duration-base) ease;
+  transition: border-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out), box-shadow var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   width: 100%;
 
   &:hover:not(.pds-multiselect__trigger--disabled) {
@@ -298,8 +298,7 @@
   display: flex;
   // The same row spacing as pds-combobox's options.
   padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
-  /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- 0.15s off-grid micro-transition; no exact motion token */
-  transition: background 0.15s;
+  transition: background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
 
   // Prevent checkbox label from triggering double events
   pds-checkbox {

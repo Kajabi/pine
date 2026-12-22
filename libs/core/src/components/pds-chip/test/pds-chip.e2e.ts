@@ -2,6 +2,8 @@ import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { expectStylingSurvivesStrip } from '../../../utils/test/host-strip';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
 import { expectTarget, measureHitArea } from '../../../utils/test/hit-area';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 const LONG_LABEL = 'A very long label that would otherwise overflow the chip';
 
@@ -871,12 +873,21 @@ describe('pds-chip subtle and solid sentiments', () => {
 
   it('keeps the solid border invisible while the dropdown is hovered', async () => {
     const page = await newE2EPage();
+    // Reduced motion, so the hover fill is read at its end state rather than mid-transition.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.setContent('<pds-chip sentiment="solid" variant="dropdown">Menu</pds-chip>');
 
+    await ensureHoverStyles(page);
     await (await page.find('pds-chip')).hover();
 
-    const { background, border } = await colors(page, 'pds-chip');
-    expect(background).toBe('rgb(26, 26, 25)');
+    // The hover fill sits on the button, whose 1px shadow covers the host's transparent border.
+    const { border } = await colors(page, 'pds-chip');
+    const button = await page.$eval('pds-chip', (el) => {
+      const style = getComputedStyle(el.shadowRoot.querySelector('.pds-chip__button'));
+      return { background: style.backgroundColor, shadow: style.boxShadow };
+    });
+    expect(button.background).toBe('rgb(26, 26, 25)');
+    expect(button.shadow).toBe('rgb(26, 26, 25) 0px 0px 0px 1px');
     expect(border).toBe('rgba(0, 0, 0, 0)');
   });
 
@@ -1113,6 +1124,64 @@ describe('pds-chip inside an open pds-modal', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(await page.evaluate(() => !!document.querySelector('.pds-truncation-tooltip'))).toBe(false);
+  });
+});
+
+describe('pds-chip interaction states', () => {
+  it('eases the dropdown button and the tag close button on the fast token', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="dropdown">Filter</pds-chip><pds-chip variant="tag">Tag</pds-chip>');
+    await expectHoverTransition(page, 'pds-chip[variant="dropdown"]', '.pds-chip__button');
+    await expectHoverTransition(page, 'pds-chip[variant="tag"]', '.pds-chip__close');
+    await expectRespectsReducedMotion(page, 'pds-chip[variant="dropdown"]', '.pds-chip__button');
+  });
+
+  it('puts no transition on the host, so its fill doesn\'t fade in on hydration', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-chip variant="dropdown">Filter</pds-chip>');
+    const duration = await page.$eval('pds-chip', (el) => getComputedStyle(el).transitionDuration);
+    expect(duration).toBe('0s');
+  });
+
+  it.each([
+    ['neutral', 'light'],
+    ['solid', 'light'],
+    ['neutral', 'dark'],
+  ])('shows the hover fill while the %s dropdown chip is pressed in %s mode', async (sentiment, theme) => {
+    await expectPressShowsHover(
+      `<div data-theme="${theme}"><pds-chip variant="dropdown" sentiment="${sentiment}">Filter</pds-chip></div>`,
+      'pds-chip',
+      '.pds-chip__button',
+      'background-color',
+    );
+  });
+
+  it('shows the hover fill while the tag close button is pressed', async () => {
+    await expectPressShowsHover('<pds-chip variant="tag" sentiment="neutral">Tag</pds-chip>', 'pds-chip', '.pds-chip__close', 'background-color');
+  });
+
+  const HTML = `<pds-chip variant="dropdown" sentiment="neutral">Filter</pds-chip>`;
+  const HOVER_TARGET = 'pds-chip';
+  const hoverStyleOf = (page: E2EPage) =>
+    page.evaluate(`getComputedStyle(document.querySelector('pds-chip').shadowRoot.querySelector('.pds-chip__button')).backgroundColor`) as Promise<string>;
+
+  it('skips the hover style on a device that can\'t hover', async () => {
+    const page = await newE2EPage();
+    // Reduced motion first, so no transition is still running when the styles are read.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setContent(HTML);
+    const rest = await hoverStyleOf(page);
+    await ensureHoverStyles(page);
+    await page.hover(HOVER_TARGET);
+    const hovered = await hoverStyleOf(page);
+    expect(hovered).not.toBe(rest);
+
+    const touchPage = await newE2EPage();
+    await touchPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    expect(await emulateNoHover(touchPage)).toBe(true);
+    await touchPage.setContent(HTML);
+    await touchPage.hover(HOVER_TARGET);
+    expect(await hoverStyleOf(touchPage)).toBe(rest);
   });
 });
 

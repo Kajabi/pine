@@ -1,5 +1,7 @@
-import { newE2EPage } from '@stencil/core/testing';
+import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../utils/test/reduced-motion';
 
 describe('pds-link', () => {
   it('renders', async () => {
@@ -139,5 +141,41 @@ describe('pds-link external label', () => {
     await page.setContent('<pds-link href="https://example.com" external>Docs</pds-link>');
     const violations = await runAxe(page);
     expect(formatViolations(violations)).toBe('');
+  });
+});
+
+describe('pds-link interaction states', () => {
+  it('eases its color on the fast token', async () => {
+    const page = await newE2EPage();
+    await page.setContent('<pds-link href="#">Docs</pds-link>');
+    await expectHoverTransition(page, 'pds-link', '.pds-link');
+    await expectRespectsReducedMotion(page, 'pds-link', '.pds-link');
+  });
+
+  it('shows the hover color while pressed', async () => {
+    await expectPressShowsHover('<pds-link href="#" color="accent">Docs</pds-link>', 'pds-link', '.pds-link', 'color');
+  });
+
+  const HTML = `<pds-link href="#" color="accent">Docs</pds-link>`;
+  const HOVER_TARGET = 'pds-link';
+  const hoverStyleOf = (page: E2EPage) => page.evaluate(`getComputedStyle(document.querySelector('pds-link').shadowRoot.querySelector('.pds-link')).color`) as Promise<string>;
+
+  it('skips the hover style on a device that can\'t hover', async () => {
+    const page = await newE2EPage();
+    // Reduced motion first, so no transition is still running when the styles are read.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setContent(HTML);
+    const rest = await hoverStyleOf(page);
+    await ensureHoverStyles(page);
+    await page.hover(HOVER_TARGET);
+    const hovered = await hoverStyleOf(page);
+    expect(hovered).not.toBe(rest);
+
+    const touchPage = await newE2EPage();
+    await touchPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    expect(await emulateNoHover(touchPage)).toBe(true);
+    await touchPage.setContent(HTML);
+    await touchPage.hover(HOVER_TARGET);
+    expect(await hoverStyleOf(touchPage)).toBe(rest);
   });
 });

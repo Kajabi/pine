@@ -1,5 +1,7 @@
 import { E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../../utils/test/axe';
+import { emulateNoHover, ensureHoverStyles, expectHoverTransition, expectPressShowsHover } from '../../../../utils/test/interaction';
+import { expectRespectsReducedMotion } from '../../../../utils/test/reduced-motion';
 
 describe('pds-tab', () => {
   it('renders', async () => {
@@ -240,5 +242,46 @@ describe('pds-tab', () => {
       const violations = await runAxe(page);
       expect(formatViolations(violations)).toBe('');
     });
+  });
+});
+
+describe('pds-tab interaction states', () => {
+  it('eases on the fast token', async () => {
+    const page = await newE2EPage();
+    await page.setContent(`<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`);
+    await expectHoverTransition(page, 'pds-tab[name="b"]', '.pds-tab');
+    await expectRespectsReducedMotion(page, 'pds-tab[name="b"]', '.pds-tab');
+  });
+
+  it('shows the hover color while an unselected tab is pressed', async () => {
+    await expectPressShowsHover(
+      `<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`,
+      'pds-tab[name="b"]',
+      '.pds-tab',
+      'color',
+    );
+  });
+
+  const HTML = `<pds-tabs component-id="motion" tablist-label="Tabs" active-tab-name="a"><pds-tab slot="tabs" name="a">A</pds-tab><pds-tab slot="tabs" name="b">B</pds-tab></pds-tabs>`;
+  const HOVER_TARGET = 'pds-tab[name="b"] .pds-tab';
+  const hoverStyleOf = (page: E2EPage) => page.evaluate(`getComputedStyle(document.querySelector('pds-tab[name=\\'b\\'] .pds-tab')).color`) as Promise<string>;
+
+  it('skips the hover style on a device that can\'t hover', async () => {
+    const page = await newE2EPage();
+    // Reduced motion first, so no transition is still running when the styles are read.
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.setContent(HTML);
+    const rest = await hoverStyleOf(page);
+    await ensureHoverStyles(page);
+    await page.hover(HOVER_TARGET);
+    const hovered = await hoverStyleOf(page);
+    expect(hovered).not.toBe(rest);
+
+    const touchPage = await newE2EPage();
+    await touchPage.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    expect(await emulateNoHover(touchPage)).toBe(true);
+    await touchPage.setContent(HTML);
+    await touchPage.hover(HOVER_TARGET);
+    expect(await hoverStyleOf(touchPage)).toBe(rest);
   });
 });

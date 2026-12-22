@@ -1,3 +1,5 @@
+@use '../../../global/styles/utils/interaction' as *;
+
 :host {
   cursor: pointer;
   display: flex;
@@ -16,6 +18,9 @@
 }
 
 .pds-dropdown-menu-item__content {
+  // No hover transition: a row's highlight changes at once, so it keeps up with the pointer as it
+  // sweeps down the list instead of trailing it.
+
   align-items: center;
   appearance: none;
   background: transparent;
@@ -31,9 +36,11 @@
   text-align: start; /* Ensure text aligns properly */
   width: 100%; /* Ensure full width */
 
-  &:hover {
-    background-color: var(--pine-color-background-muted);
-    color: var(--pine-color-text-hover);
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      background-color: var(--pine-color-background-muted);
+      color: var(--pine-color-text-hover);
+    }
   }
 
   // Keyboard focus only, so a mouse press doesn't draw the ring. A link item's ring is usually
@@ -60,10 +67,13 @@
 :host(.is-informational) {
   cursor: default;
 
-  .pds-dropdown-menu-item__content:hover {
-    background-color: transparent;
-    color: var(--pine-color-text);
+  @include pds-hover-press using ($state) {
+    .pds-dropdown-menu-item__content#{$state} {
+      background-color: transparent;
+      color: var(--pine-color-text);
+    }
   }
+
 }
 
 :host(.destructive) {
@@ -75,9 +85,11 @@
     align-items: center;
     color: var(--pine-color-danger);
 
-    &:hover {
-      background-color: var(--pine-color-danger-disabled);
-      color: var(--pine-color-danger-hover);
+    @include pds-hover-press using ($state) {
+      &#{$state} {
+        background-color: var(--pine-color-danger-disabled);
+        color: var(--pine-color-danger-hover);
+      }
     }
 
     &:focus-visible {

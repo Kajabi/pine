@@ -10,7 +10,7 @@ Motion should reinforce hierarchy and feedback without slowing tasks or causing 
 
 1. **Purpose** — Animate only to explain a change of state (open/close, enter/leave, loading, success/error), not for decoration.
 2. **Speed** — Prefer short durations (roughly **120–200ms** for micro-interactions, **200–300ms** for overlays). Longer transitions belong to marketing or illustrative surfaces, not dense app chrome.
-3. **Easing** — Use **ease-out** for elements entering or gaining focus; **ease-in** for exit; **ease-in-out** for properties that move both ways (for example height on expand/collapse).
+3. **Easing** — Use **ease-out** for almost everything: elements entering, hover and focus changes, and exits. An exit runs faster than its enter on the same curve instead of switching to ease-in, which starts slowly and makes a dismissal feel sluggish. Use **ease-in-out** for properties that move both ways (for example height on expand/collapse).
 4. **Choreography** — Stagger list items sparingly; default to a single coherent transition per layout region.
 5. **Respect `prefers-reduced-motion`** — When implementing motion in Pine components or consuming apps, gate non-essential animation behind a media query and provide an instant state change for reduced-motion users.
 
@@ -19,6 +19,57 @@ Motion should reinforce hierarchy and feedback without slowing tasks or causing 
 - Prefer **CSS transitions** on `opacity`, `transform`, and `visibility` over animating layout-heavy properties (`width`, `height`, `top`) where possible.
 - Keep **focus management** paired with motion: if a dialog animates open, focus should move predictably when the animation completes (or immediately when reduced motion applies).
 - Coordinate with **design** on shared curves and durations so Stencil, React host apps, and marketing pages do not fight each other.
+
+## Interaction states
+
+Pine's controls share one rule for hover and press, so they respond the same way to the pointer:
+
+- **Hover eases.** Color, background color and border color change over `--pine-motion-duration-fast` (120ms) on `--pine-motion-easing-out`.
+- **Hover needs a mouse or trackpad.** Hover styles sit inside `@media (hover: hover) and (pointer: fine)`, so a tap on a touch screen doesn't leave one stuck on, even on a touch device that reports hover.
+- **Press shows the hover style, instantly.** While a control is pressed it takes its hover style, with no transition and nothing beyond hover. The press rule isn't gated, so a tap on a touch screen shows the hover color while the finger is down.
+- **Menu rows highlight instantly.** A dropdown menu item's hover highlight has no transition, so it keeps up with the pointer as it sweeps down the list.
+
+Button, chip, link, dropdown menu item, tab and accordion follow this rule.
+
+Inside Pine, component SCSS gets the rule from two Sass mixins in `global/styles/utils/interaction.scss`:
+
+<pds-table component-id="motion-interaction-mixins" compact row-dividers>
+  <pds-table-head>
+    <pds-table-head-cell>Mixin</pds-table-head-cell>
+    <pds-table-head-cell>Does</pds-table-head-cell>
+  </pds-table-head>
+  <pds-table-body>
+    <pds-table-row>
+      <pds-table-cell><code>pds-hover-transition($extra, $instant-press)</code></pds-table-cell>
+      <pds-table-cell>Eases color, background color and border color, plus any properties in <code>$extra</code>, and drops the duration to 0s on <code>:active</code>. Pass <code>$instant-press: false</code> on a pseudo-element.</pds-table-cell>
+    </pds-table-row>
+    <pds-table-row>
+      <pds-table-cell><code>pds-hover-press</code></pds-table-cell>
+      <pds-table-cell>Emits its content twice: with <code>:hover</code> inside <code>@media (hover: hover) and (pointer: fine)</code>, and with <code>:active</code> ungated. Its content receives the state, <code>:hover</code> or <code>:active</code>, to put where the selector says <code>:hover</code>.</pds-table-cell>
+    </pds-table-row>
+  </pds-table-body>
+</pds-table>
+
+To match Pine in your own CSS, use the same tokens:
+
+```css
+.my-control {
+  transition-duration: var(--pine-motion-duration-fast);
+  transition-property: color, background-color, border-color;
+  transition-timing-function: var(--pine-motion-easing-out);
+}
+
+.my-control:active {
+  background-color: var(--pine-color-secondary-hover);
+  transition-duration: 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .my-control:hover {
+    background-color: var(--pine-color-secondary-hover);
+  }
+}
+```
 
 ## Tokens
 
@@ -62,17 +113,17 @@ The `--pine-motion-*` tokens are set on `:root` in `pine-core.css`, so your app'
   <pds-table-body>
     <pds-table-row>
       <pds-table-cell><code>--pine-motion-easing-out</code></pds-table-cell>
-      <pds-table-cell><code>cubic-bezier(0, 0, 0.2, 1)</code></pds-table-cell>
-      <pds-table-cell>Elements <strong>entering</strong> the view or gaining focus.</pds-table-cell>
+      <pds-table-cell><code>cubic-bezier(0.23, 1, 0.32, 1)</code></pds-table-cell>
+      <pds-table-cell>The default. Elements <strong>entering</strong> or <strong>exiting</strong>, and hover and focus changes.</pds-table-cell>
     </pds-table-row>
     <pds-table-row>
       <pds-table-cell><code>--pine-motion-easing-in</code></pds-table-cell>
       <pds-table-cell><code>cubic-bezier(0.4, 0, 1, 1)</code></pds-table-cell>
-      <pds-table-cell>Elements <strong>exiting</strong> the view.</pds-table-cell>
+      <pds-table-cell>Rarely. Only for a short exit that should accelerate away; prefer ease-out.</pds-table-cell>
     </pds-table-row>
     <pds-table-row>
       <pds-table-cell><code>--pine-motion-easing-in-out</code></pds-table-cell>
-      <pds-table-cell><code>cubic-bezier(0.4, 0, 0.2, 1)</code></pds-table-cell>
+      <pds-table-cell><code>cubic-bezier(0.77, 0, 0.175, 1)</code></pds-table-cell>
       <pds-table-cell>Properties that move both ways (for example expanding height).</pds-table-cell>
     </pds-table-row>
   </pds-table-body>

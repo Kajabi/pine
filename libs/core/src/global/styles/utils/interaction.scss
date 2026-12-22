@@ -1,0 +1,58 @@
+@use 'sass:list';
+
+////
+/// Shared interaction states for Pine controls: hover eases in and only
+/// applies to devices that can hover, and press shows the hover style at once.
+///
+/// Use with `@use '../../global/styles/utils/interaction' as *;` (adjust the
+/// relative path). These are Sass mixins, so the partial emits no CSS on its own.
+///
+/// @group pine
+////
+
+/// Eases a control's hover color change over `--pine-motion-duration-fast` on
+/// `--pine-motion-easing-out`. The duration token collapses to `0ms` under
+/// `prefers-reduced-motion: reduce`, so no extra media query is needed.
+///
+/// While the control is pressed the duration drops to 0s, so press, which
+/// shows the hover style (see `pds-hover-press`), changes at once.
+///
+/// @param {List} $extra - Properties to ease as well as color, background-color
+///   and border-color.
+/// @param {Bool} $instant-press - Set to false on a pseudo-element, which
+///   can't be `:active` itself; make it instant from the control's rule instead.
+@mixin pds-hover-transition($extra: (), $instant-press: true) {
+  transition-duration: var(--pine-motion-duration-fast);
+  /* stylelint-disable-next-line function-no-unknown -- Sass module function, resolved at compile time */
+  transition-property: list.join((color, background-color, border-color), $extra, $separator: comma);
+  transition-timing-function: var(--pine-motion-easing-out);
+
+  @if $instant-press {
+    &:active {
+      transition-duration: 0s;
+    }
+  }
+}
+
+/// Applies hover styles where hover is reliable and while the control is
+/// pressed, so pressed looks the same as hover. The hover half sits inside
+/// `@media (hover: hover) and (pointer: fine)` (a mouse or trackpad), so a tap
+/// on a touch screen doesn't leave a hover style stuck on, even on a touch
+/// device that reports hover. The press half is ungated, so a tap shows the
+/// hover color while the finger is down. Pair it with `pds-hover-transition`,
+/// which makes the press change instant.
+///
+/// The content receives the state, `:hover` or `:active`, to put where the
+/// selector says `:hover`.
+///
+/// @example scss
+///   @include pds-hover-press using ($state) {
+///     &#{$state} { background-color: var(--pine-color-secondary-hover); }
+///   }
+@mixin pds-hover-press {
+  @media (hover: hover) and (pointer: fine) {
+    @content(':hover');
+  }
+
+  @content(':active');
+}

@@ -64,7 +64,7 @@ tokens:
   z_index: { hide: -1, raised: 1000, alert: 2000, underlay: 3000, navigation: 4000, overlay: 5000, modal: 6000, priority: 8000, nuclear: 9000 }
   motion:
     duration: { fast: 120ms, base: 200ms, slow: 300ms }
-    easing: { out: "cubic-bezier(0, 0, 0.2, 1)", in: "cubic-bezier(0.4, 0, 1, 1)", in_out: "cubic-bezier(0.4, 0, 0.2, 1)" }
+    easing: { out: "cubic-bezier(0.23, 1, 0.32, 1)", in: "cubic-bezier(0.4, 0, 1, 1)", in_out: "cubic-bezier(0.77, 0, 0.175, 1)" }
   intent: { danger: "#DC2626", success: "#16B364", warning: "#F79A09", info: "#3B82F6" }
 # AUTOGEN:tokens:end
 

@@ -1,3 +1,5 @@
+@use '../../global/styles/utils/interaction' as *;
+
 :host {
   --pds-button-background: var(--pds-button-color-background-default);
   --pds-button-border: var(--pine-border);
@@ -45,6 +47,8 @@
 
 .pds-button {
   --pds-loader-color: var(--pds-button-color-text-default);
+  @include pds-hover-transition;
+
   align-items: center;
   background-color: var(--pds-button-background, var(--pds-button-color-background-default));
   border: var(--pds-button-border);
@@ -66,14 +70,16 @@
   position: relative;
   text-decoration: none;
 
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      background-color: var(--pds-button-color-background-hover);
+      border-color: var(--pds-button-color-border-hover);
+    }
+  }
+
   pds-icon {
     color: currentColor;
     fill: currentColor;
-  }
-
-  &:hover {
-    background-color: var(--pds-button-color-background-hover);
-    border-color: var(--pds-button-color-border-hover);
   }
 
   &:focus-visible {
@@ -146,8 +152,10 @@
   --pds-button-color-outline: var(--pine-color-focus-ring);
   --button-loader-color: var(--pine-color-text-secondary);
 
-  &:hover {
-    background-color: var(--pine-color-secondary-hover);
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      background-color: var(--pine-color-secondary-hover);
+    }
   }
 }
 
@@ -184,13 +192,16 @@
   --pds-button-border-radius-end-start: var(--pine-dimension-125);
   padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
 
+  @include pds-hover-press using ($state) {
+    &#{$state} {
+      color: var(--pds-button-color-text-hover);
+    }
+  }
+
   &:disabled {
     background-color: var(--pine-color-background-container);
   }
 
-  &:hover {
-    color: var(--pds-button-color-text-hover);
-  }
 }
 
 .pds-button--unstyled {

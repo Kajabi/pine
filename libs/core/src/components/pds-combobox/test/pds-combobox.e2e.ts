@@ -1,5 +1,6 @@
 import { E2EElement, E2EPage, newE2EPage } from '@stencil/core/testing';
 import { formatViolations, runAxe } from '../../../utils/test/axe';
+import { ensureHoverStyles } from '../../../utils/test/interaction';
 
 describe('pds-combobox', () => {
   it('keeps the input icon one step below the open listbox', async () => {
@@ -5881,6 +5882,7 @@ describe('pds-combobox chip trigger fallback colors', () => {
   });
 
   const hoveredBackground = async (page: E2EPage, host: string, shadowSelector?: string) => {
+    await ensureHoverStyles(page);
     await (await page.find(shadowSelector ? `${host} >>> ${shadowSelector}` : host)).hover();
     return page.$eval(
       host,
@@ -5899,7 +5901,8 @@ describe('pds-combobox chip trigger fallback colors', () => {
 
     for (const sentiment of SENTIMENTS) {
       const trigger = await hoveredBackground(page, `pds-combobox[chip-sentiment="${sentiment}"]`, '.pds-combobox__chip-trigger');
-      const chip = await hoveredBackground(page, `pds-chip[sentiment="${sentiment}"]`);
+      // A dropdown chip paints its hover fill on its button, which covers the chip inside its border.
+      const chip = await hoveredBackground(page, `pds-chip[sentiment="${sentiment}"]`, '.pds-chip__button');
 
       expect({ sentiment, background: trigger }).toEqual({ sentiment, background: chip });
       expect(chip).not.toBe(restingChips[sentiment].background);

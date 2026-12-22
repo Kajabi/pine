@@ -48,7 +48,7 @@
   flex: 1;
   font: var(--pine-typography-body);
   padding: var(--pine-dimension-xs) var(--pine-dimension-450) var(--pine-dimension-xs) var(--pine-dimension-150);
-  transition: border-color var(--pine-motion-duration-base) ease;
+  transition: border-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out);
   width: 100%;
 
   &:hover:not(:disabled) {
@@ -147,8 +147,7 @@
   outline: none;
   padding: 0 var(--pine-dimension-sm);
   // Width eases so a trigger-width change after load, like a field opening beside it, doesn't jump.
-  /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- 0.15s off-grid micro-transition; no exact motion token */
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s, width var(--pine-motion-duration-base) var(--pine-motion-easing-out);
+  transition: border-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out), box-shadow var(--pine-motion-duration-fast) var(--pine-motion-easing-out), background-color var(--pine-motion-duration-fast) var(--pine-motion-easing-out), width var(--pine-motion-duration-base) var(--pine-motion-easing-out);
   width: fit-content;
 
   // Common layout wrapper for all button trigger content
@@ -338,9 +337,9 @@
   outline: none;
   padding-block: var(--pine-dimension-025);
   padding-inline: var(--pine-dimension-150);
-  // Eased visibility would keep the trigger hidden and unfocusable just after its host shows, and shown after it hides.
-  /* stylelint-disable-next-line pine-design-system/no-hardcoded-motion -- 0.15s off-grid micro-transition; no exact motion token */
-  transition: all 0.15s ease, visibility 0s;
+  transition-duration: var(--pine-motion-duration-fast);
+  transition-property: color, background-color, border-color, box-shadow;
+  transition-timing-function: var(--pine-motion-easing-out);
   width: fit-content;
 
   .pds-combobox__chip-trigger-layout-wrapper {
