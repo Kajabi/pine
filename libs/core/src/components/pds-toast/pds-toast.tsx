@@ -112,8 +112,18 @@ export class PdsToast {
     }
   }
 
+  connectedCallback() {
+    this.syncDismissTimer();
+  }
+
+  // A move runs this with the toast already back in the document, and often fires no pointerleave or focusout.
+  // Hover and press can't be read back, so they're dropped; focus can, and survives a moveBefore().
   disconnectedCallback() {
-    this.cleanup();
+    this.isHovered = false;
+    this.isPressed = false;
+    // Inside another shadow root, document.activeElement is that root's host, not the focused element.
+    this.hasFocus = containsComposed(this.el, (this.el.getRootNode() as Document | ShadowRoot).activeElement);
+    this.syncDismissTimer();
   }
 
   @Watch('duration')
@@ -252,7 +262,9 @@ export class PdsToast {
   };
 
   private isTimerPaused(): boolean {
-    return this.isHovered || this.isPressed || this.hasFocus || (typeof document !== 'undefined' && document.hidden);
+    return (
+      !this.el.isConnected || this.isHovered || this.isPressed || this.hasFocus || (typeof document !== 'undefined' && document.hidden)
+    );
   }
 
   /** Runs or pauses the auto-dismiss timer to match whether the toast is paused. */

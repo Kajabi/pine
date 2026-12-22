@@ -526,6 +526,72 @@ describe('pds-toast', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
+    it('stays paused while it is out of the document, and resumes with the time that was left when it is put back', async () => {
+      const { page, dismiss } = await setup();
+      jest.advanceTimersByTime(400);
+      page.root!.remove();
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      page.body.append(page.root!);
+      jest.advanceTimersByTime(599);
+      expect(dismiss).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not stay paused for a hover, press or focus that a move ended', async () => {
+      const { component, dismiss, fire, firePointer } = await setup();
+      firePointer('pointerenter', { pointerType: 'mouse' });
+      firePointer('pointerdown', { pointerType: 'mouse' });
+      fire('focusin');
+      jest.advanceTimersByTime(400);
+      // A browser move runs disconnectedCallback with the toast already back in place, and some browsers
+      // fire no pointerleave, pointerup or focusout for it.
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(999);
+      expect(dismiss).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays paused through a move that keeps focus inside it, as moveBefore() does', async () => {
+      const { page, component, dismiss, fire } = await setup();
+      fire('focusin');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => page.root });
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => document.body });
+      fire('focusout', { relatedTarget: null });
+      jest.advanceTimersByTime(1000);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    // A spec rather than an e2e test: the e2e Chrome hangs on moveBefore() of focus inside a shadow root.
+    it('stays paused through a move that keeps focus inside it within another shadow root', async () => {
+      const { page, component, dismiss, fire } = await setup();
+      fire('focusin');
+      const outerHost = document.createElement('div');
+      Object.defineProperty(document, 'activeElement', { configurable: true, get: () => outerHost });
+      jest.spyOn(page.root!, 'getRootNode').mockReturnValue({ activeElement: page.root } as unknown as ShadowRoot);
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(5000);
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('keeps its timer through a disconnect that runs once it is back in the document', async () => {
+      const { component, dismiss } = await setup();
+      jest.advanceTimersByTime(400);
+      // In a browser, moving a toast runs disconnectedCallback after it's already in its new place.
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(599);
+      expect(dismiss).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
     it('does not start a timer when the pointer leaves a toast with duration 0', async () => {
       const { component, dismiss, firePointer } = await setup();
       component.duration = 0;
