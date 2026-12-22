@@ -1,4 +1,5 @@
-import { html, nothing } from 'lit';
+import { html } from 'lit';
+import { useEffect } from 'storybook/preview-api';
 import './palette-proposed.css';
 import './palette-review.css';
 
@@ -213,7 +214,7 @@ const panel = (theme, version) => {
   return html`
     <section
       class="pr-panel ${proposed ? 'palette-proposed' : ''}"
-      data-theme=${theme === 'dark' ? 'dark' : nothing}
+      data-theme=${theme}
       data-pr-scope="${theme}-${version}"
       aria-labelledby="${id}-title"
     >
@@ -405,11 +406,28 @@ const contrastTable = (theme) => html`
 // Story
 // ---------------------------------------------------------------------------
 
+// Pine's tokens and component :host-context() rules follow the nearest
+// [data-theme] ancestor, so a dark html or body would turn the light panels
+// dark. This pins the page light for this story whatever the theme toolbar or
+// URL says. Story decorators run inside the global theme decorator, so this
+// effect runs after it and wins.
+const forceLightPage = () => {
+  document.documentElement.setAttribute('data-theme', 'light');
+  document.body.setAttribute('data-theme', 'light');
+};
+
+function withLightPage(storyFn, context) {
+  forceLightPage();
+  useEffect(forceLightPage, [context.globals.theme]);
+  return storyFn();
+}
+
 export default {
   title: 'Foundations/Palette review',
   tags: ['!autodocs'],
   // Pine has no [data-theme=light] reset, so the light panels need a light page.
   globals: { theme: 'light' },
+  decorators: [withLightPage],
   parameters: {
     layout: 'fullscreen',
     // The Today columns fail contrast on purpose; a11y.disable is the only opt-out the gate honors.
