@@ -48,15 +48,6 @@
 .pds-button {
   --pds-loader-color: var(--pds-button-color-text-default);
   @include pds-hover-transition;
-  // Covers the border too, so a filled variant's border tints with its surface. A context that
-  // removes the border (pds-input's addons) sets --pds-button-press-inset to 0 so it doesn't spill.
-  // Filled variants swap the text-color layer for a dark one (see --pds-button-press-tint-*), because
-  // their light text would lighten the fill and undo the hover step.
-  @include pds-press-tint(
-    $opacity: var(--pds-button-press-tint-opacity, 0.08),
-    $inset: calc(var(--pds-button-press-inset, var(--pine-border-width)) * -1),
-    $color: var(--pds-button-press-tint-color, currentColor)
-  );
 
   align-items: center;
   background-color: var(--pds-button-background, var(--pds-button-color-background-default));
@@ -76,10 +67,11 @@
   letter-spacing: var(--pine-letter-spacing);
   min-height: var(--pds-button-min-height);
   padding: calc(var(--pine-dimension-xs) - var(--pine-border-width)) var(--pine-dimension-sm);
+  position: relative;
   text-decoration: none;
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       background-color: var(--pds-button-color-background-hover);
       border-color: var(--pds-button-color-border-hover);
     }
@@ -106,10 +98,6 @@
 }
 
 .pds-button--primary {
-  // A dark press layer, so pressed reads deeper than hover in both themes.
-  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
-  --pds-button-press-tint-color: var(--pine-color-black);
-  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-primary);
   --pds-button-color-background-hover: var(--pine-color-primary-hover);
   --pds-button-color-background-disabled: var(--pine-color-primary-disabled);
@@ -122,10 +110,6 @@
 }
 
 .pds-button--accent {
-  // A dark press layer, so pressed reads deeper than hover in both themes.
-  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
-  --pds-button-press-tint-color: var(--pine-color-black);
-  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-accent);
   --pds-button-color-background-hover: var(--pine-color-accent-hover);
   --pds-button-color-background-disabled: var(--pine-color-accent-disabled);
@@ -138,10 +122,6 @@
 }
 
 .pds-button--destructive {
-  // A dark press layer, so pressed reads deeper than hover in both themes.
-  /* stylelint-disable-next-line pine-design-system/prefer-semantic-tokens */
-  --pds-button-press-tint-color: var(--pine-color-black);
-  --pds-button-press-tint-opacity: 0.12;
   --pds-button-color-background-default: var(--pine-color-danger);
   --pds-button-color-background-hover: var(--pine-color-danger-hover);
   --pds-button-color-background-disabled: var(--pine-color-danger-disabled);
@@ -172,8 +152,8 @@
   --pds-button-color-outline: var(--pine-color-focus-ring);
   --button-loader-color: var(--pine-color-text-secondary);
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       background-color: var(--pine-color-secondary-hover);
     }
   }
@@ -212,8 +192,8 @@
   --pds-button-border-radius-end-start: var(--pine-dimension-125);
   padding: var(--pine-dimension-xs) var(--pine-dimension-sm);
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       color: var(--pds-button-color-text-hover);
     }
   }
@@ -235,11 +215,6 @@
   min-height: auto;
   padding: var(--pine-dimension-none);
   width: inherit;
-
-  // Unstyled has no surface to tint, so it has no press state.
-  &::before {
-    content: none;
-  }
 }
 
 .pds-button__content {

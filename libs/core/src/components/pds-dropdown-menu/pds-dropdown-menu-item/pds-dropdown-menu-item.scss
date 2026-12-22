@@ -20,7 +20,6 @@
 .pds-dropdown-menu-item__content {
   // No hover transition: a row's highlight changes at once, so it keeps up with the pointer as it
   // sweeps down the list instead of trailing it.
-  @include pds-press-tint;
 
   align-items: center;
   appearance: none;
@@ -37,8 +36,8 @@
   text-align: start; /* Ensure text aligns properly */
   width: 100%; /* Ensure full width */
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       background-color: var(--pine-color-background-muted);
       color: var(--pine-color-text-hover);
     }
@@ -68,17 +67,13 @@
 :host(.is-informational) {
   cursor: default;
 
-  @include pds-hover-gate {
-    .pds-dropdown-menu-item__content:hover {
+  @include pds-hover-press using ($state) {
+    .pds-dropdown-menu-item__content#{$state} {
       background-color: transparent;
       color: var(--pine-color-text);
     }
   }
 
-  // Informational rows aren't actions, so they don't show a press state.
-  .pds-dropdown-menu-item__content::before {
-    content: none;
-  }
 }
 
 :host(.destructive) {
@@ -90,8 +85,8 @@
     align-items: center;
     color: var(--pine-color-danger);
 
-    @include pds-hover-gate {
-      &:hover {
+    @include pds-hover-press using ($state) {
+      &#{$state} {
         background-color: var(--pine-color-danger-disabled);
         color: var(--pine-color-danger-hover);
       }

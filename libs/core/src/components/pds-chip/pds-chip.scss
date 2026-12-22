@@ -4,15 +4,6 @@
 
 :host {
   --sizing-close: var(--pine-dimension-125);
-  // The press layer: 8% of the text color in light mode, 12% in dark mode, where a light tint on a
-  // dark chip reads fainter. A shadow root can't see the theme, so the text color stands in for it:
-  // light text (oklch lightness of 0.6 or more) means dark mode. The layer draws at 0.12 and its
-  // alpha scales that to 0.08 for dark text. Without relative color syntax it stays at 0.12.
-  --pds-chip-press-tint-color: currentColor;
-
-  @supports (color: oklch(from red l c h)) {
-    --pds-chip-press-tint-color: oklch(from currentColor l c h / calc(2 / 3 + round(down, l + 0.4, 1) / 3));
-  }
 
   align-items: center;
   border-radius: var(--pine-dimension-sm);
@@ -92,13 +83,13 @@ $pds-chip-sentiment-hover: (
 // classes arrive on hydration or come back after a DOM morph. Hover colors are opaque, so the
 // result matches painting the host. The 1px shadow paints the border ring too, which matters for
 // solid, whose border is transparent.
-@include pds-hover-gate {
-  .pds-chip__button:hover {
+@include pds-hover-press using ($state) {
+  .pds-chip__button#{$state} {
     background: var(--pds-chip-color-hover);
     box-shadow: 0 0 0 var(--pine-border-width) var(--pds-chip-color-hover);
   }
 
-  .pds-chip__close:hover {
+  .pds-chip__close#{$state} {
     background: var(--pds-chip-color-hover);
   }
 }
@@ -107,12 +98,6 @@ $pds-chip-sentiment-hover: (
 // it, and on dropdown hover the button's 1px shadow fills it with the hover
 // color; the hover token stays hover-only.
 :host(.pds-chip--solid) {
-  // Solid inverts the theme's colors (dark text in dark mode), so its press layer reads the text
-  // the other way round.
-  @supports (color: oklch(from red l c h)) {
-    --pds-chip-press-tint-color: oklch(from currentColor l c h / calc(1 - round(down, l + 0.4, 1) / 3));
-  }
-
   border-color: transparent;
 }
 
@@ -182,12 +167,6 @@ $pds-chip-sentiment-hover: (
 
 .pds-chip__button {
   @include pds-hover-transition(box-shadow);
-  // Covers the host's border ring too, which hover fills with its 1px shadow.
-  @include pds-press-tint(
-    $opacity: 0.12,
-    $inset: calc(var(--pine-border-width) * -1),
-    $color: var(--pds-chip-press-tint-color)
-  );
 
   align-items: center;
   align-self: stretch;
@@ -198,14 +177,9 @@ $pds-chip-sentiment-hover: (
   border-radius: calc(var(--pine-dimension-sm) - var(--pine-border-width));
   cursor: pointer;
   display: flex;
-  // Fills the chip even when a parent stretches it, since the hover fill and press tint paint here.
+  // Fills the chip even when a parent stretches it, since the hover fill paints here.
   flex: 1 1 auto;
   padding: var(--pine-dimension-025) var(--pine-dimension-100);
-
-  // The tint reaches the host's outer edge, so it takes the host's radius.
-  &::before {
-    border-radius: var(--pine-dimension-sm);
-  }
 
   &:focus-visible {
     outline: var(--pine-outline-focus);
@@ -226,8 +200,6 @@ $pds-chip-sentiment-hover: (
   // Draws 20px; the target is 24px, reaching 1px past the chip's end edge and stopping short of the label.
   @include hit-area;
   @include pds-hover-transition;
-  // hit-area takes ::before, so the press tint draws on ::after.
-  @include pds-press-tint($opacity: 0.12, $pseudo: after, $color: var(--pds-chip-press-tint-color));
 
   appearance: none;
   background: transparent;
@@ -317,8 +289,8 @@ $pds-chip-sentiment-hover: (
   position: relative;
 
   // tag close hover colors
-  @include pds-hover-gate {
-    .pds-chip__close:hover {
+  @include pds-hover-press using ($state) {
+    .pds-chip__close#{$state} {
       /* stylelint-disable-next-line pine-design-system/no-hardcoded-colors */
       background: rgba(255, 255, 255, 0.8);
     }

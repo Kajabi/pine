@@ -30,7 +30,6 @@ details[open] {
 
 summary {
   @include pds-hover-transition;
-  @include pds-press-tint;
 
   background-color: var(--pine-color-background-container);
   border-radius: var(--pine-dimension-xs);
@@ -50,8 +49,8 @@ summary {
   align-items: center;
   display: flex;
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       background: var(--pine-color-background-container-hover);
       color: var(--pine-color-text);
     }
@@ -64,6 +63,7 @@ summary {
 
   &:focus-visible {
     outline: var(--pine-outline-focus);
+    position: relative;
   }
 
   pds-icon {

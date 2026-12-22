@@ -42,8 +42,8 @@ pds-tab {
   text-decoration: none;
   white-space: nowrap;
 
-  @include pds-hover-gate {
-    &:hover:not(:disabled, .is-disabled) {
+  @include pds-hover-press using ($state) {
+    &#{$state}:not(:disabled, .is-disabled) {
       color: var(--pine-color-text);
     }
   }
@@ -110,11 +110,16 @@ pds-tab {
     padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
     padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
-    @include pds-hover-gate {
-      &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
+    @include pds-hover-press using ($state) {
+      &#{$state}:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
         --color-background-tab: var(--pine-color-secondary-hover);
         color: var(--pine-color-text);
       }
+    }
+
+    // The edges ease with the tab's background, so they change at once on press too.
+    &:active .pds-tab-edge::before {
+      transition-duration: 0s;
     }
 
     &.is-active,
@@ -156,7 +161,7 @@ pds-tab {
     width: 8px;
 
     &::before {
-      @include pds-hover-transition(box-shadow);
+      @include pds-hover-transition(box-shadow, $instant-press: false);
 
       border-radius: 50%;
       bottom: 0;
@@ -191,15 +196,15 @@ pds-tab {
     padding-block-start: var(--pds-tab-padding-block-start, var(--pine-dimension-xs));
     padding-inline: var(--pds-tab-padding-inline, var(--pine-dimension-sm));
 
-    @include pds-hover-gate {
-      &.is-active:hover:not(:disabled, .is-disabled),
-      &[aria-selected='true']:hover:not(:disabled, .is-disabled) {
+    @include pds-hover-press using ($state) {
+      &.is-active#{$state}:not(:disabled, .is-disabled),
+      &[aria-selected='true']#{$state}:not(:disabled, .is-disabled) {
         background-color: var(--pine-color-primary-hover);
       }
     }
 
-    @include pds-hover-gate {
-      &:hover:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
+    @include pds-hover-press using ($state) {
+      &#{$state}:not(.is-active, [aria-selected='true'], :disabled, .is-disabled) {
         background-color: var(--pine-color-border-disabled);
       }
     }

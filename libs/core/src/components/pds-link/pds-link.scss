@@ -17,8 +17,8 @@
   display: inline-flex;
   font-weight: var(--pine-font-weight-medium);
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
       text-decoration: none;
     }
@@ -37,8 +37,8 @@
   :host([color="secondary"]) & {
     color: var(--pine-color-text-primary);
 
-    @include pds-hover-gate {
-      &:hover {
+    @include pds-hover-press using ($state) {
+      &#{$state} {
         color: var(--pine-color-text-inverse-secondary);
       }
     }
@@ -47,8 +47,8 @@
   :host([color="accent"]) & {
     color: var(--pine-color-accent);
 
-    @include pds-hover-gate {
-      &:hover {
+    @include pds-hover-press using ($state) {
+      &#{$state} {
         color: var(--pine-color-accent-hover);
       }
     }
@@ -57,8 +57,8 @@
   :host([color="danger"]) & {
     color: var(--pine-color-danger);
 
-    @include pds-hover-gate {
-      &:hover {
+    @include pds-hover-press using ($state) {
+      &#{$state} {
         color: var(--pine-color-danger-hover);
       }
     }
@@ -98,8 +98,8 @@
 .pds-link--plain {
   text-decoration: none;
 
-  @include pds-hover-gate {
-    &:hover {
+  @include pds-hover-press using ($state) {
+    &#{$state} {
       color: var(--color, var(--pds-context-link-color-hover, var(--pine-color-text-hover)));
       text-decoration: underline;
     }
@@ -118,8 +118,8 @@
   text-decoration: underline;
 }
 
-@include pds-hover-gate {
-  :host([active]) .pds-link:hover {
+@include pds-hover-press using ($state) {
+  :host([active]) .pds-link#{$state} {
     color: var(--pds-context-link-color-hover, var(--pine-color-text-strong));
     text-decoration: underline;
   }

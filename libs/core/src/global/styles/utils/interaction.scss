@@ -1,8 +1,8 @@
 @use 'sass:list';
 
 ////
-/// Shared interaction states for Pine controls: hover eases in, hover only
-/// applies to devices that can hover, and press shows an instant tint.
+/// Shared interaction states for Pine controls: hover eases in and only
+/// applies to devices that can hover, and press shows the hover style at once.
 ///
 /// Use with `@use '../../global/styles/utils/interaction' as *;` (adjust the
 /// relative path). These are Sass mixins, so the partial emits no CSS on its own.
@@ -14,63 +14,45 @@
 /// `--pine-motion-easing-out`. The duration token collapses to `0ms` under
 /// `prefers-reduced-motion: reduce`, so no extra media query is needed.
 ///
+/// While the control is pressed the duration drops to 0s, so press, which
+/// shows the hover style (see `pds-hover-press`), changes at once.
+///
 /// @param {List} $extra - Properties to ease as well as color, background-color
 ///   and border-color.
-@mixin pds-hover-transition($extra: ()) {
+/// @param {Bool} $instant-press - Set to false on a pseudo-element, which
+///   can't be `:active` itself; make it instant from the control's rule instead.
+@mixin pds-hover-transition($extra: (), $instant-press: true) {
   transition-duration: var(--pine-motion-duration-fast);
   /* stylelint-disable-next-line function-no-unknown -- Sass module function, resolved at compile time */
   transition-property: list.join((color, background-color, border-color), $extra, $separator: comma);
   transition-timing-function: var(--pine-motion-easing-out);
+
+  @if $instant-press {
+    &:active {
+      transition-duration: 0s;
+    }
+  }
 }
 
-/// Applies its content only on devices whose primary pointer can hover and is
-/// fine (a mouse or trackpad), so a tap on a touch screen doesn't leave a hover
-/// style stuck on, even on a touch device that reports hover. Wrap the
-/// `:hover` selector, which can then be `&:hover` or a `:host(...:hover)`.
+/// Applies hover styles where hover is reliable and while the control is
+/// pressed, so pressed looks the same as hover. The hover half sits inside
+/// `@media (hover: hover) and (pointer: fine)` (a mouse or trackpad), so a tap
+/// on a touch screen doesn't leave a hover style stuck on, even on a touch
+/// device that reports hover. The press half is ungated, so a tap shows the
+/// hover color while the finger is down. Pair it with `pds-hover-transition`,
+/// which makes the press change instant.
+///
+/// The content receives the state, `:hover` or `:active`, to put where the
+/// selector says `:hover`.
 ///
 /// @example scss
-///   @include pds-hover-gate {
-///     &:hover { background-color: var(--pine-color-secondary-hover); }
+///   @include pds-hover-press using ($state) {
+///     &#{$state} { background-color: var(--pine-color-secondary-hover); }
 ///   }
-@mixin pds-hover-gate {
+@mixin pds-hover-press {
   @media (hover: hover) and (pointer: fine) {
-    @content;
-  }
-}
-
-/// Darkens or lightens a control one step past its hover color while it's
-/// pressed, with a `::before` (or `::after`) layer of the control's text color at low
-/// opacity. It works on every variant, including ones whose hover color has
-/// no deeper token step, and it changes instantly: the layer declares no
-/// transition (a pseudo-element doesn't inherit one), so press feels immediate
-/// and release doesn't linger.
-///
-/// The control must be its own containing block (`position: relative` is set
-/// here) and its content must paint above the layer: positioned children
-/// (`position: relative`) do. Text drawn directly in the control sits under
-/// the layer, which is invisible because the layer is the text's own color.
-///
-/// @param {Number} $opacity - Strength of the tint layer.
-/// @param {Length} $inset - Where the layer's edges sit. `0` covers the padding
-///   box; pass a negative border width to cover a control's border too.
-/// @param {Color} $color - The layer's color. Defaults to the text color; a
-///   filled control can pass a dark color so press always deepens its fill.
-/// @param {String} $pseudo - `before` or `after`. Use `after` on a control whose
-///   `::before` is taken, such as one that includes `hit-area`.
-@mixin pds-press-tint($opacity: 0.08, $inset: 0, $pseudo: before, $color: currentColor) {
-  position: relative;
-
-  &::#{$pseudo} {
-    background-color: $color;
-    border-radius: inherit;
-    content: '';
-    inset: $inset;
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
+    @content(':hover');
   }
 
-  &:active:not(:disabled, [aria-disabled='true'], [aria-busy='true'])::#{$pseudo} {
-    opacity: $opacity;
-  }
+  @content(':active');
 }
