@@ -143,6 +143,8 @@ export class PdsDatepicker {
   private commitFromScript = false;
   /** Whether focus is in the datepicker or its calendar, for pdsFocus and pdsBlur. */
   private hasFocus = false;
+  /** Set on becoming editable: validity reads the inner input, which only follows on the next render. */
+  private recheckValidity = false;
 
   @Element() el!: HTMLPdsDatepickerElement;
 
@@ -618,6 +620,11 @@ export class PdsDatepicker {
   }
 
   componentDidRender() {
+    if (this.recheckValidity) {
+      this.recheckValidity = false;
+      this.updateFormValue();
+    }
+
     if (!this.isOpen || !this.dialogEl) {
       this.portal?.remove();
       return;
@@ -743,7 +750,7 @@ export class PdsDatepicker {
   /** What the field shows for the committed value. */
   private fieldText(): string {
     const parsed = this.parsedValue();
-    // A value that isn't a date (or range) shows as it is, and the form reports it invalid.
+    // A value that isn't a date (or range) shows as it is, and is invalid while the field can be edited.
     if (!parsed) return this.value ?? '';
     return parsed
       .map((part) => toFieldText(this.withTimePicker(part), this.resolvedFormat, this.resolvedLocale))
@@ -1577,6 +1584,10 @@ export class PdsDatepicker {
     if (isSpecTest() || !this.internals?.setFormValue) return;
     this.internals.setFormValue(this.value || null);
     if (!this.internals.setValidity) return;
+    if (!this.isInteractive) {
+      this.internals.setValidity({});
+      return;
+    }
 
     const anchor = this.inputEl?.shadowRoot?.querySelector('input') ?? undefined;
     const error = this.textError || this.valueError();
@@ -1619,6 +1630,8 @@ export class PdsDatepicker {
   @Watch('readonly')
   protected interactivityChanged() {
     if (!this.isInteractive) this.closeCalendar(false, { fromScript: true });
+    this.updateFormValue();
+    this.recheckValidity = this.isInteractive;
   }
 
   formDisabledCallback(disabled: boolean) {
@@ -2107,7 +2120,8 @@ export class PdsDatepicker {
 
   render() {
     const locale = this.resolvedLocale;
-    const error = this.textError || this.valueError();
+    // A field that can't be edited shows no date error of its own: the user couldn't fix it.
+    const error = this.isInteractive ? this.textError || this.valueError() : '';
 
     return (
       <Host

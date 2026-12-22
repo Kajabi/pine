@@ -600,6 +600,126 @@ describe('pds-datepicker', () => {
       expect((await messages(page)).shown).toBe('Enter a valid date.');
       expect(formatViolations(await runAxe(page))).toBe('');
     });
+
+    describe('on a field that can\'t be edited', () => {
+      type WithInternals = HTMLElement & { testInternals?: ElementInternals };
+
+      // A form-associated element's validity lives on its ElementInternals, which the host doesn't expose.
+      const exposeInternals = (page: E2EPage) =>
+        page.evaluateOnNewDocument(() => {
+          const attach = HTMLElement.prototype.attachInternals;
+          HTMLElement.prototype.attachInternals = function (this: WithInternals) {
+            const internals = attach.call(this);
+            this.testInternals = internals;
+            return internals;
+          };
+        });
+      const setupWithInternals = async (html: string) => {
+        const page = await newE2EPage();
+        await exposeInternals(page);
+        // With no border transition, the border reads its final color as soon as the field's state changes.
+        await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+        await page.setContent(html);
+        await page.waitForChanges();
+        return page;
+      };
+      const fieldState = (page: E2EPage) =>
+        page.$eval('pds-datepicker', (el: WithInternals) => {
+          const input = el.shadowRoot?.querySelector('pds-input')?.shadowRoot?.querySelector('input') as HTMLInputElement;
+          return {
+            ariaInvalid: input.getAttribute('aria-invalid'),
+            border: getComputedStyle(input).borderColor,
+            valid: el.testInternals?.validity.valid,
+          };
+        });
+      const withValue = (value: string) => FIELD.replace('value="2026-10-13"', `value="${value}"`);
+      /** How the field is made non-editable: the element and its boolean property that does it. */
+      const STATES: [string, 'pds-datepicker' | 'fieldset', 'readonly' | 'disabled'][] = [
+        ['read-only', 'pds-datepicker', 'readonly'],
+        ['disabled', 'pds-datepicker', 'disabled'],
+        ['in a disabled fieldset', 'fieldset', 'disabled'],
+      ];
+
+      describe.each(STATES)('when %s', (_, selector, prop) => {
+        const render = (html: string) =>
+          selector === 'fieldset' ? `<fieldset disabled>${html}</fieldset>` : html.replace('<pds-datepicker', `<pds-datepicker ${prop}`);
+        const setState = async (page: E2EPage, on: boolean) => {
+          await page.$eval(selector, (el, p: string, value: boolean) => ((el as unknown as Record<string, boolean>)[p] = value), prop, on);
+          await page.waitForChanges();
+        };
+
+        it.each([
+          ['before min', '2026-10-01'],
+          ['after max', '2026-12-01'],
+          ['that is not a date', 'someday'],
+        ])('shows no message, aria-invalid or invalid outline, and reports valid, for a value %s', async (_, value) => {
+          const page = await setupWithInternals(render(withValue(value)));
+          const state = await fieldState(page);
+
+          expect(await messages(page)).toEqual({ shown: null, description: null });
+          expect(state.ariaInvalid).toBeNull();
+          expect(state.valid).toBe(true);
+
+          await page.$eval('pds-datepicker', (el: HTMLPdsDatepickerElement) => (el.value = '2026-10-13'));
+          await page.waitForChanges();
+          expect((await fieldState(page)).border).toBe(state.border);
+        });
+
+        it('shows its message and reports invalid only while editable, for the value and for typed text', async () => {
+          const message = 'Choose 2026-11-20 or earlier.';
+          const page = await setupWithInternals(render(withValue('2026-12-01')));
+
+          await setState(page, false);
+          expect(await messages(page)).toEqual({ shown: message, description: message });
+          expect(await fieldState(page)).toEqual(expect.objectContaining({ ariaInvalid: 'true', valid: false }));
+
+          await typeAndEnter(page, 'soon');
+          await setState(page, true);
+          expect(await messages(page)).toEqual({ shown: null, description: null });
+          expect(await fieldState(page)).toEqual(expect.objectContaining({ ariaInvalid: null, valid: true }));
+
+          await setState(page, false);
+          expect((await messages(page)).shown).toBe('Enter a valid date.');
+          expect((await fieldState(page)).valid).toBe(false);
+        });
+
+        it('reports a required field with no date as missing, in the browser\'s words, once editable again', async () => {
+          const page = await setupWithInternals(`<fieldset>${FIELD.replace('value="2026-10-13"', 'required')}</fieldset>`);
+          await setState(page, true);
+          await setState(page, false);
+
+          expect(
+            await page.$eval('pds-datepicker', (el: WithInternals) => ({
+              missing: el.testInternals?.validity.valueMissing,
+              matchesNative: el.testInternals?.validationMessage === Object.assign(document.createElement('input'), { required: true }).validationMessage,
+            })),
+          ).toEqual({ missing: true, matchesNative: true });
+        });
+      });
+
+      it.each(['readonly', 'disabled'])('doesn\'t block its form when %s is set as a property, with no attribute', async (prop) => {
+        const page = await setup(`<form>${withValue('2026-12-01').replace('component-id="due"', 'component-id="due" name="due"')}</form>`);
+        await page.$eval('pds-datepicker', (el, p: string) => ((el as unknown as Record<string, boolean>)[p] = true), prop);
+        await page.waitForChanges();
+
+        expect(await page.$eval('pds-datepicker', (el, p: string) => el.hasAttribute(p), prop)).toBe(false);
+        expect(await page.$eval('form', (form: HTMLFormElement) => form.checkValidity())).toBe(true);
+      });
+
+      it('reports a required field with no date as valid', async () => {
+        const page = await setupWithInternals(
+          FIELD.replace('value="2026-10-13"', 'required').replace('<pds-datepicker', '<pds-datepicker readonly'),
+        );
+
+        expect((await fieldState(page)).valid).toBe(true);
+      });
+
+      it('has no axe violations', async () => {
+        const page = await setupWithInternals(withValue('2026-12-01').replace('<pds-datepicker', '<pds-datepicker readonly'));
+
+        expect(formatViolations(await runAxe(page))).toBe('');
+      });
+    });
   });
 
   describe('review fixes', () => {

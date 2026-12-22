@@ -234,6 +234,8 @@ The field starts empty when there's no `value`. `clearable` adds a button in the
 
 The datepicker shows its own message below the field while the text in it isn't a date, with `invalid-date-message`, or the date is outside `min` and `max`, with `min-date-message` or `max-date-message`. It stays until a date that can be picked is entered, with `Enter` or by leaving the field, or the field is emptied. Like `error-message`, it's the field's accessible description while it shows. For any other problem, such as a weekend when only weekdays are allowed, set `invalid` and `error-message`, which also shows in place of the datepicker's own message.
 
+A `readonly` or `disabled` datepicker skips its own check, as people can't change its date: it shows no message of its own and doesn't block its form, while `invalid` and `error-message` still apply.
+
 <DocCanvas
   mdxSource={{
     react: `<PdsDatepicker componentId="pds-datepicker-invalid-example" label="Due date" invalid errorMessage="Choose a date after today." value="2026-10-13"></PdsDatepicker>`,

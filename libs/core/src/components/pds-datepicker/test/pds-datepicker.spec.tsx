@@ -903,6 +903,48 @@ describe('pds-datepicker', () => {
 
       expect(messages(page)).toEqual({ shown: message, description: message });
     });
+
+    describe.each(['readonly', 'disabled'] as const)('when %s', (prop) => {
+      it.each([
+        ['before min', '2026-10-01'],
+        ['after max', '2026-12-01'],
+        ['that is not a date', 'someday'],
+      ])('shows no message or invalid state for a value %s', async (_, value) => {
+        const page = await setup(`${prop} value="${value}"`);
+
+        expect(field(page).invalid).toBe(false);
+        expect(messages(page)).toEqual({ shown: null, description: null });
+      });
+
+      it('keeps invalid and error-message', async () => {
+        const page = await setup(`${prop} value="2026-12-01" invalid error-message="Pick a weekday."`);
+
+        expect(field(page).invalid).toBe(true);
+        expect(messages(page)).toEqual({ shown: 'Pick a weekday.', description: 'Pick a weekday.' });
+      });
+
+      it('keeps invalid without showing its own message in place of error-message', async () => {
+        const page = await setup(`${prop} value="2026-12-01" invalid`);
+
+        expect(field(page).invalid).toBe(true);
+        expect(messages(page).shown).toBeNull();
+      });
+
+      it('shows its message again once removed, and hides it when set again', async () => {
+        const page = await setup(`${prop} value="2026-12-01"`);
+        const datepicker = page.root as HTMLPdsDatepickerElement;
+
+        datepicker[prop] = false;
+        await page.waitForChanges();
+        expect(field(page).invalid).toBe(true);
+        expect(messages(page).shown).toBe('Choose 2026-11-20 or earlier.');
+
+        datepicker[prop] = true;
+        await page.waitForChanges();
+        expect(field(page).invalid).toBe(false);
+        expect(messages(page).shown).toBeNull();
+      });
+    });
   });
 });
 
