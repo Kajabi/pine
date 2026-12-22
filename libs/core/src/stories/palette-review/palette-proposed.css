@@ -1,0 +1,548 @@
+/*
+ * Proposed Pine palette, for the Foundations/Palette review story only (FLEX-9994).
+ * Imported by palette-review.stories.js, so it never reaches pine-core.css or the
+ * npm package. Every rule is scoped to .palette-proposed.
+ *
+ * Raw scales and every semantic alias are redeclared on the wrapper: an alias such
+ * as --pine-color-text: var(--pine-color-grey-900) resolves where it is declared,
+ * so redeclaring only the raw steps would leave :root's finished colors in place.
+ *
+ * Greys: Tailwind v4 neutral, Pine step names (100 = TW 50, 150 = TW 100, 200 and up
+ * by name), plus grey-850. Color scales: each of Pine's 14 names takes its nearest
+ * Tailwind v4 family at the same offset; 050 is L 0.99 at half of TW 50's chroma.
+ * Chroma is clamped to the sRGB edge with L and H kept, so there is no P3 layer.
+ */
+/* stylelint-disable pine-design-system/no-hardcoded-colors, pine-design-system/prefer-semantic-tokens -- token definitions */
+
+.palette-proposed {
+  /* Greys */
+  --pine-color-grey-100: oklch(0.985 0 0);
+  --pine-color-grey-150: oklch(0.97 0 0);
+  --pine-color-grey-200: oklch(0.922 0 0);
+  --pine-color-grey-300: oklch(0.87 0 0);
+  --pine-color-grey-400: oklch(0.708 0 0);
+  --pine-color-grey-500: oklch(0.556 0 0);
+  --pine-color-grey-600: oklch(0.439 0 0);
+  --pine-color-grey-700: oklch(0.371 0 0);
+  --pine-color-grey-800: oklch(0.269 0 0);
+  --pine-color-grey-850: oklch(0.237 0 0);
+  --pine-color-grey-900: oklch(0.205 0 0);
+  --pine-color-grey-950: oklch(0.145 0 0);
+  --pine-color-grey-050: oklch(0.993 0 0);
+
+  /* red -> Tailwind red */
+  --pine-color-red-050: oklch(0.99 0.004 17.4);
+  --pine-color-red-100: oklch(0.971 0.013 17.4);
+  --pine-color-red-150: oklch(0.936 0.032 17.7);
+  --pine-color-red-200: oklch(0.885 0.06 18.3);
+  --pine-color-red-300: oklch(0.808 0.109 19.6);
+  --pine-color-red-400: oklch(0.704 0.187 22.2);
+  --pine-color-red-500: oklch(0.637 0.237 25.3);
+  --pine-color-red-600: oklch(0.577 0.235 27.3);
+  --pine-color-red-700: oklch(0.505 0.206 27.5);
+  --pine-color-red-800: oklch(0.444 0.177 26.9);
+  --pine-color-red-900: oklch(0.396 0.141 25.7);
+  --pine-color-red-950: oklch(0.258 0.092 26);
+
+  /* mercury -> Tailwind orange */
+  --pine-color-mercury-050: oklch(0.99 0.007 73.7);
+  --pine-color-mercury-100: oklch(0.98 0.015 73.7);
+  --pine-color-mercury-150: oklch(0.954 0.037 75.2);
+  --pine-color-mercury-200: oklch(0.901 0.075 70.7);
+  --pine-color-mercury-300: oklch(0.837 0.121 66.3);
+  --pine-color-mercury-400: oklch(0.75 0.175 55.9);
+  --pine-color-mercury-500: oklch(0.705 0.193 47.6);
+  --pine-color-mercury-600: oklch(0.646 0.198 41.1);
+  --pine-color-mercury-700: oklch(0.553 0.179 38.4);
+  --pine-color-mercury-800: oklch(0.47 0.156 37.3);
+  --pine-color-mercury-900: oklch(0.408 0.123 38.2);
+  --pine-color-mercury-950: oklch(0.266 0.079 36.3);
+
+  /* yellow -> Tailwind amber */
+  --pine-color-yellow-050: oklch(0.99 0.011 95.3);
+  --pine-color-yellow-100: oklch(0.987 0.021 95.3);
+  --pine-color-yellow-150: oklch(0.962 0.059 95.6);
+  --pine-color-yellow-200: oklch(0.924 0.12 95.7);
+  --pine-color-yellow-300: oklch(0.879 0.165 91.6);
+  --pine-color-yellow-400: oklch(0.828 0.169 84.4);
+  --pine-color-yellow-500: oklch(0.769 0.166 70.1);
+  --pine-color-yellow-600: oklch(0.666 0.158 58.3);
+  --pine-color-yellow-700: oklch(0.555 0.148 49);
+  --pine-color-yellow-800: oklch(0.473 0.132 46.2);
+  --pine-color-yellow-900: oklch(0.414 0.112 45.9);
+  --pine-color-yellow-950: oklch(0.279 0.077 45.6);
+
+  /* green -> Tailwind green */
+  --pine-color-green-050: oklch(0.99 0.009 155.8);
+  --pine-color-green-100: oklch(0.982 0.018 155.8);
+  --pine-color-green-150: oklch(0.962 0.044 156.7);
+  --pine-color-green-200: oklch(0.925 0.084 156);
+  --pine-color-green-300: oklch(0.871 0.15 154.4);
+  --pine-color-green-400: oklch(0.792 0.209 151.7);
+  --pine-color-green-500: oklch(0.723 0.201 149.6);
+  --pine-color-green-600: oklch(0.627 0.175 149.2);
+  --pine-color-green-700: oklch(0.527 0.144 150.1);
+  --pine-color-green-800: oklch(0.448 0.119 151.3);
+  --pine-color-green-900: oklch(0.393 0.095 152.5);
+  --pine-color-green-950: oklch(0.266 0.065 152.9);
+
+  /* teal -> Tailwind teal */
+  --pine-color-teal-050: oklch(0.99 0.007 180.7);
+  --pine-color-teal-100: oklch(0.984 0.014 180.7);
+  --pine-color-teal-150: oklch(0.953 0.051 180.8);
+  --pine-color-teal-200: oklch(0.91 0.096 180.4);
+  --pine-color-teal-300: oklch(0.855 0.138 181.1);
+  --pine-color-teal-400: oklch(0.777 0.139 181.9);
+  --pine-color-teal-500: oklch(0.704 0.125 182.5);
+  --pine-color-teal-600: oklch(0.6 0.105 184.7);
+  --pine-color-teal-700: oklch(0.511 0.089 186.4);
+  --pine-color-teal-800: oklch(0.437 0.075 188.2);
+  --pine-color-teal-900: oklch(0.386 0.063 188.4);
+  --pine-color-teal-950: oklch(0.277 0.046 192.5);
+
+  /* blue -> Tailwind blue */
+  --pine-color-blue-050: oklch(0.99 0.004 254.6);
+  --pine-color-blue-100: oklch(0.97 0.014 254.6);
+  --pine-color-blue-150: oklch(0.932 0.032 255.6);
+  --pine-color-blue-200: oklch(0.882 0.058 254.1);
+  --pine-color-blue-300: oklch(0.809 0.098 251.8);
+  --pine-color-blue-400: oklch(0.707 0.155 254.6);
+  --pine-color-blue-500: oklch(0.623 0.203 259.8);
+  --pine-color-blue-600: oklch(0.546 0.245 262.9);
+  --pine-color-blue-700: oklch(0.488 0.243 264.4);
+  --pine-color-blue-800: oklch(0.424 0.199 265.6);
+  --pine-color-blue-900: oklch(0.379 0.146 265.5);
+  --pine-color-blue-950: oklch(0.282 0.091 267.9);
+
+  /* purple -> Tailwind indigo */
+  --pine-color-purple-050: oklch(0.99 0.004 272.3);
+  --pine-color-purple-100: oklch(0.962 0.017 272.3);
+  --pine-color-purple-150: oklch(0.93 0.033 272.8);
+  --pine-color-purple-200: oklch(0.87 0.063 274);
+  --pine-color-purple-300: oklch(0.785 0.109 274.7);
+  --pine-color-purple-400: oklch(0.673 0.174 276.9);
+  --pine-color-purple-500: oklch(0.585 0.229 277.1);
+  --pine-color-purple-600: oklch(0.511 0.262 277);
+  --pine-color-purple-700: oklch(0.457 0.24 277);
+  --pine-color-purple-800: oklch(0.398 0.195 277.4);
+  --pine-color-purple-900: oklch(0.359 0.144 278.7);
+  --pine-color-purple-950: oklch(0.257 0.09 281.3);
+
+  /* pink -> Tailwind pink */
+  --pine-color-pink-050: oklch(0.99 0.006 343.2);
+  --pine-color-pink-100: oklch(0.971 0.014 343.2);
+  --pine-color-pink-150: oklch(0.948 0.028 342.3);
+  --pine-color-pink-200: oklch(0.899 0.061 343.2);
+  --pine-color-pink-300: oklch(0.823 0.12 346);
+  --pine-color-pink-400: oklch(0.718 0.202 349.8);
+  --pine-color-pink-500: oklch(0.656 0.241 354.3);
+  --pine-color-pink-600: oklch(0.592 0.239 0.6);
+  --pine-color-pink-700: oklch(0.525 0.211 4);
+  --pine-color-pink-800: oklch(0.459 0.184 3.8);
+  --pine-color-pink-900: oklch(0.408 0.153 2.4);
+  --pine-color-pink-950: oklch(0.284 0.109 3.9);
+
+  /* sky -> Tailwind sky */
+  --pine-color-sky-050: oklch(0.99 0.005 236.6);
+  --pine-color-sky-100: oklch(0.977 0.012 236.6);
+  --pine-color-sky-150: oklch(0.951 0.026 236.8);
+  --pine-color-sky-200: oklch(0.901 0.058 230.9);
+  --pine-color-sky-300: oklch(0.828 0.106 230.3);
+  --pine-color-sky-400: oklch(0.746 0.153 232.7);
+  --pine-color-sky-500: oklch(0.685 0.15 237.3);
+  --pine-color-sky-600: oklch(0.588 0.139 242);
+  --pine-color-sky-700: oklch(0.5 0.12 242.7);
+  --pine-color-sky-800: oklch(0.443 0.102 240.8);
+  --pine-color-sky-900: oklch(0.391 0.09 240.9);
+  --pine-color-sky-950: oklch(0.293 0.066 243.2);
+
+  /* forest -> Tailwind emerald */
+  --pine-color-forest-050: oklch(0.99 0.011 166.1);
+  --pine-color-forest-100: oklch(0.979 0.021 166.1);
+  --pine-color-forest-150: oklch(0.95 0.052 163.1);
+  --pine-color-forest-200: oklch(0.905 0.093 164.2);
+  --pine-color-forest-300: oklch(0.845 0.143 165);
+  --pine-color-forest-400: oklch(0.765 0.164 163.2);
+  --pine-color-forest-500: oklch(0.696 0.151 162.5);
+  --pine-color-forest-600: oklch(0.596 0.128 163.2);
+  --pine-color-forest-700: oklch(0.508 0.105 165.6);
+  --pine-color-forest-800: oklch(0.432 0.088 166.9);
+  --pine-color-forest-900: oklch(0.378 0.075 168.9);
+  --pine-color-forest-950: oklch(0.262 0.05 172.6);
+
+  /* lime -> Tailwind lime */
+  --pine-color-lime-050: oklch(0.99 0.015 120.8);
+  --pine-color-lime-100: oklch(0.986 0.031 120.8);
+  --pine-color-lime-150: oklch(0.967 0.067 122.3);
+  --pine-color-lime-200: oklch(0.938 0.127 124.3);
+  --pine-color-lime-300: oklch(0.897 0.196 126.7);
+  --pine-color-lime-400: oklch(0.841 0.222 128.8);
+  --pine-color-lime-500: oklch(0.768 0.209 130.8);
+  --pine-color-lime-600: oklch(0.648 0.178 131.7);
+  --pine-color-lime-700: oklch(0.532 0.146 131.6);
+  --pine-color-lime-800: oklch(0.453 0.123 130.9);
+  --pine-color-lime-900: oklch(0.405 0.101 131.1);
+  --pine-color-lime-950: oklch(0.274 0.072 132.1);
+
+  /* magenta -> Tailwind fuchsia */
+  --pine-color-magenta-050: oklch(0.99 0.007 320.1);
+  --pine-color-magenta-100: oklch(0.977 0.017 320.1);
+  --pine-color-magenta-150: oklch(0.952 0.036 318.9);
+  --pine-color-magenta-200: oklch(0.903 0.075 319.6);
+  --pine-color-magenta-300: oklch(0.833 0.14 321.4);
+  --pine-color-magenta-400: oklch(0.74 0.231 322.2);
+  --pine-color-magenta-500: oklch(0.667 0.295 322.1);
+  --pine-color-magenta-600: oklch(0.591 0.279 322.9);
+  --pine-color-magenta-700: oklch(0.518 0.243 323.9);
+  --pine-color-magenta-800: oklch(0.452 0.211 324.6);
+  --pine-color-magenta-900: oklch(0.401 0.17 325.6);
+  --pine-color-magenta-950: oklch(0.293 0.136 325.7);
+
+  /* salmon -> Tailwind rose */
+  --pine-color-salmon-050: oklch(0.99 0.004 12.4);
+  --pine-color-salmon-100: oklch(0.969 0.015 12.4);
+  --pine-color-salmon-150: oklch(0.941 0.029 12.6);
+  --pine-color-salmon-200: oklch(0.892 0.057 10);
+  --pine-color-salmon-300: oklch(0.81 0.109 11.6);
+  --pine-color-salmon-400: oklch(0.712 0.184 13.4);
+  --pine-color-salmon-500: oklch(0.645 0.243 16.4);
+  --pine-color-salmon-600: oklch(0.586 0.234 17.6);
+  --pine-color-salmon-700: oklch(0.514 0.205 16.9);
+  --pine-color-salmon-800: oklch(0.455 0.181 13.7);
+  --pine-color-salmon-900: oklch(0.41 0.159 10.3);
+  --pine-color-salmon-950: oklch(0.271 0.105 12.1);
+
+  /* Semantic aliases, light */
+  --pine-color-accent: var(--pine-color-grey-900);
+  --pine-color-accent-disabled: var(--pine-color-grey-150);
+  --pine-color-accent-hover: var(--pine-color-grey-950);
+  --pine-color-background-app: var(--pine-color-grey-100);
+  --pine-color-background-subtle: var(--pine-color-grey-100);
+  --pine-color-background-muted: var(--pine-color-grey-150);
+  --pine-color-background-inverse-app: var(--pine-color-grey-700);
+  --pine-color-background-inverse-subtle: var(--pine-color-grey-600);
+  --pine-color-background-inverse-muted: var(--pine-color-grey-500);
+  --pine-color-background-inverse-container: var(--pine-color-black);
+  --pine-color-background-inverse-inset: var(--pine-color-grey-900);
+  --pine-color-background-container: var(--pine-color-white);
+  --pine-color-background-container-disabled: var(--pine-color-grey-150);
+  --pine-color-background-container-hover: var(--pine-color-grey-050);
+  --pine-color-background-inset: var(--pine-color-grey-200);
+  --pine-color-background-inset-emphasized: var(--pine-color-grey-300);
+  --pine-color-background-overlay: var(--pine-color-white);
+  --pine-color-border: var(--pine-color-grey-300);
+  --pine-color-border-hover: var(--pine-color-grey-400);
+  --pine-color-border-disabled: var(--pine-color-grey-200);
+  --pine-color-border-active: var(--pine-color-grey-400);
+  --pine-color-border-subtle: var(--pine-color-grey-200);
+  --pine-color-focus-ring: var(--pine-color-grey-500);
+  --pine-color-neutral: var(--pine-color-grey-400);
+  --pine-color-neutral-disabled: var(--pine-color-grey-100);
+  --pine-color-neutral-hover: var(--pine-color-grey-500);
+  --pine-color-primary: var(--pine-color-grey-900);
+  --pine-color-primary-disabled: var(--pine-color-grey-150);
+  --pine-color-primary-hover: var(--pine-color-grey-950);
+  --pine-color-secondary: var(--pine-color-white);
+  --pine-color-secondary-disabled: var(--pine-color-white);
+  --pine-color-secondary-hover: var(--pine-color-grey-050);
+  --pine-color-text: var(--pine-color-grey-900);
+  --pine-color-text-hover: var(--pine-color-grey-950);
+  --pine-color-text-disabled: var(--pine-color-grey-400);
+  --pine-color-text-readonly: var(--pine-color-grey-500);
+  --pine-color-text-active: var(--pine-color-grey-950);
+  --pine-color-text-accent: var(--pine-color-grey-900);
+  --pine-color-text-accent-disabled: var(--pine-color-grey-400);
+  --pine-color-text-accent-hover: var(--pine-color-grey-950);
+  --pine-color-text-label: var(--pine-color-grey-950);
+  --pine-color-text-label-disabled: var(--pine-color-grey-400);
+  --pine-color-text-label-readonly: var(--pine-color-grey-500);
+  --pine-color-text-message: var(--pine-color-grey-600);
+  --pine-color-text-message-disabled: var(--pine-color-grey-400);
+  --pine-color-text-neutral: var(--pine-color-grey-900);
+  --pine-color-text-neutral-disabled: var(--pine-color-grey-400);
+  --pine-color-text-neutral-hover: var(--pine-color-grey-950);
+  --pine-color-text-placeholder: var(--pine-color-grey-500);
+  --pine-color-text-placeholder-disabled: var(--pine-color-grey-400);
+  --pine-color-text-primary: var(--pine-color-white);
+  --pine-color-text-primary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-secondary: var(--pine-color-grey-700);
+  --pine-color-text-secondary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-secondary-hover: var(--pine-color-grey-900);
+  --pine-color-text-tertiary: var(--pine-color-grey-600);
+  --pine-color-text-tertiary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-subtle: var(--pine-color-grey-500);
+  --pine-color-text-subtle-disabled: var(--pine-color-grey-300);
+  --pine-color-text-muted: var(--pine-color-grey-600);
+  --pine-color-text-muted-disabled: var(--pine-color-grey-400);
+  --pine-color-text-strong: var(--pine-color-grey-950);
+  --pine-color-text-strong-disabled: var(--pine-color-grey-400);
+  --pine-color-text-emphasis: var(--pine-color-black);
+  --pine-color-text-inverse: var(--pine-color-grey-100);
+  --pine-color-text-inverse-secondary: var(--pine-color-grey-150);
+  --pine-color-text-inverse-tertiary: var(--pine-color-grey-300);
+  --pine-color-text-inverse-emphasis: var(--pine-color-white);
+  --pine-color-icon: var(--pine-color-grey-600);
+  --pine-color-icon-subtle: var(--pine-color-grey-400);
+  --pine-color-icon-disabled: var(--pine-color-grey-400);
+  --pine-color-icon-inverse: var(--pine-color-white);
+  --pine-color-brand: var(--pine-color-black);
+  --pine-color-danger: var(--pine-color-red-600);
+  --pine-color-danger-disabled: var(--pine-color-red-100);
+  --pine-color-danger-hover: var(--pine-color-red-700);
+  --pine-color-info: var(--pine-color-blue-500);
+  --pine-color-info-disabled: var(--pine-color-blue-100);
+  --pine-color-info-hover: var(--pine-color-blue-600);
+  --pine-color-success: var(--pine-color-green-500);
+  --pine-color-success-disabled: var(--pine-color-green-100);
+  --pine-color-success-hover: var(--pine-color-green-600);
+  --pine-color-warning: var(--pine-color-yellow-500);
+  --pine-color-warning-disabled: var(--pine-color-yellow-100);
+  --pine-color-warning-hover: var(--pine-color-yellow-600);
+  --pine-color-border-danger: var(--pine-color-red-600);
+  --pine-color-border-danger-hover: var(--pine-color-red-700);
+  --pine-color-focus-ring-danger: var(--pine-color-red-300);
+  --pine-color-text-danger: oklch(0.44 0.153 26.9);
+  --pine-color-text-danger-disabled: var(--pine-color-red-300);
+  --pine-color-text-danger-hover: var(--pine-color-red-950);
+  --pine-color-text-info: oklch(0.44 0.199 265.6);
+  --pine-color-text-info-disabled: var(--pine-color-blue-300);
+  --pine-color-text-info-hover: var(--pine-color-blue-950);
+  --pine-color-text-success: oklch(0.44 0.1 151.3);
+  --pine-color-text-success-disabled: var(--pine-color-green-300);
+  --pine-color-text-success-hover: var(--pine-color-green-950);
+  --pine-color-text-warning: oklch(0.45 0.107 46.2);
+  --pine-color-text-warning-disabled: var(--pine-color-yellow-300);
+  --pine-color-text-warning-hover: var(--pine-color-yellow-950);
+  --pine-color-text-message-danger: var(--pine-color-red-600);
+
+  --pine-border: var(--pine-border-width-thin) solid var(--pine-color-grey-300);
+  --pine-border-hover: var(--pine-border-width-thin) solid var(--pine-color-grey-400);
+  --pine-border-none: var(--pine-border-width-none) solid var(--pine-color-grey-300);
+  --pine-outline-focus: var(--pine-border-width-thick) solid var(--pine-color-focus-ring);
+  --pine-outline-focus-danger: var(--pine-border-width-thick) solid var(--pine-color-focus-ring-danger);
+}
+
+.palette-proposed[data-theme="dark"] {
+  /* Semantic aliases, dark. More specific than Pine's [data-theme=dark], so it wins. */
+  --pine-color-accent: var(--pine-color-grey-100);
+  --pine-color-accent-disabled: var(--pine-color-grey-600);
+  --pine-color-accent-hover: var(--pine-color-white);
+  --pine-color-background-app: var(--pine-color-grey-950);
+  --pine-color-background-subtle: var(--pine-color-grey-700);
+  --pine-color-background-muted: var(--pine-color-grey-600);
+  --pine-color-background-inverse-app: var(--pine-color-grey-100);
+  --pine-color-background-inverse-subtle: var(--pine-color-grey-150);
+  --pine-color-background-inverse-muted: var(--pine-color-grey-200);
+  --pine-color-background-inverse-container: var(--pine-color-white);
+  --pine-color-background-inverse-inset: var(--pine-color-grey-050);
+  --pine-color-background-container: var(--pine-color-grey-900);
+  --pine-color-background-container-disabled: var(--pine-color-grey-800);
+  --pine-color-background-container-hover: var(--pine-color-grey-850);
+  --pine-color-background-inset: var(--pine-color-grey-800);
+  --pine-color-background-inset-emphasized: var(--pine-color-grey-700);
+  --pine-color-background-overlay: var(--pine-color-grey-800);
+  --pine-color-border: var(--pine-color-grey-500);
+  --pine-color-border-hover: var(--pine-color-grey-400);
+  --pine-color-border-disabled: var(--pine-color-grey-500);
+  --pine-color-border-active: var(--pine-color-grey-400);
+  --pine-color-border-subtle: var(--pine-color-grey-500);
+  --pine-color-focus-ring: var(--pine-color-grey-400);
+  --pine-color-neutral: var(--pine-color-grey-400);
+  --pine-color-neutral-disabled: var(--pine-color-grey-700);
+  --pine-color-neutral-hover: var(--pine-color-grey-300);
+  --pine-color-primary: var(--pine-color-grey-100);
+  --pine-color-primary-disabled: var(--pine-color-grey-600);
+  --pine-color-primary-hover: var(--pine-color-white);
+  --pine-color-secondary: var(--pine-color-black);
+  --pine-color-secondary-disabled: var(--pine-color-black);
+  --pine-color-secondary-hover: var(--pine-color-grey-900);
+  --pine-color-text: var(--pine-color-grey-100);
+  --pine-color-text-hover: var(--pine-color-grey-050);
+  --pine-color-text-disabled: var(--pine-color-grey-600);
+  --pine-color-text-readonly: var(--pine-color-grey-200);
+  --pine-color-text-active: var(--pine-color-grey-050);
+  --pine-color-text-accent: var(--pine-color-grey-100);
+  --pine-color-text-accent-disabled: var(--pine-color-grey-400);
+  --pine-color-text-accent-hover: var(--pine-color-white);
+  --pine-color-text-label: var(--pine-color-grey-050);
+  --pine-color-text-label-disabled: var(--pine-color-grey-400);
+  --pine-color-text-label-readonly: var(--pine-color-grey-200);
+  --pine-color-text-message: var(--pine-color-grey-150);
+  --pine-color-text-message-disabled: var(--pine-color-grey-400);
+  --pine-color-text-neutral: var(--pine-color-grey-100);
+  --pine-color-text-neutral-disabled: var(--pine-color-grey-400);
+  --pine-color-text-neutral-hover: var(--pine-color-grey-050);
+  --pine-color-text-placeholder: var(--pine-color-grey-400);
+  --pine-color-text-placeholder-disabled: var(--pine-color-grey-400);
+  --pine-color-text-primary: var(--pine-color-black);
+  --pine-color-text-primary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-secondary: var(--pine-color-grey-200);
+  --pine-color-text-secondary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-secondary-hover: var(--pine-color-grey-100);
+  --pine-color-text-tertiary: var(--pine-color-grey-300);
+  --pine-color-text-tertiary-disabled: var(--pine-color-grey-400);
+  --pine-color-text-subtle: var(--pine-color-grey-400);
+  --pine-color-text-subtle-disabled: var(--pine-color-grey-500);
+  --pine-color-text-muted: var(--pine-color-grey-300);
+  --pine-color-text-muted-disabled: var(--pine-color-grey-400);
+  --pine-color-text-strong: var(--pine-color-grey-050);
+  --pine-color-text-strong-disabled: var(--pine-color-grey-400);
+  --pine-color-text-emphasis: var(--pine-color-white);
+  --pine-color-text-inverse: var(--pine-color-grey-700);
+  --pine-color-text-inverse-secondary: var(--pine-color-grey-600);
+  --pine-color-text-inverse-tertiary: var(--pine-color-grey-500);
+  --pine-color-text-inverse-emphasis: var(--pine-color-black);
+  --pine-color-icon: var(--pine-color-grey-300);
+  --pine-color-icon-subtle: var(--pine-color-grey-500);
+  --pine-color-icon-disabled: var(--pine-color-grey-400);
+  --pine-color-icon-inverse: var(--pine-color-grey-700);
+  --pine-color-brand: var(--pine-color-grey-050);
+  --pine-color-danger: var(--pine-color-red-600);
+  --pine-color-danger-disabled: var(--pine-color-red-900);
+  --pine-color-danger-hover: var(--pine-color-red-700);
+  --pine-color-info: var(--pine-color-blue-500);
+  --pine-color-info-disabled: var(--pine-color-blue-900);
+  --pine-color-info-hover: var(--pine-color-blue-600);
+  --pine-color-success: var(--pine-color-green-500);
+  --pine-color-success-disabled: var(--pine-color-green-900);
+  --pine-color-success-hover: var(--pine-color-green-600);
+  --pine-color-warning: var(--pine-color-yellow-500);
+  --pine-color-warning-disabled: var(--pine-color-yellow-900);
+  --pine-color-warning-hover: var(--pine-color-yellow-600);
+  --pine-color-border-danger: var(--pine-color-red-600);
+  --pine-color-border-danger-hover: var(--pine-color-red-700);
+  --pine-color-focus-ring-danger: var(--pine-color-red-300);
+  --pine-color-text-danger: oklch(0.685 0.135 22.2);
+  --pine-color-text-danger-disabled: var(--pine-color-red-600);
+  --pine-color-text-danger-hover: oklch(0.74 0.135 22.2);
+  --pine-color-text-info: oklch(0.67 0.116 254.6);
+  --pine-color-text-info-disabled: var(--pine-color-blue-600);
+  --pine-color-text-info-hover: oklch(0.74 0.116 254.6);
+  --pine-color-text-success: oklch(0.655 0.165 151.7);
+  --pine-color-text-success-disabled: var(--pine-color-green-600);
+  --pine-color-text-success-hover: oklch(0.74 0.167 151.7);
+  --pine-color-text-warning: oklch(0.675 0.132 84.4);
+  --pine-color-text-warning-disabled: var(--pine-color-yellow-600);
+  --pine-color-text-warning-hover: oklch(0.82 0.143 84.4);
+  --pine-color-text-message-danger: var(--pine-color-red-500);
+
+  --pine-border: var(--pine-border-width-thin) solid var(--pine-color-grey-500);
+  --pine-border-hover: var(--pine-border-width-thin) solid var(--pine-color-grey-400);
+  --pine-border-none: var(--pine-border-width-none) solid var(--pine-color-grey-500);
+  --pine-outline-focus: var(--pine-border-width-thick) solid var(--pine-color-focus-ring);
+  --pine-outline-focus-danger: var(--pine-border-width-thick) solid var(--pine-color-focus-ring-danger);
+}
+
+/* Chip roles, light: one lightness per role for every hue */
+.palette-proposed pds-chip {
+  --pine-chip-color-success: oklch(0.945 0.044 156.7);
+  --pine-chip-color-success-hover: oklch(0.895 0.084 156);
+  --pine-chip-color-success-dot: oklch(0.64 0.153 149.2);
+  --pine-chip-color-success-text: oklch(0.44 0.1 151.3);
+  --pine-chip-color-warning: oklch(0.945 0.059 95.6);
+  --pine-chip-color-warning-hover: oklch(0.895 0.12 95.7);
+  --pine-chip-color-warning-dot: oklch(0.77 0.142 70.1);
+  --pine-chip-color-warning-text: oklch(0.45 0.107 46.2);
+  --pine-chip-color-danger: oklch(0.945 0.023 17.7);
+  --pine-chip-color-danger-hover: oklch(0.895 0.047 18.3);
+  --pine-chip-color-danger-dot: oklch(0.64 0.209 27.3);
+  --pine-chip-color-danger-text: oklch(0.44 0.153 26.9);
+  --pine-chip-color-info: oklch(0.945 0.023 255.6);
+  --pine-chip-color-info-hover: oklch(0.895 0.044 254.1);
+  --pine-chip-color-info-dot: oklch(0.64 0.164 262.9);
+  --pine-chip-color-info-text: oklch(0.44 0.199 265.6);
+  --pine-chip-color-accent: oklch(0.945 0.022 272.8);
+  --pine-chip-color-accent-hover: oklch(0.895 0.043 274);
+  --pine-chip-color-accent-dot: oklch(0.64 0.166 277);
+  --pine-chip-color-accent-text: oklch(0.44 0.195 277.4);
+}
+
+/* Alert preview, light: background = tint, border = hover, icon = dot, text = chip text */
+.palette-proposed pds-alert {
+  --pine-alert-color-success-background: oklch(0.945 0.044 156.7);
+  --pine-alert-color-success-border: oklch(0.895 0.084 156);
+  --pine-alert-color-success-icon: oklch(0.64 0.153 149.2);
+  --pine-alert-color-success-text: oklch(0.44 0.1 151.3);
+  --pine-alert-color-success-link: oklch(0.44 0.1 151.3);
+  --pine-alert-color-success-dismiss: oklch(0.44 0.1 151.3);
+  --pine-alert-color-success-dismiss-hover: oklch(0.895 0.084 156);
+  --pine-alert-color-warning-background: oklch(0.945 0.059 95.6);
+  --pine-alert-color-warning-border: oklch(0.895 0.12 95.7);
+  --pine-alert-color-warning-icon: oklch(0.77 0.142 70.1);
+  --pine-alert-color-warning-text: oklch(0.45 0.107 46.2);
+  --pine-alert-color-warning-link: oklch(0.45 0.107 46.2);
+  --pine-alert-color-warning-dismiss: oklch(0.45 0.107 46.2);
+  --pine-alert-color-warning-dismiss-hover: oklch(0.895 0.12 95.7);
+  --pine-alert-color-danger-background: oklch(0.945 0.023 17.7);
+  --pine-alert-color-danger-border: oklch(0.895 0.047 18.3);
+  --pine-alert-color-danger-icon: oklch(0.64 0.209 27.3);
+  --pine-alert-color-danger-text: oklch(0.44 0.153 26.9);
+  --pine-alert-color-danger-link: oklch(0.44 0.153 26.9);
+  --pine-alert-color-danger-dismiss: oklch(0.44 0.153 26.9);
+  --pine-alert-color-danger-dismiss-hover: oklch(0.895 0.047 18.3);
+  --pine-alert-color-info-background: oklch(0.945 0.023 255.6);
+  --pine-alert-color-info-border: oklch(0.895 0.044 254.1);
+  --pine-alert-color-info-icon: oklch(0.64 0.164 262.9);
+  --pine-alert-color-info-text: oklch(0.44 0.199 265.6);
+  --pine-alert-color-info-link: oklch(0.44 0.199 265.6);
+  --pine-alert-color-info-dismiss: oklch(0.44 0.199 265.6);
+  --pine-alert-color-info-dismiss-hover: oklch(0.895 0.044 254.1);
+}
+
+/* Chip roles, dark: one lightness per role for every hue */
+.palette-proposed[data-theme="dark"] pds-chip {
+  --pine-chip-color-success: oklch(0.29 0.068 152.5);
+  --pine-chip-color-success-hover: oklch(0.34 0.08 152.5);
+  --pine-chip-color-success-dot: oklch(0.74 0.167 151.7);
+  --pine-chip-color-success-text: oklch(0.88 0.118 156);
+  --pine-chip-color-warning: oklch(0.29 0.074 45.9);
+  --pine-chip-color-warning-hover: oklch(0.34 0.086 45.9);
+  --pine-chip-color-warning-dot: oklch(0.82 0.143 84.4);
+  --pine-chip-color-warning-text: oklch(0.88 0.154 95.7);
+  --pine-chip-color-danger: oklch(0.29 0.075 25.7);
+  --pine-chip-color-danger-hover: oklch(0.34 0.09 25.7);
+  --pine-chip-color-danger-dot: oklch(0.74 0.135 22.2);
+  --pine-chip-color-danger-text: oklch(0.88 0.054 18.3);
+  --pine-chip-color-info: oklch(0.29 0.075 265.5);
+  --pine-chip-color-info-hover: oklch(0.34 0.09 265.5);
+  --pine-chip-color-info-dot: oklch(0.74 0.116 254.6);
+  --pine-chip-color-info-text: oklch(0.88 0.051 254.1);
+  --pine-chip-color-accent: oklch(0.29 0.075 278.7);
+  --pine-chip-color-accent-hover: oklch(0.34 0.09 278.7);
+  --pine-chip-color-accent-dot: oklch(0.74 0.115 276.9);
+  --pine-chip-color-accent-text: oklch(0.88 0.05 274);
+}
+
+/* Alert preview, dark: background = tint, border = hover, icon = dot, text = chip text */
+.palette-proposed[data-theme="dark"] pds-alert {
+  --pine-alert-color-success-background: oklch(0.29 0.068 152.5);
+  --pine-alert-color-success-border: oklch(0.34 0.08 152.5);
+  --pine-alert-color-success-icon: oklch(0.74 0.167 151.7);
+  --pine-alert-color-success-text: oklch(0.88 0.118 156);
+  --pine-alert-color-success-link: oklch(0.88 0.118 156);
+  --pine-alert-color-success-dismiss: oklch(0.88 0.118 156);
+  --pine-alert-color-success-dismiss-hover: oklch(0.34 0.08 152.5);
+  --pine-alert-color-warning-background: oklch(0.29 0.074 45.9);
+  --pine-alert-color-warning-border: oklch(0.34 0.086 45.9);
+  --pine-alert-color-warning-icon: oklch(0.82 0.143 84.4);
+  --pine-alert-color-warning-text: oklch(0.88 0.154 95.7);
+  --pine-alert-color-warning-link: oklch(0.88 0.154 95.7);
+  --pine-alert-color-warning-dismiss: oklch(0.88 0.154 95.7);
+  --pine-alert-color-warning-dismiss-hover: oklch(0.34 0.086 45.9);
+  --pine-alert-color-danger-background: oklch(0.29 0.075 25.7);
+  --pine-alert-color-danger-border: oklch(0.34 0.09 25.7);
+  --pine-alert-color-danger-icon: oklch(0.74 0.135 22.2);
+  --pine-alert-color-danger-text: oklch(0.88 0.054 18.3);
+  --pine-alert-color-danger-link: oklch(0.88 0.054 18.3);
+  --pine-alert-color-danger-dismiss: oklch(0.88 0.054 18.3);
+  --pine-alert-color-danger-dismiss-hover: oklch(0.34 0.09 25.7);
+  --pine-alert-color-info-background: oklch(0.29 0.075 265.5);
+  --pine-alert-color-info-border: oklch(0.34 0.09 265.5);
+  --pine-alert-color-info-icon: oklch(0.74 0.116 254.6);
+  --pine-alert-color-info-text: oklch(0.88 0.051 254.1);
+  --pine-alert-color-info-link: oklch(0.88 0.051 254.1);
+  --pine-alert-color-info-dismiss: oklch(0.88 0.051 254.1);
+  --pine-alert-color-info-dismiss-hover: oklch(0.34 0.09 265.5);
+}
+
+/* stylelint-enable pine-design-system/no-hardcoded-colors, pine-design-system/prefer-semantic-tokens */
