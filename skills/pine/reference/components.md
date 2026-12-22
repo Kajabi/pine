@@ -27,9 +27,14 @@ wrong. Use only what the tool returns.
 ### `pds-text` `size`
 Valid `size` values are **`2xs`, `xs`, `sm`, `md`, `lg`, `xl`, `2xl`** (body)
 and **`h1`–`h6`** (headings). Do **not** use `body-sm`/`body-md`/… (the `body-`
-prefix is applied internally — `size="md"` maps to `--pine-font-size-body-md`),
+prefix is applied internally — `size="md"` is the body `md` style),
 nor bare `body`/`p`. **Invalid values are silently dropped**, so the text falls
 back to the size implied by its `tag` — a bug you won't see in the source.
+
+`size` sets the whole type style (font size, line height, weight and letter
+spacing), except on `span`, where it sets only the font size. Body sizes use the
+regular weight, so add `weight="semibold"` to keep a heading bold at a body
+size: `<pds-text tag="h3" size="md" weight="semibold">`.
 
 - `pds-text` `weight` enum uses `semibold` (no hyphen); the CSS *token* is
   `--pine-font-weight-semi-bold` (hyphen). They are different surfaces — match
